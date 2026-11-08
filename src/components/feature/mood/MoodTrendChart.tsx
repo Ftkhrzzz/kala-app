@@ -20,11 +20,11 @@ export const MoodTrendChart: React.FC = () => {
     if (!coupleId) return;
 
     let isMounted = true;
-    async function fetchTrends() {
+    async function fetchTrends(activeCoupleId: string) {
       try {
         const [moods, tanks] = await Promise.all([
-          getMoodHistory(coupleId, 14),
-          getLoveTankHistory(coupleId, 14),
+          getMoodHistory(activeCoupleId, 14),
+          getLoveTankHistory(activeCoupleId, 14),
         ]);
         if (isMounted) {
           setMoodHistory(moods);
@@ -37,7 +37,7 @@ export const MoodTrendChart: React.FC = () => {
       }
     }
 
-    fetchTrends();
+    fetchTrends(coupleId);
     return () => {
       isMounted = false;
     };
