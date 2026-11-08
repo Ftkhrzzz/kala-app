@@ -23,6 +23,8 @@ CREATE TABLE IF NOT EXISTS public.couples (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user1_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     user2_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    user1_nickname_for_user2 TEXT,
+    user2_nickname_for_user1 TEXT,
     active_cooldown_session_id UUID,
     created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,

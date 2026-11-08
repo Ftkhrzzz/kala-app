@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { isMockMode } from "@/lib/mockData";
 
 export const TopBar: React.FC = () => {
-  const { profile, partner, lockApp, switchRole } = useAuth();
+  const { profile, partner, partnerDisplayName, lockApp, switchRole } = useAuth();
 
   const handleRoleSwitch = () => {
     switchRole?.();
@@ -50,13 +50,21 @@ export const TopBar: React.FC = () => {
           )}
 
           {partner ? (
-            <div className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-secondary/30 text-xs font-medium text-primary">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary/30 text-xs font-medium text-primary">
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-status-success opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-status-success"></span>
               </span>
+              {partner.avatar_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={partner.avatar_url}
+                  alt={partnerDisplayName}
+                  className="h-4 w-4 rounded-full object-cover border border-primary/20"
+                />
+              ) : null}
               <span className="truncate max-w-[100px] sm:max-w-[140px]">
-                {partner.username}
+                {partnerDisplayName}
               </span>
             </div>
           ) : (

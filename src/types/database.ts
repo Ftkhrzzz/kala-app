@@ -22,6 +22,8 @@ export interface Couple {
   id: string;
   user1_id: string;
   user2_id: string;
+  user1_nickname_for_user2?: string | null;
+  user2_nickname_for_user1?: string | null;
   active_cooldown_session_id: string | null;
   created_at: string;
   updated_at: string;

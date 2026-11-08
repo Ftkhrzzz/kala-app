@@ -13,9 +13,9 @@ export async function getTodayMoodAndLoveTank(coupleId: string): Promise<{
     const { profile: me, partner: part } = getCurrentMockProfile();
     const todayStr = new Date().toISOString().split("T")[0];
     const myMood = store.moods.find((m) => m.user_id === me.id && m.created_at.startsWith(todayStr)) || null;
-    const partnerMood = store.moods.find((m) => m.user_id === part.id && m.created_at.startsWith(todayStr)) || null;
+    const partnerMood = part ? store.moods.find((m) => m.user_id === part.id && m.created_at.startsWith(todayStr)) || null : null;
     const myLoveTank = store.tanks.find((t) => t.user_id === me.id && t.created_at.startsWith(todayStr)) || null;
-    const partnerLoveTank = store.tanks.find((t) => t.user_id === part.id && t.created_at.startsWith(todayStr)) || null;
+    const partnerLoveTank = part ? store.tanks.find((t) => t.user_id === part.id && t.created_at.startsWith(todayStr)) || null : null;
     return { myMood, partnerMood, myLoveTank, partnerLoveTank };
   }
 

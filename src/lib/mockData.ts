@@ -28,6 +28,8 @@ export const MOCK_COUPLE: Couple = {
   id: "mock-couple-1",
   user1_id: "mock-user-1",
   user2_id: "mock-user-2",
+  user1_nickname_for_user2: "Aisha Sayang",
+  user2_nickname_for_user1: "Mas Ganteng",
   active_cooldown_session_id: null,
   created_at: new Date().toISOString(),
   updated_at: new Date().toISOString(),
@@ -65,9 +67,27 @@ export function setMockPaired(paired: boolean): void {
 export function getCurrentMockProfile(): { profile: Profile; partner: Profile | null; couple: Couple | null } {
   const role = getActiveMockRole();
   const paired = isMockPaired();
-  const me = role === "partner" ? MOCK_PARTNER : MOCK_USER;
-  const part = paired ? (role === "partner" ? MOCK_USER : MOCK_PARTNER) : null;
-  const coup = paired ? MOCK_COUPLE : null;
+
+  let userObj: Profile = { ...MOCK_USER };
+  let partnerObj: Profile = { ...MOCK_PARTNER };
+  let coupleObj: Couple = { ...MOCK_COUPLE };
+
+  if (typeof window !== "undefined") {
+    try {
+      const storedUser = localStorage.getItem("kala_mock_user_profile");
+      if (storedUser) userObj = { ...userObj, ...JSON.parse(storedUser) };
+      const storedPartner = localStorage.getItem("kala_mock_partner_profile");
+      if (storedPartner) partnerObj = { ...partnerObj, ...JSON.parse(storedPartner) };
+      const storedCouple = localStorage.getItem("kala_mock_couple_profile");
+      if (storedCouple) coupleObj = { ...coupleObj, ...JSON.parse(storedCouple) };
+    } catch {
+      // Ignore JSON parse errors
+    }
+  }
+
+  const me = role === "partner" ? partnerObj : userObj;
+  const part = paired ? (role === "partner" ? userObj : partnerObj) : null;
+  const coup = paired ? coupleObj : null;
   return { profile: me, partner: part, couple: coup };
 }
 

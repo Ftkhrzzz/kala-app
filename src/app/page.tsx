@@ -27,7 +27,7 @@ import confetti from "canvas-confetti";
 import { isMockMode } from "@/lib/mockData";
 
 export default function HomePage() {
-  const { profile, partner, couple, switchRole } = useAuth();
+  const { profile, partner, couple, partnerDisplayName, switchRole } = useAuth();
   const [activeHug, setActiveHug] = useState<HugRequest | null>(null);
   const [activeSession, setActiveSession] = useState<CoolDownSession | null>(null);
   const toast = useToast();
@@ -82,7 +82,7 @@ export default function HomePage() {
             </h1>
             <p className="text-sm text-appText-light mt-0.5">
               {partner
-                ? `Ruang intim Anda bersama ${partner.username}.`
+                ? `Ruang intim Anda bersama ${partnerDisplayName}.`
                 : "Hubungkan dengan pasangan untuk mengaktifkan seluruh fitur bersama."}
             </p>
           </div>
@@ -105,7 +105,7 @@ export default function HomePage() {
               </div>
               <div className="text-xs text-appText">
                 <span className="font-semibold block sm:inline">Simulasi 2 Orang: </span>
-                Sedang membuka sebagai <strong className="text-primary">{profile?.username}</strong>. Pasangan Anda adalah <strong className="text-accent">{partner?.username}</strong>.
+                Sedang membuka sebagai <strong className="text-primary">{profile?.username}</strong>. Pasangan Anda adalah <strong className="text-accent">{partnerDisplayName}</strong>.
               </div>
             </div>
             <button
@@ -130,7 +130,7 @@ export default function HomePage() {
               </div>
               <div>
                 <h4 className="font-semibold text-appText text-sm">
-                  {partner?.username || "Pasangan Anda"} Mengirim Sinyal Butuh Pelukan!
+                  {partnerDisplayName} Mengirim Sinyal Butuh Pelukan!
                 </h4>
                 <p className="text-xs text-appText-light">
                   Berikan pelukan hangat sekarang atau kirimkan pesan kasih sayang.

@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/client";
 import { Profile, Couple } from "@/types/database";
 import { hashString } from "@/lib/utils";
-import { isMockMode, MOCK_USER, MOCK_PARTNER, MOCK_COUPLE, getCurrentMockProfile, setMockPaired } from "@/lib/mockData";
+import { isMockMode, MOCK_USER, MOCK_PARTNER, MOCK_COUPLE, getCurrentMockProfile, setMockPaired, getActiveMockRole } from "@/lib/mockData";
 
 export async function getCurrentUserProfile(): Promise<{
   profile: Profile | null;
@@ -55,9 +55,14 @@ export async function getCurrentUserProfile(): Promise<{
 
 export async function updateProfile(data: { username?: string; avatar_url?: string }): Promise<Profile> {
   if (isMockMode()) {
+    const role = getActiveMockRole();
+    const storageKey = role === "partner" ? "kala_mock_partner_profile" : "kala_mock_user_profile";
     const { profile: me } = getCurrentMockProfile();
-    if (data.username) me.username = data.username.trim();
+    if (data.username !== undefined) me.username = data.username.trim();
     if (data.avatar_url !== undefined) me.avatar_url = data.avatar_url;
+    if (typeof window !== "undefined") {
+      localStorage.setItem(storageKey, JSON.stringify(me));
+    }
     return me;
   }
 
@@ -74,6 +79,84 @@ export async function updateProfile(data: { username?: string; avatar_url?: stri
 
   if (error) throw new Error(error.message);
   return updated as Profile;
+}
+
+export async function updatePartnerNickname(nickname: string): Promise<void> {
+  if (isMockMode()) {
+    const { profile: me, couple } = getCurrentMockProfile();
+    if (couple) {
+      const cleanNick = nickname.trim() || null;
+      if (me.id === couple.user1_id) {
+        couple.user1_nickname_for_user2 = cleanNick;
+      } else {
+        couple.user2_nickname_for_user1 = cleanNick;
+      }
+      if (typeof window !== "undefined") {
+        localStorage.setItem("kala_mock_couple_profile", JSON.stringify(couple));
+      }
+    }
+    return;
+  }
+
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Pengguna belum login");
+
+  const { data: couple } = await supabase
+    .from("couples")
+    .select("*")
+    .or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`)
+    .single();
+
+  if (!couple) throw new Error("Anda belum terhubung dengan pasangan.");
+
+  const isUser1 = couple.user1_id === user.id;
+  const updateData = isUser1
+    ? { user1_nickname_for_user2: nickname.trim() || null }
+    : { user2_nickname_for_user1: nickname.trim() || null };
+
+  const { error } = await supabase
+    .from("couples")
+    .update(updateData)
+    .eq("id", couple.id);
+
+  if (error) throw new Error(error.message);
+}
+
+export async function uploadAvatarFile(file: File): Promise<string> {
+  if (isMockMode()) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const dataUrl = reader.result as string;
+          await updateProfile({ avatar_url: dataUrl });
+          resolve(dataUrl);
+        } catch (err) {
+          reject(err);
+        }
+      };
+      reader.onerror = () => reject(new Error("Gagal membaca file foto"));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Pengguna belum login");
+
+  const fileExt = file.name.split(".").pop();
+  const filePath = `avatars/${user.id}-${Date.now()}.${fileExt}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from("public_vault")
+    .upload(filePath, file, { cacheControl: "3600", upsert: true });
+
+  if (uploadError) throw new Error(uploadError.message);
+
+  const { data: urlData } = supabase.storage.from("public_vault").getPublicUrl(filePath);
+  await updateProfile({ avatar_url: urlData.publicUrl });
+  return urlData.publicUrl;
 }
 
 export async function pairWithInviteCode(inviteCode: string): Promise<string> {

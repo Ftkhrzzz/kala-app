@@ -12,6 +12,7 @@ interface AuthContextType {
   profile: Profile | null;
   partner: Profile | null;
   couple: Couple | null;
+  partnerDisplayName: string;
   loading: boolean;
   isUnlocked: boolean;
   refreshUserData: () => Promise<void>;
@@ -188,6 +189,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setCouple(c);
   };
 
+  const partnerDisplayName = (() => {
+    if (!partner) return "Pasangan";
+    if (couple && profile) {
+      if (couple.user1_id === profile.id && couple.user1_nickname_for_user2) {
+        return couple.user1_nickname_for_user2;
+      }
+      if (couple.user2_id === profile.id && couple.user2_nickname_for_user1) {
+        return couple.user2_nickname_for_user1;
+      }
+    }
+    return partner.username;
+  })();
+
   return (
     <AuthContext.Provider
       value={{
@@ -195,6 +209,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         profile,
         partner,
         couple,
+        partnerDisplayName,
         loading,
         isUnlocked,
         refreshUserData,

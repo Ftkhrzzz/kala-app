@@ -14,7 +14,7 @@ import { isMockMode } from "@/lib/mockData";
 import { Heart, Smile, Sparkles } from "lucide-react";
 
 export const MoodMeter: React.FC = () => {
-  const { couple, partner } = useAuth();
+  const { couple, partner, partnerDisplayName } = useAuth();
   const [myMood, setMyMood] = useState<MoodEntry | null>(null);
   const [partnerMood, setPartnerMood] = useState<MoodEntry | null>(null);
   const [myLoveTank, setMyLoveTank] = useState<LoveTankEntry | null>(null);
@@ -123,7 +123,7 @@ export const MoodMeter: React.FC = () => {
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-primary" />
               <CardTitle className="text-base">
-                Kondisi {partner ? partner.username : "Pasangan"} Hari Ini
+                Kondisi {partner ? partnerDisplayName : "Pasangan"} Hari Ini
               </CardTitle>
             </div>
             <span className="text-xs px-2 py-0.5 rounded-full bg-secondary/40 text-primary font-medium">

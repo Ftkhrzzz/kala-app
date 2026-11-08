@@ -40,7 +40,7 @@ function playWarmChime() {
 }
 
 export default function HugPage() {
-  const { profile, partner, couple } = useAuth();
+  const { profile, partner, couple, partnerDisplayName } = useAuth();
   const [activeHug, setActiveHug] = useState<HugRequest | null>(null);
   const [isSending, setIsSending] = useState(false);
   const [isPulsing, setIsPulsing] = useState(false);
@@ -170,7 +170,7 @@ export default function HugPage() {
               <CardTitle className="text-base">
                 {isRequester
                   ? "Sinyal Pelukan Anda Aktif"
-                  : `${partner?.username || "Pasangan"} Sedang Membutuhkan Pelukan!`}
+                  : `${partnerDisplayName} Sedang Membutuhkan Pelukan!`}
               </CardTitle>
               <CardDescription>
                 {activeHug.status === "acknowledged"
@@ -200,7 +200,7 @@ export default function HugPage() {
                   className="gap-1.5 border-dashed border-accent/60 text-accent hover:bg-accent/10"
                 >
                   <Sparkles className="h-4 w-4" />
-                  <span>Simulasikan {partner?.username || "Pasangan"} Membalas</span>
+                  <span>Simulasikan {partnerDisplayName} Membalas</span>
                 </Button>
               )}
               {activeHug.status === "acknowledged" && (
