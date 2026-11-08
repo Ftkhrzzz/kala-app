@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { VaultItem, MoodEntry, LoveTankEntry } from "@/types/database";
 import {
@@ -11,6 +10,8 @@ import {
   uploadVaultFile,
   getPublicMediaUrl,
 } from "@/services/vault";
+import { sendHugRequest } from "@/services/hug";
+import confetti from "canvas-confetti";
 import { MOOD_LEVELS } from "@/lib/constants";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
@@ -43,8 +44,35 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
   const [allVaultPhotos, setAllVaultPhotos] = useState<VaultItem[]>([]);
   const [isLoadingManage, setIsLoadingManage] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [isSendingHug, setIsSendingHug] = useState(false);
+  const [hugSentAnim, setHugSentAnim] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const toast = useToast();
+
+  const handleQuickHug = async () => {
+    if (!couple?.id) return;
+    setIsSendingHug(true);
+    try {
+      await sendHugRequest(couple.id);
+      setHugSentAnim(true);
+      confetti({
+        particleCount: 80,
+        spread: 60,
+        origin: { y: 0.6 },
+        colors: ["#FF7B9C", "#6B46C1", "#E57373"],
+      });
+      if (typeof window !== "undefined" && "vibrate" in navigator) {
+        navigator.vibrate([150, 80, 150]);
+      }
+      toast.success(`Pelukan hangat terkirim ke ponsel ${partnerDisplayName}!`);
+      setTimeout(() => setHugSentAnim(false), 2000);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Gagal mengirim pelukan";
+      toast.error(msg);
+    } finally {
+      setIsSendingHug(false);
+    }
+  };
 
   const loadHighlights = useCallback(async () => {
     if (!couple?.id) return;
@@ -247,72 +275,92 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
         )}
       </div>
 
-      {/* 2. Integrated Clean Partner Status Bar (Apple Style Pill) */}
+      {/* 2. Integrated Clean Partner Status Card */}
       {partner && (
-        <div className="p-3 rounded-xl bg-surface border border-border/80 shadow-2xs flex items-center justify-between gap-3">
-          {/* Partner Info & Avatar */}
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="relative shrink-0">
-              <div className="h-10 w-10 rounded-full overflow-hidden bg-primary/10 border border-border flex items-center justify-center font-bold text-sm text-primary">
-                {partner.avatar_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={partner.avatar_url}
-                    alt={partnerDisplayName}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <span>{partner.username?.charAt(0).toUpperCase()}</span>
-                )}
+        <div className="p-3 sm:p-3.5 rounded-2xl bg-surface border border-border/80 shadow-2xs space-y-2.5">
+          {/* Top Row: Partner Info & Love Tank + Quick Direct Hug Button */}
+          <div className="flex items-center justify-between gap-3">
+            {/* Left: Avatar & Name */}
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="relative shrink-0">
+                <div className="h-10 w-10 rounded-full overflow-hidden bg-primary/10 border border-border flex items-center justify-center font-bold text-sm text-primary">
+                  {partner.avatar_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={partner.avatar_url}
+                      alt={partnerDisplayName}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span>{partner.username?.charAt(0).toUpperCase()}</span>
+                  )}
+                </div>
+                <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-status-success border-2 border-surface"></span>
               </div>
-              <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-status-success border-2 border-surface"></span>
-            </div>
 
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <p className="text-xs font-semibold text-appText truncate">
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-appText truncate">
                   {partnerDisplayName}
                 </p>
-                <span className="text-[10px] text-appText-light font-medium px-1.5 py-0.2 rounded-md bg-secondary/20">
-                  Pasangan
-                </span>
-              </div>
-              <p className="text-[11px] text-appText-light truncate mt-0.5">
-                {partnerMoodConfig
-                  ? `${partnerMoodConfig.emoji} ${partnerMoodConfig.label}`
-                  : "Belum mengisi mood"}
-                {partnerMood?.note ? ` • "${partnerMood.note}"` : ""}
-              </p>
-            </div>
-          </div>
-
-          {/* Partner Love Tank Indicator */}
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="text-right">
-              <div className="flex items-center justify-end gap-1 text-[11px] font-semibold text-appText">
-                <Heart className="h-3 w-3 text-accent fill-accent" />
-                <span>{partnerLoveTank ? `${partnerLoveTank.value}%` : "—"}</span>
-              </div>
-              <div className="w-16 sm:w-20 bg-border/60 rounded-full h-1.5 mt-1 overflow-hidden">
-                <div
-                  className="bg-accent h-full rounded-full transition-all duration-500"
-                  style={{ width: `${partnerLoveTank?.value || 0}%` }}
-                />
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <span className="text-xs">
+                    {partnerMoodConfig ? partnerMoodConfig.emoji : "⏳"}
+                  </span>
+                  <span className="text-xs font-medium text-appText-light">
+                    {partnerMoodConfig ? partnerMoodConfig.label : "Belum mengisi mood"}
+                  </span>
+                </div>
               </div>
             </div>
 
-            <Link href="/hug">
-              <Button
-                variant="secondary"
-                size="sm"
-                className="h-8 w-8 p-0 rounded-full text-accent hover:bg-accent/10 border border-accent/30"
-                title="Kirim Sinyal Pelukan"
-                aria-label="Kirim Pelukan"
+            {/* Right: Love Tank Indicator & Direct One-Click Hug Button */}
+            <div className="flex items-center gap-2.5 shrink-0">
+              <div className="text-right">
+                <div className="flex items-center justify-end gap-1 text-[11px] font-semibold text-appText">
+                  <Heart className="h-3 w-3 text-accent fill-accent" />
+                  <span>{partnerLoveTank ? `${partnerLoveTank.value}%` : "—"}</span>
+                </div>
+                <div className="w-16 sm:w-20 bg-border/60 rounded-full h-1.5 mt-1 overflow-hidden">
+                  <div
+                    className="bg-accent h-full rounded-full transition-all duration-500"
+                    style={{ width: `${partnerLoveTank?.value || 0}%` }}
+                  />
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleQuickHug}
+                disabled={isSendingHug}
+                className={`relative h-9 w-9 rounded-full flex items-center justify-center transition-all duration-300 active:scale-90 ${
+                  hugSentAnim
+                    ? "bg-accent text-white scale-110 shadow-md ring-4 ring-accent/30"
+                    : "bg-accent/10 hover:bg-accent/20 text-accent border border-accent/30 hover:scale-105"
+                }`}
+                title="Kirim Pelukan Langsung"
+                aria-label="Kirim Pelukan Langsung Sekali Klik"
               >
-                <Heart className="h-4 w-4 fill-accent" />
-              </Button>
-            </Link>
+                <Heart
+                  className={`h-4.5 w-4.5 ${
+                    hugSentAnim
+                      ? "fill-white text-white animate-pulse"
+                      : "fill-accent text-accent"
+                  }`}
+                />
+              </button>
+            </div>
           </div>
+
+          {/* Bottom Row: Note from Partner (shown in full without truncation) */}
+          {partnerMood?.note && (
+            <div className="p-2.5 rounded-xl bg-surface/90 border border-border/60 text-xs text-appText/90 flex items-start gap-2 shadow-2xs">
+              <span className="text-accent text-sm leading-none shrink-0 font-serif select-none">“</span>
+              <p className="flex-1 break-words italic leading-relaxed text-[11px] sm:text-xs">
+                {partnerMood.note}
+              </p>
+              <span className="text-accent text-sm leading-none shrink-0 font-serif select-none">”</span>
+            </div>
+          )}
         </div>
       )}
 
