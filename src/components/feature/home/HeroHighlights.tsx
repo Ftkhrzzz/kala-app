@@ -290,7 +290,10 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
                 <Heart className="h-3 w-3 text-accent fill-accent" />
                 <span>{partnerLoveTank ? `${partnerLoveTank.value}%` : "—"}</span>
               </div>
-              <div className="w-16 sm:w-20 bg-border/60 rounded-full h-1.5 mt-1 overflow-hidden">
+              <div
+                className="w-16 sm:w-20 bg-border/60 rounded-full h-1.5 mt-1 overflow-hidden"
+                title={`Heart Battery ${partnerDisplayName}: ${partnerLoveTank ? `${partnerLoveTank.value}%` : "—"}`}
+              >
                 <div
                   className="bg-accent h-full rounded-full transition-all duration-500"
                   style={{ width: `${partnerLoveTank?.value || 0}%` }}

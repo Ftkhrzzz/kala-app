@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { createClient } from "@/lib/supabase/client";
 import { isMockMode } from "@/lib/mockData";
-import { Heart, Smile, Edit3, ChevronDown, ChevronUp, TrendingUp } from "lucide-react";
+import { Heart, Smile, Edit3, ChevronDown, ChevronUp, TrendingUp, BatteryCharging } from "lucide-react";
 import { MoodTrendChart } from "./MoodTrendChart";
 
 export const MoodMeter: React.FC = () => {
@@ -114,9 +114,9 @@ export const MoodMeter: React.FC = () => {
     try {
       const saved = await saveLoveTank(couple.id, tankLevel);
       setMyLoveTank(saved);
-      toast.success("Tingkat Love Tank disimpan!");
+      toast.success("Heart Battery berhasil diperbarui!");
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Gagal menyimpan love tank";
+      const msg = err instanceof Error ? err.message : "Gagal menyimpan Heart Battery";
       toast.error(msg);
     }
   };
@@ -151,7 +151,7 @@ export const MoodMeter: React.FC = () => {
             <div className="flex items-center gap-2 mt-0.5 text-[11px] text-appText-light">
               <span className="flex items-center gap-1 font-medium text-accent">
                 <Heart className="h-3 w-3 fill-accent text-accent" />
-                Love Tank {myLoveTank ? `${myLoveTank.value}%` : `${tankLevel}%`}
+                Heart Battery: {myLoveTank ? `${myLoveTank.value}%` : `${tankLevel}%`}
               </span>
               {myMood?.note && (
                 <>
@@ -180,7 +180,7 @@ export const MoodMeter: React.FC = () => {
   return (
     <div className="space-y-3">
       <Card className="border-border/80 bg-surface rounded-2xl shadow-2xs">
-        <CardContent className="p-3.5 sm:p-4 space-y-3">
+        <CardContent className="p-3.5 sm:p-4 space-y-3.5">
           {/* Header: Title, Selected Mood Badge, and Collapse Button */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
@@ -286,28 +286,43 @@ export const MoodMeter: React.FC = () => {
             )}
           </div>
 
-          {/* Love Tank Slider with Auto-Save */}
-          <div className="pt-2.5 border-t border-border/60 space-y-1.5">
+          {/* Heart Battery Slider with Auto-Save */}
+          <div className="pt-2 border-t border-border/60 space-y-2">
             <div className="flex justify-between items-center">
-              <span className="text-[11px] font-medium text-appText-light uppercase tracking-wider flex items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-appText uppercase tracking-wider flex items-center gap-1.5">
                 <Heart className="h-3.5 w-3.5 text-accent fill-accent" />
-                <span>Love Tank Kamu</span>
+                <span>Heart Battery</span>
               </span>
-              <span className="text-xs font-bold text-accent">
-                {tankLevel}%
-              </span>
+              <div className="flex items-center gap-1 font-bold text-accent text-xs">
+                <BatteryCharging className="h-3.5 w-3.5" />
+                <span>{tankLevel}%</span>
+              </div>
             </div>
-            <input
-              type="range"
-              min="5"
-              max="100"
-              step="5"
-              value={tankLevel}
-              onChange={(e) => setTankLevel(Number(e.target.value))}
-              onPointerUp={handleSaveTank}
-              onTouchEnd={handleSaveTank}
-              className="w-full accent-accent cursor-pointer h-2 rounded-full bg-border/60 appearance-none transition-all"
-            />
+
+            {/* Slider Track with Custom Fill */}
+            <div className="relative py-1">
+              <input
+                type="range"
+                min="10"
+                max="100"
+                step="5"
+                value={tankLevel}
+                onChange={(e) => setTankLevel(Number(e.target.value))}
+                onPointerUp={handleSaveTank}
+                onTouchEnd={handleSaveTank}
+                style={{
+                  background: `linear-gradient(to right, #FF7B9C 0%, #FF7B9C ${tankLevel}%, rgba(210, 205, 225, 0.4) ${tankLevel}%, rgba(210, 205, 225, 0.4) 100%)`
+                }}
+                className="w-full h-2 rounded-full cursor-pointer accent-accent"
+              />
+            </div>
+
+            {/* Intuitive Battery Level Guide */}
+            <div className="flex justify-between text-[10px] text-appText-light/90 px-0.5">
+              <span>Butuh Perhatian (20%)</span>
+              <span>Cukup Baik (60%)</span>
+              <span>Penuh Kasih (100%)</span>
+            </div>
           </div>
 
           {/* Bottom Action Footer: Trend Chart Toggle & Done Button */}
@@ -315,10 +330,10 @@ export const MoodMeter: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowTrendChart(!showTrendChart)}
-              className="inline-flex items-center gap-1 text-[11px] text-appText-light hover:text-primary transition-colors py-1"
+              className="inline-flex items-center gap-1.5 text-[11px] font-medium text-appText-light hover:text-primary transition-colors py-1"
             >
               <TrendingUp className="h-3.5 w-3.5" />
-              <span>{showTrendChart ? "Sembunyikan Grafik Tren" : "Lihat Tren 7 Hari"}</span>
+              <span>{showTrendChart ? "Tutup Riwayat 7 Hari" : "Lihat Riwayat 7 Hari"}</span>
             </button>
             <Button
               size="sm"
@@ -332,7 +347,7 @@ export const MoodMeter: React.FC = () => {
         </CardContent>
       </Card>
 
-      {/* Optional Trend Chart (Only shown if toggled by user) */}
+      {/* 7-Day Trend History (Clean Card) */}
       {showTrendChart && (
         <div className="animate-in fade-in duration-200">
           <MoodTrendChart />

@@ -6,7 +6,7 @@ import { getMoodHistory, getLoveTankHistory } from "@/services/mood";
 import { MoodEntry, LoveTankEntry } from "@/types/database";
 import { MOOD_LEVELS } from "@/lib/constants";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
-import { Heart, Calendar, TrendingUp } from "lucide-react";
+import { TrendingUp } from "lucide-react";
 
 export const MoodTrendChart: React.FC = () => {
   const { couple, profile, partner, partnerDisplayName } = useAuth();
@@ -79,97 +79,112 @@ export const MoodTrendChart: React.FC = () => {
   });
 
   return (
-    <Card className="border-border">
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="h-4 w-4 text-primary" />
-            <CardTitle className="text-sm font-semibold">
-              Tren Suasana Hati & Love Tank (7 Hari Terakhir)
+    <Card className="border-border/80 bg-surface rounded-2xl shadow-2xs overflow-hidden">
+      <CardHeader className="pb-2.5 pt-3.5 px-3.5 sm:px-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <TrendingUp className="h-4 w-4 text-primary shrink-0" />
+            <CardTitle className="text-xs sm:text-sm font-semibold truncate">
+              Riwayat Perasaan 7 Hari
             </CardTitle>
           </div>
-          <div className="flex items-center gap-3 text-xs text-appText-light">
-            <span className="flex items-center gap-1">
-              <span className="w-2.5 h-2.5 rounded-full bg-primary inline-block" />
-              {profile?.username || "Saya"}
+          {/* Legend */}
+          <div className="flex items-center gap-2.5 text-[11px] text-appText-light shrink-0">
+            <span className="flex items-center gap-1 font-medium">
+              <span className="w-2 h-2 rounded-full bg-primary inline-block" />
+              <span>Kamu</span>
             </span>
-            <span className="flex items-center gap-1">
-              <span className="w-2.5 h-2.5 rounded-full bg-accent inline-block" />
-              {partner ? partnerDisplayName : "Pasangan"}
+            <span className="flex items-center gap-1 font-medium">
+              <span className="w-2 h-2 rounded-full bg-accent inline-block" />
+              <span className="truncate max-w-[80px]">{partnerDisplayName}</span>
             </span>
           </div>
         </div>
       </CardHeader>
 
-      <CardContent>
+      <CardContent className="px-3.5 sm:px-4 pb-3.5 pt-0">
         {isLoading ? (
-          <div className="py-8 text-center text-xs text-appText-light animate-pulse">
-            Memuat tren riwayat...
+          <div className="py-6 text-center text-xs text-appText-light animate-pulse">
+            Memuat riwayat...
           </div>
         ) : (
-          <div className="space-y-4">
-            {/* 7-day grid */}
-            <div className="grid grid-cols-7 gap-1.5 sm:gap-2 text-center">
-              {last7Days.map((day) => (
-                <div
-                  key={day.dateStr}
-                  className="p-1.5 rounded-lg bg-surface border border-border/80 flex flex-col items-center justify-between min-h-[110px]"
-                >
-                  <span className="text-[10px] font-medium text-appText-light uppercase">
-                    {day.dayLabel}
-                  </span>
-                  <span className="text-xs font-semibold text-appText">
-                    {day.dayNum}
-                  </span>
+          <div className="space-y-2">
+            {/* 7-day clean cards */}
+            <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center">
+              {last7Days.map((day, idx) => {
+                const isToday = idx === 6;
+                const hasData = Boolean(day.myMood || day.partnerMood || day.myTank || day.partnerTank);
 
-                  {/* Mood Emojis */}
-                  <div className="flex flex-col gap-0.5 my-1">
-                    <span
-                      title={`${profile?.username || "Saya"}: ${day.myMood?.label || "Belum ada"}`}
-                      className="text-base select-none leading-none"
-                    >
-                      {day.myMood ? day.myMood.emoji : "—"}
-                    </span>
-                    <span
-                      title={`${partner?.username || "Pasangan"}: ${day.partnerMood?.label || "Belum ada"}`}
-                      className="text-base select-none leading-none opacity-80"
-                    >
-                      {day.partnerMood ? day.partnerMood.emoji : "—"}
-                    </span>
-                  </div>
+                return (
+                  <div
+                    key={day.dateStr}
+                    className={`p-1.5 rounded-xl flex flex-col items-center justify-between min-h-[92px] transition-all select-none ${
+                      isToday
+                        ? "bg-primary/10 border border-primary/50 shadow-2xs font-medium"
+                        : hasData
+                        ? "bg-surface border border-border/70"
+                        : "bg-surface/50 border border-border/30 opacity-60"
+                    }`}
+                  >
+                    {/* Day name & date */}
+                    <div>
+                      <span
+                        className={`text-[9px] font-semibold uppercase block leading-tight ${
+                          isToday ? "text-primary" : "text-appText-light"
+                        }`}
+                      >
+                        {isToday ? "Kini" : day.dayLabel}
+                      </span>
+                      <span
+                        className={`text-[11px] font-bold block mt-0.5 ${
+                          isToday ? "text-primary" : "text-appText"
+                        }`}
+                      >
+                        {day.dayNum}
+                      </span>
+                    </div>
 
-                  {/* Love Tank mini bars */}
-                  <div className="w-full flex items-end justify-center gap-1 h-8 pt-1 border-t border-border/40">
-                    {/* User bar */}
-                    <div
-                      className="w-1.5 bg-primary rounded-t transition-all"
-                      style={{ height: `${Math.max(4, (day.myTank || 0) * 0.28)}px` }}
-                      title={`${profile?.username || "Saya"}: ${day.myTank ? `${day.myTank}%` : "0%"}`}
-                    />
-                    {/* Partner bar */}
-                    <div
-                      className="w-1.5 bg-accent rounded-t transition-all"
-                      style={{
-                        height: `${Math.max(4, (day.partnerTank || 0) * 0.28)}px`,
-                      }}
-                      title={`${partner?.username || "Pasangan"}: ${day.partnerTank ? `${day.partnerTank}%` : "0%"}`}
-                    />
+                    {/* Emojis: You on top, Partner on bottom */}
+                    <div className="my-1 flex flex-col items-center justify-center gap-0.5">
+                      {hasData ? (
+                        <>
+                          <span
+                            title={`Kamu: ${day.myMood?.label || "Belum ada"} (${day.myTank ? `${day.myTank}%` : "-"})`}
+                            className="text-sm select-none leading-none"
+                          >
+                            {day.myMood ? day.myMood.emoji : "·"}
+                          </span>
+                          <span
+                            title={`${partnerDisplayName}: ${day.partnerMood?.label || "Belum ada"} (${day.partnerTank ? `${day.partnerTank}%` : "-"})`}
+                            className="text-sm select-none leading-none opacity-85"
+                          >
+                            {day.partnerMood ? day.partnerMood.emoji : "·"}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-appText-light/50 text-xs py-1">·</span>
+                      )}
+                    </div>
+
+                    {/* Average / My Battery indicator */}
+                    <div className="w-full pt-1 border-t border-border/40 text-[9px] font-mono leading-none">
+                      {day.myTank ? (
+                        <span className="text-accent font-semibold">
+                          {day.myTank}%
+                        </span>
+                      ) : (
+                        <span className="text-appText-light/40">—</span>
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
-            {/* Quick Summary Footer */}
-            <div className="flex items-center justify-between text-[11px] text-appText-light pt-1 border-t border-border/60">
-              <span className="flex items-center gap-1">
-                <Calendar className="h-3 w-3" />
-                Catatan harian tersinkronisasi otomatis
-              </span>
-              <span className="flex items-center gap-1 font-medium text-primary">
-                <Heart className="h-3 w-3 fill-primary" />
-                Dirancang untuk kedekatan emosional
-              </span>
-            </div>
+            {/* Subtle Guide Hint */}
+            <p className="text-[10px] text-appText-light text-center pt-1">
+              Baris atas: Suasana hatimu • Baris bawah: Suasana hati pasangan
+            </p>
           </div>
         )}
       </CardContent>
