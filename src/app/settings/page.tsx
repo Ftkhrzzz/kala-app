@@ -37,33 +37,6 @@ import {
 import { isMockMode, initMockStorage } from "@/lib/mockData";
 import confetti from "canvas-confetti";
 
-const AVATAR_PRESETS = [
-  {
-    id: "preset-cat",
-    label: "Kucing Manis",
-    url: "https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&w=200&q=80",
-  },
-  {
-    id: "preset-tulip",
-    label: "Bunga Hangat",
-    url: "https://images.unsplash.com/photo-1520763185298-1b434c919102?auto=format&fit=crop&w=200&q=80",
-  },
-  {
-    id: "preset-sunset",
-    label: "Senja Berdua",
-    url: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=200&q=80",
-  },
-  {
-    id: "preset-coffee",
-    label: "Secangkir Kopi",
-    url: "https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=200&q=80",
-  },
-  {
-    id: "preset-bear",
-    label: "Boneka Beruang",
-    url: "https://images.unsplash.com/photo-1559454403-b8fb88521f11?auto=format&fit=crop&w=200&q=80",
-  },
-];
 
 export default function SettingsPage() {
   const { profile, partner, couple, partnerDisplayName, signOut, lockApp, refreshUserData } = useAuth();
@@ -163,20 +136,6 @@ export default function SettingsPage() {
     } finally {
       setIsUploadingAvatar(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
-    }
-  };
-
-  const handleSelectPresetAvatar = async (url: string) => {
-    setIsUploadingAvatar(true);
-    try {
-      await updateProfile({ avatar_url: url });
-      await refreshUserData();
-      toast.success("Avatar pilihan berhasil dipasang!");
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Gagal memilih avatar";
-      toast.error(msg);
-    } finally {
-      setIsUploadingAvatar(false);
     }
   };
 
@@ -438,36 +397,6 @@ export default function SettingsPage() {
                     </Button>
                   )}
                 </div>
-              </div>
-            </div>
-
-            {/* Quick Preset Avatars */}
-            <div className="space-y-2 pt-1">
-              <p className="text-xs font-semibold text-appText-light">
-                Atau pilih avatar cepat:
-              </p>
-              <div className="flex items-center gap-3 overflow-x-auto pb-1">
-                {AVATAR_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => handleSelectPresetAvatar(preset.url)}
-                    disabled={isUploadingAvatar}
-                    className={`h-11 w-11 rounded-full overflow-hidden border-2 transition-all shrink-0 hover:scale-105 active:scale-95 ${
-                      profile?.avatar_url === preset.url
-                        ? "border-primary ring-2 ring-primary/30"
-                        : "border-border/60 hover:border-primary/50"
-                    }`}
-                    title={preset.label}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={preset.url}
-                      alt={preset.label}
-                      className="h-full w-full object-cover"
-                    />
-                  </button>
-                ))}
               </div>
             </div>
 
