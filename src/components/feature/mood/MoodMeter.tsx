@@ -50,13 +50,12 @@ export const MoodMeter: React.FC = () => {
 
     if (!couple?.id || isMockMode()) return;
 
-    // Realtime subscription for mood and love tank updates
-    const channel = supabase
-      .channel(`mood-couple-${couple.id}`)
+    const moodChannel = supabase
+      .channel(`mood-meter-${couple.id}`)
       .on(
         "postgres_changes",
         {
-          event: "INSERT",
+          event: "*",
           schema: "public",
           table: "mood_entries",
           filter: `couple_id=eq.${couple.id}`,
@@ -66,7 +65,7 @@ export const MoodMeter: React.FC = () => {
       .on(
         "postgres_changes",
         {
-          event: "INSERT",
+          event: "*",
           schema: "public",
           table: "love_tank_entries",
           filter: `couple_id=eq.${couple.id}`,
@@ -76,20 +75,20 @@ export const MoodMeter: React.FC = () => {
       .subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      supabase.removeChannel(moodChannel);
     };
   }, [couple?.id, loadData, supabase]);
 
-  const handleSaveMood = async (value: number) => {
+  const handleSaveMood = async (val: number) => {
     if (!couple?.id) return;
-    setSelectedMood(value);
+    setSelectedMood(val);
     setIsSavingMood(true);
     try {
-      const res = await saveMood(couple.id, value, moodNote);
-      setMyMood(res);
-      toast.success("Suasana hati berhasil dibagikan!");
+      const saved = await saveMood(couple.id, val, moodNote.trim() || undefined);
+      setMyMood(saved);
+      toast.success("Suasana hati hari ini disimpan!");
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Gagal menyimpan mood";
+      const msg = err instanceof Error ? err.message : "Gagal menyimpan suasana hati";
       toast.error(msg);
     } finally {
       setIsSavingMood(false);
@@ -100,11 +99,11 @@ export const MoodMeter: React.FC = () => {
     if (!couple?.id) return;
     setIsSavingTank(true);
     try {
-      const res = await saveLoveTank(couple.id, tankLevel);
-      setMyLoveTank(res);
-      toast.success("Tingkat Love Tank berhasil diperbarui!");
+      const saved = await saveLoveTank(couple.id, tankLevel);
+      setMyLoveTank(saved);
+      toast.success("Tingkat Love Tank disimpan!");
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Gagal menyimpan Love Tank";
+      const msg = err instanceof Error ? err.message : "Gagal menyimpan love tank";
       toast.error(msg);
     } finally {
       setIsSavingTank(false);
@@ -115,116 +114,104 @@ export const MoodMeter: React.FC = () => {
   const myMoodConfig = MOOD_LEVELS.find((m) => m.value === (myMood?.value || selectedMood));
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-      {/* Partner Emotion Radar */}
-      <Card className="relative overflow-hidden border-secondary/40 bg-gradient-to-br from-surface to-secondary/10">
-        <CardHeader>
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      {/* Partner Emotion Radar — Clean iOS Card */}
+      <Card className="border-border/80 bg-surface">
+        <CardHeader className="pb-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-primary" />
-              <CardTitle className="text-base">
-                Kondisi {partner ? partnerDisplayName : "Pasangan"} Hari Ini
+              <CardTitle className="text-sm font-semibold">
+                Kondisi {partner ? partnerDisplayName : "Pasangan"}
               </CardTitle>
             </div>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-secondary/40 text-primary font-medium">
+            <span className="text-[10px] px-2 py-0.5 rounded-full bg-secondary/30 text-primary font-medium">
               Real-time
             </span>
           </div>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-3">
           {/* Partner Mood */}
-          <div className="p-3.5 rounded-lg bg-surface/80 border border-border flex items-center justify-between">
+          <div className="p-3 rounded-xl bg-surface border border-border/70 flex items-center justify-between">
             <div>
-              <p className="text-xs text-appText-light font-medium uppercase tracking-wider">
+              <p className="text-[11px] text-appText-light font-medium uppercase tracking-wider">
                 Suasana Hati
               </p>
-              <p className="text-base font-semibold text-appText mt-0.5">
+              <p className="text-sm font-semibold text-appText mt-0.5">
                 {partnerMoodConfig ? partnerMoodConfig.label : "Belum mengisi hari ini"}
               </p>
               {partnerMood?.note && (
-                <p className="text-xs text-appText-light italic mt-1">
+                <p className="text-xs text-appText-light italic mt-0.5">
                   &ldquo;{partnerMood.note}&rdquo;
                 </p>
               )}
             </div>
-            <span className="text-3xl select-none">
+            <span className="text-2xl select-none">
               {partnerMoodConfig ? partnerMoodConfig.emoji : "⏳"}
             </span>
           </div>
 
           {/* Partner Love Tank */}
-          <div className="p-3.5 rounded-lg bg-surface/80 border border-border">
-            <div className="flex justify-between items-center mb-1.5">
-              <span className="text-xs text-appText-light font-medium uppercase tracking-wider flex items-center gap-1.5">
-                <Heart className="h-3.5 w-3.5 text-accent fill-accent" /> Love Tank
+          <div className="p-3 rounded-xl bg-surface border border-border/70">
+            <div className="flex justify-between items-center mb-1">
+              <span className="text-[11px] text-appText-light font-medium uppercase tracking-wider flex items-center gap-1.5">
+                <Heart className="h-3 w-3 text-accent fill-accent" /> Love Tank
               </span>
-              <span className="text-sm font-bold text-primary">
+              <span className="text-xs font-bold text-primary">
                 {partnerLoveTank ? `${partnerLoveTank.value}%` : "—"}
               </span>
             </div>
-            <div className="w-full h-3 bg-secondary/30 rounded-full overflow-hidden">
+            <div className="w-full h-2 bg-border/60 rounded-full overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-accent to-primary transition-all duration-500 rounded-full"
+                className="h-full bg-accent transition-all duration-500 rounded-full"
                 style={{ width: `${partnerLoveTank ? partnerLoveTank.value : 0}%` }}
               />
             </div>
-            <p className="text-[11px] text-appText-light mt-1.5">
-              {partnerLoveTank
-                ? partnerLoveTank.value < 40
-                  ? "Pasangan Anda membutuhkan perhatian dan pelukan ekstra hari ini."
-                  : partnerLoveTank.value >= 80
-                  ? "Love tank pasangan penuh dan bersemangat!"
-                  : "Kondisi tangki cinta stabil."
-                : "Belum ada pembaruan Love Tank dari pasangan."}
-            </p>
           </div>
         </CardContent>
       </Card>
 
-      {/* My Mood & Love Tank Updater */}
-      <Card>
-        <CardHeader>
+      {/* My Mood & Love Tank Updater — Clean iOS Card */}
+      <Card className="border-border/80 bg-surface">
+        <CardHeader className="pb-2">
           <div className="flex items-center gap-2">
             <Smile className="h-4 w-4 text-primary" />
-            <CardTitle className="text-base">Ekspresikan Perasaan Anda</CardTitle>
+            <CardTitle className="text-sm font-semibold">
+              Kondisi Anda Hari Ini ({myMoodConfig?.label})
+            </CardTitle>
           </div>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-3">
           {/* Mood Selector Buttons */}
-          <div>
-            <label className="text-xs text-appText-light font-medium uppercase tracking-wider block mb-2">
-              Pilih Mood ({myMoodConfig?.label})
-            </label>
-            <div className="grid grid-cols-5 gap-1.5">
-              {MOOD_LEVELS.map((lvl) => {
-                const isSelected = selectedMood === lvl.value;
-                return (
-                  <button
-                    key={lvl.value}
-                    type="button"
-                    onClick={() => handleSaveMood(lvl.value)}
-                    disabled={isSavingMood}
-                    className={`flex flex-col items-center justify-center p-2 rounded-lg border transition-all ${
-                      isSelected
-                        ? "border-primary bg-primary/10 scale-105 shadow-xs"
-                        : "border-border hover:bg-secondary/20"
-                    }`}
-                    title={lvl.description}
-                  >
-                    <span className="text-2xl mb-1">{lvl.emoji}</span>
-                    <span className="text-[10px] text-center font-medium leading-tight text-appText">
-                      {lvl.label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+          <div className="grid grid-cols-5 gap-1.5">
+            {MOOD_LEVELS.map((lvl) => {
+              const isSelected = selectedMood === lvl.value;
+              return (
+                <button
+                  key={lvl.value}
+                  type="button"
+                  onClick={() => handleSaveMood(lvl.value)}
+                  disabled={isSavingMood}
+                  className={`flex flex-col items-center justify-center py-2 px-1 rounded-xl border transition-all ${
+                    isSelected
+                      ? "border-primary bg-primary/10 scale-102 font-semibold text-primary"
+                      : "border-border/70 hover:bg-surface/80 text-appText"
+                  }`}
+                  title={lvl.description}
+                >
+                  <span className="text-xl mb-0.5">{lvl.emoji}</span>
+                  <span className="text-[10px] text-center leading-tight">
+                    {lvl.label}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
           {/* Optional Mood Note */}
-          <div className="pt-1">
+          <div>
             <Input
-              placeholder="Ada cerita atau catatan singkat? (opsional)"
+              placeholder="Catatan singkat hari ini... (opsional)"
               value={moodNote}
               onChange={(e) => setMoodNote(e.target.value)}
               className="text-xs py-1.5"
@@ -232,12 +219,12 @@ export const MoodMeter: React.FC = () => {
           </div>
 
           {/* Love Tank Slider */}
-          <div className="pt-2 border-t border-border/70">
+          <div className="pt-2 border-t border-border/60">
             <div className="flex justify-between items-center mb-1">
-              <label className="text-xs text-appText-light font-medium uppercase tracking-wider flex items-center gap-1.5">
-                <Heart className="h-3.5 w-3.5 text-accent" /> Love Tank Anda
+              <label className="text-[11px] text-appText-light font-medium uppercase tracking-wider flex items-center gap-1">
+                <Heart className="h-3 w-3 text-accent" /> Love Tank Anda
               </label>
-              <span className="text-sm font-bold text-primary">{tankLevel}%</span>
+              <span className="text-xs font-bold text-primary">{tankLevel}%</span>
             </div>
             <input
               type="range"
@@ -247,12 +234,9 @@ export const MoodMeter: React.FC = () => {
               value={tankLevel}
               onChange={(e) => setTankLevel(Number(e.target.value))}
               onPointerUp={handleSaveTank}
-              className="w-full accent-primary cursor-pointer"
+              className="w-full accent-primary cursor-pointer h-1.5"
             />
-            <div className="flex justify-between items-center mt-2">
-              <span className="text-[11px] text-appText-light">
-                {tankLevel < 40 ? "Butuh perhatian lebih" : tankLevel >= 80 ? "Penuh cinta & bahagia" : "Cukup terisi"}
-              </span>
+            <div className="flex justify-end pt-1.5">
               <Button
                 variant="secondary"
                 size="sm"
@@ -269,4 +253,3 @@ export const MoodMeter: React.FC = () => {
     </div>
   );
 };
-

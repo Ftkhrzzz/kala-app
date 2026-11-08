@@ -9,7 +9,7 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
 import { Heart, Calendar, TrendingUp } from "lucide-react";
 
 export const MoodTrendChart: React.FC = () => {
-  const { couple, profile, partner } = useAuth();
+  const { couple, profile, partner, partnerDisplayName } = useAuth();
   const [moodHistory, setMoodHistory] = useState<MoodEntry[]>([]);
   const [tankHistory, setTankHistory] = useState<LoveTankEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -95,7 +95,7 @@ export const MoodTrendChart: React.FC = () => {
             </span>
             <span className="flex items-center gap-1">
               <span className="w-2.5 h-2.5 rounded-full bg-accent inline-block" />
-              {partner?.username || "Pasangan"}
+              {partner ? partnerDisplayName : "Pasangan"}
             </span>
           </div>
         </div>

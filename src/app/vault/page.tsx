@@ -15,7 +15,9 @@ import {
   getVaultItems,
   uploadVaultFile,
   getVaultMediaUrl,
+  getPublicMediaUrl,
   deleteVaultItem,
+  toggleHighlightVaultItem,
 } from "@/services/vault";
 import { VaultFolder, VaultItem } from "@/types/database";
 import {
@@ -29,6 +31,7 @@ import {
   Video,
   Image as ImageIcon,
   Shield,
+  Star,
 } from "lucide-react";
 
 export default function VaultPage() {
@@ -199,18 +202,34 @@ export default function VaultPage() {
     }
   };
 
+  const handleToggleHighlight = async (item: VaultItem) => {
+    const nextState = !item.is_highlight;
+    try {
+      await toggleHighlightVaultItem(item.id, nextState);
+      item.is_highlight = nextState;
+      setItems([...items]);
+      if (viewingItem && viewingItem.id === item.id) {
+        setViewingItem({ ...viewingItem, is_highlight: nextState });
+      }
+      toast.success(
+        nextState
+          ? "Ditambahkan ke sorotan Beranda"
+          : "Dihapus dari sorotan Beranda"
+      );
+    } catch {
+      toast.error("Gagal mengubah sorotan foto");
+    }
+  };
+
   const currentFolders = folders.filter((f) => f.is_hidden === (activeTab === "hidden"));
 
   return (
     <AppShell>
-      <div className="space-y-6">
+      <div className="space-y-5">
         {/* Top Header & Tabs */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold text-appText">Private Vault</h1>
-            <p className="text-sm text-appText-light">
-              Arsip kenangan foto dan video privat terenkripsi.
-            </p>
+            <h1 className="text-xl sm:text-2xl font-bold text-appText">Private Vault</h1>
           </div>
 
           {/* Tab Selector */}
@@ -328,14 +347,23 @@ export default function VaultPage() {
                 ) : (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={`https://placeholder.supabase.co/storage/v1/object/public/public_vault/${item.file_path}`}
+                    src={getPublicMediaUrl(item.file_path)}
                     alt={item.caption || "Kenangan"}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     onError={(e) => {
-                      // Fallback UI if placeholder image URL cannot load
                       (e.target as HTMLElement).style.display = "none";
                     }}
                   />
+                )}
+
+                {/* Highlight Badge */}
+                {item.is_highlight && activeTab === "public" && (
+                  <div
+                    className="absolute top-1.5 left-1.5 h-6 w-6 rounded-full bg-black/60 backdrop-blur-md text-amber-300 flex items-center justify-center shadow-xs z-10"
+                    title="Foto Sorotan Beranda"
+                  >
+                    <Star className="h-3.5 w-3.5 fill-amber-300" />
+                  </div>
                 )}
 
                 {/* Overlay hover */}
@@ -507,10 +535,33 @@ export default function VaultPage() {
                   />
                 )}
               </div>
-              <div className="flex items-center justify-between text-xs text-appText-light pt-2">
-                <span>
-                  Diunggah: {new Date(viewingItem.created_at).toLocaleDateString("id-ID")}
-                </span>
+              <div className="flex items-center justify-between gap-2 text-xs text-appText-light pt-2">
+                <div className="flex items-center gap-2">
+                  <span>
+                    Diunggah: {new Date(viewingItem.created_at).toLocaleDateString("id-ID")}
+                  </span>
+                  {activeTab === "public" && viewingItem.file_type === "image" && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handleToggleHighlight(viewingItem)}
+                      className="text-xs h-7 px-2.5 gap-1"
+                    >
+                      <Star
+                        className={`h-3.5 w-3.5 ${
+                          viewingItem.is_highlight
+                            ? "text-amber-400 fill-amber-400"
+                            : "text-appText-light"
+                        }`}
+                      />
+                      <span>
+                        {viewingItem.is_highlight
+                          ? "Sorotan Beranda Aktif"
+                          : "Jadikan Sorotan"}
+                      </span>
+                    </Button>
+                  )}
+                </div>
                 <Button
                   variant="tertiary"
                   size="sm"

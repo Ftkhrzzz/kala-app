@@ -252,10 +252,7 @@ export default function DateWheelPage() {
         </div>
 
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-appText">Interactive Date Wheel</h1>
-          <p className="text-sm text-appText-light mt-1">
-            Bingung mau kencan ke mana? Putar roda takdir dan nikmati kencan spontan bersama!
-          </p>
+          <h1 className="text-xl font-bold text-appText">Roda Kencan</h1>
         </div>
 
         {/* The Wheel Visual Section */}

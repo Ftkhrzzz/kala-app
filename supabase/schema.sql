@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS public.vault_items (
     file_type TEXT NOT NULL CHECK (file_type IN ('image', 'video')),
     caption TEXT,
     is_hidden BOOLEAN DEFAULT FALSE NOT NULL,
+    is_highlight BOOLEAN DEFAULT FALSE NOT NULL,
     created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 

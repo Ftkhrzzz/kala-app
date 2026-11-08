@@ -46,6 +46,7 @@ export interface VaultItem {
   file_type: "image" | "video";
   caption: string | null;
   is_hidden: boolean;
+  is_highlight?: boolean;
   created_at: string;
 }
 

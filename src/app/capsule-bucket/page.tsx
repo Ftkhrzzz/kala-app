@@ -180,10 +180,7 @@ export default function CapsuleBucketPage() {
         {/* Header & Tabs */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-appText">Rencana & Impian Masa Depan</h1>
-            <p className="text-sm text-appText-light">
-              Bangun mimpi bersama dan segel pesan cinta untuk dibuka di masa depan.
-            </p>
+            <h1 className="text-xl sm:text-2xl font-bold text-appText">Impian & Kapsul</h1>
           </div>
 
           <div className="flex items-center p-1 rounded-lg bg-surface border border-border self-start">

@@ -152,11 +152,11 @@ export default function HugPage() {
 
   return (
     <AppShell>
-      <div className="max-w-lg mx-auto space-y-6">
+      <div className="max-w-md mx-auto space-y-6 pt-2">
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-appText">Tombol Pelukan Darurat</h1>
-          <p className="text-sm text-appText-light mt-1">
-            Satu sentuhan untuk mengirim sinyal hangat saat Anda membutuhkan dekapan dan perhatian pasangan.
+          <h1 className="text-xl font-bold text-appText">Pelukan Hangat</h1>
+          <p className="text-xs text-appText-light mt-0.5">
+            Kirim sinyal lembut ke {partnerDisplayName}
           </p>
         </div>
 
@@ -240,24 +240,6 @@ export default function HugPage() {
             </span>
           </button>
         </div>
-
-        {/* Warm Info Card */}
-        <Card variant="flat" className="bg-surface/60 border border-border/80">
-          <CardContent className="space-y-3 py-4 text-xs text-appText-light">
-            <div className="flex items-start gap-2.5">
-              <Heart className="h-4 w-4 text-accent shrink-0 mt-0.5 fill-accent" />
-              <p>
-                <strong>Kapan menggunakan ini?</strong> Kapanpun Anda merasa lelah setelah hari yang panjang, sedih, kesepian, atau sekadar rindu sentuhan pasangan.
-              </p>
-            </div>
-            <div className="flex items-start gap-2.5">
-              <Volume2 className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-              <p>
-                Sinyal langsung sampai ke perangkat pasangan tanpa perlu kata-kata panjang.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
       </div>
     </AppShell>
   );

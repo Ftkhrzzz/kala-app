@@ -159,10 +159,7 @@ export default function CoolDownPage() {
         {/* Header & Tabs */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-appText">Cool-Down Room</h1>
-            <p className="text-sm text-appText-light">
-              Ruang tenang untuk mengurai perbedaan dengan kepala dingin dan hati terbuka.
-            </p>
+            <h1 className="text-xl sm:text-2xl font-bold text-appText">Cool-Down Room</h1>
           </div>
 
           <div className="flex items-center p-1 rounded-lg bg-surface border border-border self-start">

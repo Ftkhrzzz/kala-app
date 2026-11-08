@@ -1,25 +1,25 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { AppShell } from "@/components/shared/AppShell";
+import { HeroHighlights } from "@/components/feature/home/HeroHighlights";
 import { MoodMeter } from "@/components/feature/mood/MoodMeter";
 import { MoodTrendChart } from "@/components/feature/mood/MoodTrendChart";
-import { Card, CardContent } from "@/components/ui/Card";
+import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { getActiveHugRequest, acknowledgeHugRequest } from "@/services/hug";
 import { getActiveSession } from "@/services/cooldown";
-import { HugRequest, CoolDownSession } from "@/types/database";
+import { getTodayMoodAndLoveTank } from "@/services/mood";
+import { HugRequest, CoolDownSession, MoodEntry, LoveTankEntry } from "@/types/database";
 import { useToast } from "@/components/ui/Toast";
 import {
   Heart,
   Image as ImageIcon,
   MessageSquareHeart,
   Compass,
-  Sparkles,
   ArrowRight,
-  AlertCircle,
   ShieldAlert,
   ArrowLeftRight,
 } from "lucide-react";
@@ -30,19 +30,30 @@ export default function HomePage() {
   const { profile, partner, couple, partnerDisplayName, switchRole } = useAuth();
   const [activeHug, setActiveHug] = useState<HugRequest | null>(null);
   const [activeSession, setActiveSession] = useState<CoolDownSession | null>(null);
+  const [partnerMood, setPartnerMood] = useState<MoodEntry | null>(null);
+  const [partnerLoveTank, setPartnerLoveTank] = useState<LoveTankEntry | null>(null);
   const toast = useToast();
 
-  useEffect(() => {
+  const loadData = useCallback(async () => {
     if (!couple?.id) return;
-
-    getActiveHugRequest(couple.id).then((req) => {
-      setActiveHug(req);
-    });
-
-    getActiveSession(couple.id).then((sess) => {
+    try {
+      const [hug, sess, moodRes] = await Promise.all([
+        getActiveHugRequest(couple.id),
+        getActiveSession(couple.id),
+        getTodayMoodAndLoveTank(couple.id),
+      ]);
+      setActiveHug(hug);
       setActiveSession(sess);
-    });
+      setPartnerMood(moodRes.partnerMood);
+      setPartnerLoveTank(moodRes.partnerLoveTank);
+    } catch (err) {
+      console.error("Error loading home data:", err);
+    }
   }, [couple?.id]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   const handleRespondHug = async () => {
     if (!activeHug) return;
@@ -60,7 +71,6 @@ export default function HomePage() {
     }
   };
 
-  // Determine time-based greeting in Indonesian
   const currentHour = new Date().getHours();
   const greeting =
     currentHour < 11
@@ -73,68 +83,57 @@ export default function HomePage() {
 
   return (
     <AppShell>
-      <div className="space-y-6">
-        {/* Welcome Banner */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-border/60 pb-4">
+      <div className="space-y-5">
+        {/* Top Header — Clean & Minimalist */}
+        <div className="flex items-center justify-between pb-1">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-appText">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-appText">
               {greeting}, {profile?.username || "Sayang"}
             </h1>
-            <p className="text-sm text-appText-light mt-0.5">
-              {partner
-                ? `Ruang intim Anda bersama ${partnerDisplayName}.`
-                : "Hubungkan dengan pasangan untuk mengaktifkan seluruh fitur bersama."}
-            </p>
           </div>
+
           {!partner && (
             <Link href="/pair">
-              <Button size="sm" variant="primary" className="gap-1.5 self-start">
-                <span>Hubungkan Pasangan</span>
-                <ArrowRight className="h-4 w-4" />
+              <Button size="sm" variant="primary" className="gap-1.5 text-xs">
+                <span>Hubungkan</span>
+                <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             </Link>
           )}
-        </div>
 
-        {/* Demo Mode Interactive Role Switcher Banner */}
-        {typeof window !== "undefined" && isMockMode() && (
-          <div className="p-3 sm:p-4 rounded-xl bg-gradient-to-r from-secondary/30 via-primary/5 to-accent/10 border border-primary/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
-            <div className="flex items-center gap-3">
-              <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                <Sparkles className="h-4 w-4 text-accent" />
-              </div>
-              <div className="text-xs text-appText">
-                <span className="font-semibold block sm:inline">Simulasi 2 Orang: </span>
-                Sedang membuka sebagai <strong className="text-primary">{profile?.username}</strong>. Pasangan Anda adalah <strong className="text-accent">{partnerDisplayName}</strong>.
-              </div>
-            </div>
+          {/* Slim Demo Mode Role Switcher Pill */}
+          {typeof window !== "undefined" && isMockMode() && partner && (
             <button
               onClick={() => {
                 switchRole?.();
                 window.location.reload();
               }}
-              className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-primary text-white hover:bg-primary-dark transition-all active:scale-95 shrink-0 flex items-center gap-1.5 shadow-xs"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary/30 hover:bg-secondary/50 text-primary text-xs font-medium border border-primary/20 transition-all active:scale-95"
+              title="Klik untuk berganti akun simulasi"
             >
-              <ArrowLeftRight className="h-3.5 w-3.5" />
-              <span>Tukar Peran ke {partner?.username}</span>
+              <ArrowLeftRight className="h-3 w-3" />
+              <span>Buka sebagai {partner.username}</span>
             </button>
-          </div>
-        )}
+          )}
+        </div>
+
+        {/* 1. Hero Highlights Carousel with Integrated Partner Status */}
+        <HeroHighlights
+          partnerMood={partnerMood}
+          partnerLoveTank={partnerLoveTank}
+        />
 
         {/* Urgent Hug Notification Banner if Partner sent a hug */}
         {activeHug && activeHug.requester_id !== profile?.id && activeHug.status === "pending" && (
-          <div className="p-4 rounded-xl bg-gradient-to-r from-accent/20 via-pink-100 to-accent/30 border border-accent/40 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3 animate-pulse">
-            <div className="flex items-center gap-3 text-center sm:text-left">
-              <div className="h-10 w-10 rounded-full bg-accent text-white flex items-center justify-center shrink-0 shadow-md">
-                <Heart className="h-5 w-5 fill-white" />
+          <div className="p-3.5 rounded-xl bg-accent/10 border border-accent/30 shadow-xs flex items-center justify-between gap-3 animate-pulse">
+            <div className="flex items-center gap-2.5">
+              <div className="h-8 w-8 rounded-full bg-accent text-white flex items-center justify-center shrink-0">
+                <Heart className="h-4 w-4 fill-white" />
               </div>
               <div>
-                <h4 className="font-semibold text-appText text-sm">
-                  {partnerDisplayName} Mengirim Sinyal Butuh Pelukan!
+                <h4 className="font-semibold text-appText text-xs sm:text-sm">
+                  {partnerDisplayName} butuh pelukan hangat
                 </h4>
-                <p className="text-xs text-appText-light">
-                  Berikan pelukan hangat sekarang atau kirimkan pesan kasih sayang.
-                </p>
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -144,32 +143,24 @@ export default function HomePage() {
                 onClick={handleRespondHug}
                 className="gap-1 text-xs"
               >
-                <Heart className="h-3.5 w-3.5 fill-white" />
+                <Heart className="h-3 w-3 fill-white" />
                 <span>Peluk Balik</span>
               </Button>
-              <Link href="/hug">
-                <Button variant="secondary" size="sm" className="text-xs">
-                  Buka Pelukan
-                </Button>
-              </Link>
             </div>
           </div>
         )}
 
         {/* Active Cool-Down Session Banner */}
         {activeSession && (
-          <div className="p-4 rounded-xl bg-blue-50 border border-blue-200 shadow-xs flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="h-9 w-9 rounded-full bg-status-info/20 text-status-info flex items-center justify-center shrink-0">
-                <ShieldAlert className="h-5 w-5" />
+          <div className="p-3.5 rounded-xl bg-status-info/10 border border-status-info/30 shadow-xs flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="h-8 w-8 rounded-full bg-status-info/20 text-status-info flex items-center justify-center shrink-0">
+                <ShieldAlert className="h-4 w-4" />
               </div>
               <div>
-                <h4 className="font-semibold text-appText text-sm">
-                  Sesi Cool-Down Sedang Berlangsung
+                <h4 className="font-semibold text-appText text-xs sm:text-sm">
+                  Sesi Cool-Down Sedang Aktif
                 </h4>
-                <p className="text-xs text-appText-light">
-                  {activeSession.initial_issue || "Ruang penyelesaian tenang sedang aktif."}
-                </p>
               </div>
             </div>
             <Link href="/cool-down">
@@ -180,81 +171,74 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* Unified Mood & Love Tank Meter */}
-        <section className="space-y-4">
+        {/* 2. Unified Mood & Love Tank Meter */}
+        <section className="space-y-3">
           <MoodMeter />
           <MoodTrendChart />
         </section>
 
-        {/* Quick Access Feature Cards */}
-        <section className="pt-2">
-          <h2 className="text-sm font-semibold text-appText-light uppercase tracking-wider mb-3">
-            Fitur Bersama
-          </h2>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {/* Vault */}
+        {/* 3. Quick Access Minimalist Grid */}
+        <section className="pt-1">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             <Link href="/vault" className="group">
-              <Card variant="interactive" className="h-full flex flex-col justify-between p-4">
-                <div className="h-10 w-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-                  <ImageIcon className="h-5 w-5" />
+              <Card variant="interactive" className="p-3.5 rounded-xl flex items-center gap-3">
+                <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <ImageIcon className="h-4.5 w-4.5" />
                 </div>
-                <div>
-                  <h3 className="font-semibold text-sm text-appText group-hover:text-primary transition-colors">
+                <div className="min-w-0">
+                  <h3 className="font-semibold text-xs text-appText group-hover:text-primary truncate">
                     Private Vault
                   </h3>
-                  <p className="text-xs text-appText-light mt-0.5">
-                    Galeri foto & hidden vault
+                  <p className="text-[11px] text-appText-light truncate">
+                    Galeri & Rahasia
                   </p>
                 </div>
               </Card>
             </Link>
 
-            {/* Emergency Hug */}
             <Link href="/hug" className="group">
-              <Card variant="interactive" className="h-full flex flex-col justify-between p-4">
-                <div className="h-10 w-10 rounded-lg bg-accent/20 text-accent flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-                  <Heart className="h-5 w-5 fill-accent" />
+              <Card variant="interactive" className="p-3.5 rounded-xl flex items-center gap-3">
+                <div className="h-9 w-9 rounded-lg bg-accent/20 text-accent flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <Heart className="h-4.5 w-4.5 fill-accent" />
                 </div>
-                <div>
-                  <h3 className="font-semibold text-sm text-appText group-hover:text-accent transition-colors">
+                <div className="min-w-0">
+                  <h3 className="font-semibold text-xs text-appText group-hover:text-accent truncate">
                     Tombol Peluk
                   </h3>
-                  <p className="text-xs text-appText-light mt-0.5">
-                    Sinyal butuh kehangatan
+                  <p className="text-[11px] text-appText-light truncate">
+                    Kirim Sinyal
                   </p>
                 </div>
               </Card>
             </Link>
 
-            {/* Cool-Down Room */}
             <Link href="/cool-down" className="group">
-              <Card variant="interactive" className="h-full flex flex-col justify-between p-4">
-                <div className="h-10 w-10 rounded-lg bg-status-info/10 text-status-info flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-                  <MessageSquareHeart className="h-5 w-5" />
+              <Card variant="interactive" className="p-3.5 rounded-xl flex items-center gap-3">
+                <div className="h-9 w-9 rounded-lg bg-status-info/10 text-status-info flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <MessageSquareHeart className="h-4.5 w-4.5" />
                 </div>
-                <div>
-                  <h3 className="font-semibold text-sm text-appText group-hover:text-status-info transition-colors">
+                <div className="min-w-0">
+                  <h3 className="font-semibold text-xs text-appText group-hover:text-status-info truncate">
                     Cool-Down
                   </h3>
-                  <p className="text-xs text-appText-light mt-0.5">
-                    Diskusi tenang & rekonsiliasi
+                  <p className="text-[11px] text-appText-light truncate">
+                    Diskusi Tenang
                   </p>
                 </div>
               </Card>
             </Link>
 
-            {/* Date Wheel & Bucket List */}
             <Link href="/date-wheel" className="group">
-              <Card variant="interactive" className="h-full flex flex-col justify-between p-4">
-                <div className="h-10 w-10 rounded-lg bg-secondary/40 text-primary flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
-                  <Compass className="h-5 w-5" />
+              <Card variant="interactive" className="p-3.5 rounded-xl flex items-center gap-3">
+                <div className="h-9 w-9 rounded-lg bg-secondary/40 text-primary flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <Compass className="h-4.5 w-4.5" />
                 </div>
-                <div>
-                  <h3 className="font-semibold text-sm text-appText group-hover:text-primary transition-colors">
+                <div className="min-w-0">
+                  <h3 className="font-semibold text-xs text-appText group-hover:text-primary truncate">
                     Roda Kencan
                   </h3>
-                  <p className="text-xs text-appText-light mt-0.5">
-                    Ide kencan acak berdua
+                  <p className="text-[11px] text-appText-light truncate">
+                    Ide Berdua
                   </p>
                 </div>
               </Card>
@@ -265,4 +249,3 @@ export default function HomePage() {
     </AppShell>
   );
 }
-

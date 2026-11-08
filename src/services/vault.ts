@@ -154,6 +154,14 @@ export async function uploadVaultFile(
   return data as VaultItem;
 }
 
+export function getPublicMediaUrl(filePath: string): string {
+  if (filePath.startsWith("http") || filePath.startsWith("blob:") || filePath.startsWith("data:")) {
+    return filePath;
+  }
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co";
+  return `${supabaseUrl}/storage/v1/object/public/${APP_CONFIG.storage.publicVaultBucket}/${filePath}`;
+}
+
 export async function getVaultMediaUrl(
   filePath: string,
   isHidden: boolean = false
@@ -205,6 +213,48 @@ export async function deleteVaultItem(
   const { error } = await supabase
     .from("vault_items")
     .delete()
+    .eq("id", itemId);
+
+  if (error) throw new Error(error.message);
+}
+
+export async function getHighlightVaultItems(coupleId: string): Promise<VaultItem[]> {
+  if (isMockMode()) {
+    const store = getMockStore();
+    return store.vaultItems.filter((i) => !i.is_hidden && i.is_highlight);
+  }
+
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("vault_items")
+    .select("*")
+    .eq("couple_id", coupleId)
+    .eq("is_hidden", false)
+    .eq("is_highlight", true)
+    .order("created_at", { ascending: false });
+
+  if (error) throw new Error(error.message);
+  return (data as VaultItem[]) || [];
+}
+
+export async function toggleHighlightVaultItem(
+  itemId: string,
+  isHighlight: boolean
+): Promise<void> {
+  if (isMockMode()) {
+    const store = getMockStore();
+    const item = store.vaultItems.find((i) => i.id === itemId);
+    if (item) {
+      item.is_highlight = isHighlight;
+      saveMockStore(store);
+    }
+    return;
+  }
+
+  const supabase = createClient();
+  const { error } = await supabase
+    .from("vault_items")
+    .update({ is_highlight: isHighlight })
     .eq("id", itemId);
 
   if (error) throw new Error(error.message);
