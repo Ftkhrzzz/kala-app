@@ -17,6 +17,7 @@ import {
 } from "@/services/cooldown";
 import { CoolDownSession, ReconciliationLog } from "@/types/database";
 import { createClient } from "@/lib/supabase/client";
+import { isMockMode } from "@/lib/mockData";
 import { formatDateIndo } from "@/lib/utils";
 import {
   ShieldAlert,
@@ -71,7 +72,7 @@ export default function CoolDownPage() {
   useEffect(() => {
     loadData();
 
-    if (!couple?.id) return;
+    if (!couple?.id || isMockMode()) return;
 
     // Realtime channel for cool-down session & note updates
     const channel = supabase

@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/Toast";
 import { sendHugRequest, getActiveHugRequest, acknowledgeHugRequest, completeHugRequest } from "@/services/hug";
 import { HugRequest } from "@/types/database";
 import { createClient } from "@/lib/supabase/client";
+import { isMockMode } from "@/lib/mockData";
 import { Heart, CheckCircle2, Sparkles, PhoneCall, Volume2 } from "lucide-react";
 import confetti from "canvas-confetti";
 
@@ -33,7 +34,7 @@ export default function HugPage() {
   useEffect(() => {
     loadHug();
 
-    if (!couple?.id) return;
+    if (!couple?.id || isMockMode()) return;
 
     // Realtime channel for instant hug notifications
     const channel = supabase

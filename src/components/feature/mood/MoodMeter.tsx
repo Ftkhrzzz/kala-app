@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { createClient } from "@/lib/supabase/client";
+import { isMockMode } from "@/lib/mockData";
 import { Heart, Smile, Sparkles } from "lucide-react";
 
 export const MoodMeter: React.FC = () => {
@@ -47,7 +48,7 @@ export const MoodMeter: React.FC = () => {
   useEffect(() => {
     loadData();
 
-    if (!couple?.id) return;
+    if (!couple?.id || isMockMode()) return;
 
     // Realtime subscription for mood and love tank updates
     const channel = supabase
