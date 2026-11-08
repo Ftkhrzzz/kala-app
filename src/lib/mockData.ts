@@ -52,12 +52,23 @@ export function switchMockRole(): "user" | "partner" {
   return next;
 }
 
-export function getCurrentMockProfile(): { profile: Profile; partner: Profile } {
+export function isMockPaired(): boolean {
+  if (typeof window === "undefined") return true;
+  return localStorage.getItem("kala_mock_paired") !== "false";
+}
+
+export function setMockPaired(paired: boolean): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem("kala_mock_paired", paired ? "true" : "false");
+}
+
+export function getCurrentMockProfile(): { profile: Profile; partner: Profile | null; couple: Couple | null } {
   const role = getActiveMockRole();
-  if (role === "partner") {
-    return { profile: MOCK_PARTNER, partner: MOCK_USER };
-  }
-  return { profile: MOCK_USER, partner: MOCK_PARTNER };
+  const paired = isMockPaired();
+  const me = role === "partner" ? MOCK_PARTNER : MOCK_USER;
+  const part = paired ? (role === "partner" ? MOCK_USER : MOCK_PARTNER) : null;
+  const coup = paired ? MOCK_COUPLE : null;
+  return { profile: me, partner: part, couple: coup };
 }
 
 export function enableMockMode(): void {
@@ -74,6 +85,7 @@ export function disableMockMode(): void {
   localStorage.removeItem("kala_mock_mode");
   localStorage.removeItem("kala_mock_data");
   localStorage.removeItem("kala_mock_role");
+  localStorage.removeItem("kala_mock_paired");
 }
 
 interface MockStore {

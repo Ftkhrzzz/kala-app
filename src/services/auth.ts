@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/client";
 import { Profile, Couple } from "@/types/database";
 import { hashString } from "@/lib/utils";
-import { isMockMode, MOCK_USER, MOCK_PARTNER, MOCK_COUPLE } from "@/lib/mockData";
+import { isMockMode, MOCK_USER, MOCK_PARTNER, MOCK_COUPLE, getCurrentMockProfile, setMockPaired } from "@/lib/mockData";
 
 export async function getCurrentUserProfile(): Promise<{
   profile: Profile | null;
@@ -53,8 +53,36 @@ export async function getCurrentUserProfile(): Promise<{
   };
 }
 
+export async function updateProfile(data: { username?: string; avatar_url?: string }): Promise<Profile> {
+  if (isMockMode()) {
+    const { profile: me } = getCurrentMockProfile();
+    if (data.username) me.username = data.username.trim();
+    if (data.avatar_url !== undefined) me.avatar_url = data.avatar_url;
+    return me;
+  }
+
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Pengguna belum login");
+
+  const { data: updated, error } = await supabase
+    .from("profiles")
+    .update(data)
+    .eq("id", user.id)
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+  return updated as Profile;
+}
+
 export async function pairWithInviteCode(inviteCode: string): Promise<string> {
   if (isMockMode()) {
+    const cleanCode = inviteCode.trim().toUpperCase();
+    if (cleanCode.length < 3) {
+      throw new Error("Format kode undangan tidak valid.");
+    }
+    setMockPaired(true);
     return MOCK_COUPLE.id;
   }
 
@@ -68,6 +96,19 @@ export async function pairWithInviteCode(inviteCode: string): Promise<string> {
   }
 
   return data as string;
+}
+
+export async function unlinkPartner(): Promise<void> {
+  if (isMockMode()) {
+    setMockPaired(false);
+    return;
+  }
+
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Pengguna belum login");
+
+  await supabase.from("profiles").update({ partner_id: null }).eq("id", user.id);
 }
 
 export async function updateSecurityCredentials(

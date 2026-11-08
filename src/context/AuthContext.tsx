@@ -36,10 +36,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const refreshUserData = useCallback(async () => {
     if (isMockMode()) {
-      const { profile: p, partner: part } = getCurrentMockProfile();
+      const { profile: p, partner: part, couple: c } = getCurrentMockProfile();
       setProfile(p);
       setPartner(part);
-      setCouple(MOCK_COUPLE);
+      setCouple(c);
       setIsUnlocked(true);
       return;
     }
@@ -61,7 +61,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     if (isMockMode()) {
-      const { profile: p, partner: part } = getCurrentMockProfile();
+      const { profile: p, partner: part, couple: c } = getCurrentMockProfile();
       setUser({
         id: p.id,
         email: `${p.username.toLowerCase()}@kala.local`,
@@ -72,7 +72,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       } as User);
       setProfile(p);
       setPartner(part);
-      setCouple(MOCK_COUPLE);
+      setCouple(c);
       setIsUnlocked(true);
       setLoading(false);
       return;
@@ -174,7 +174,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const switchRole = () => {
     if (!isMockMode()) return;
     switchMockRole();
-    const { profile: currentP, partner: currentPart } = getCurrentMockProfile();
+    const { profile: currentP, partner: currentPart, couple: c } = getCurrentMockProfile();
     setUser({
       id: currentP.id,
       email: `${currentP.username.toLowerCase()}@kala.local`,
@@ -185,6 +185,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } as User);
     setProfile(currentP);
     setPartner(currentPart);
+    setCouple(c);
   };
 
   return (
