@@ -1,0 +1,151 @@
+import { createClient } from "@/lib/supabase/client";
+import { VaultFolder, VaultItem } from "@/types/database";
+import { APP_CONFIG } from "@/lib/constants";
+
+export async function getVaultFolders(coupleId: string): Promise<VaultFolder[]> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("vault_folders")
+    .select("*")
+    .eq("couple_id", coupleId)
+    .order("created_at", { ascending: true });
+
+  if (error) throw new Error(error.message);
+  return (data as VaultFolder[]) || [];
+}
+
+export async function createVaultFolder(
+  coupleId: string,
+  name: string,
+  isHidden: boolean = false
+): Promise<VaultFolder> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("vault_folders")
+    .insert({
+      couple_id: coupleId,
+      name: name.trim(),
+      is_hidden: isHidden,
+    })
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+  return data as VaultFolder;
+}
+
+export async function getVaultItems(
+  coupleId: string,
+  folderId?: string | null,
+  isHidden: boolean = false
+): Promise<VaultItem[]> {
+  const supabase = createClient();
+  let query = supabase
+    .from("vault_items")
+    .select("*")
+    .eq("couple_id", coupleId)
+    .eq("is_hidden", isHidden)
+    .order("created_at", { ascending: false });
+
+  if (folderId) {
+    query = query.eq("folder_id", folderId);
+  }
+
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return (data as VaultItem[]) || [];
+}
+
+export async function uploadVaultFile(
+  file: File,
+  coupleId: string,
+  folderId?: string | null,
+  isHidden: boolean = false,
+  caption?: string
+): Promise<VaultItem> {
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Pengguna belum login");
+
+  const bucket = isHidden
+    ? APP_CONFIG.storage.hiddenVaultBucket
+    : APP_CONFIG.storage.publicVaultBucket;
+
+  const fileExt = file.name.split(".").pop();
+  const fileName = `${coupleId}/${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
+  const fileType: "image" | "video" = file.type.startsWith("video") ? "video" : "image";
+
+  // Upload to Supabase Storage
+  const { error: uploadError } = await supabase.storage
+    .from(bucket)
+    .upload(fileName, file, {
+      cacheControl: "3600",
+      upsert: false,
+    });
+
+  if (uploadError) throw new Error(`Upload file gagal: ${uploadError.message}`);
+
+  // Insert database record
+  const { data, error: dbError } = await supabase
+    .from("vault_items")
+    .insert({
+      couple_id: coupleId,
+      folder_id: folderId || null,
+      uploader_id: user.id,
+      file_path: fileName,
+      file_type: fileType,
+      caption: caption || null,
+      is_hidden: isHidden,
+    })
+    .select()
+    .single();
+
+  if (dbError) throw new Error(`Simpan metadata gagal: ${dbError.message}`);
+  return data as VaultItem;
+}
+
+export async function getVaultMediaUrl(
+  filePath: string,
+  isHidden: boolean = false
+): Promise<string> {
+  const supabase = createClient();
+  const bucket = isHidden
+    ? APP_CONFIG.storage.hiddenVaultBucket
+    : APP_CONFIG.storage.publicVaultBucket;
+
+  if (isHidden) {
+    // For hidden vault, generate signed URL for 1 hour
+    const { data, error } = await supabase.storage
+      .from(bucket)
+      .createSignedUrl(filePath, 3600);
+    if (error || !data) return "";
+    return data.signedUrl;
+  } else {
+    // For public vault
+    const { data } = supabase.storage.from(bucket).getPublicUrl(filePath);
+    return data.publicUrl;
+  }
+}
+
+export async function deleteVaultItem(
+  itemId: string,
+  filePath: string,
+  isHidden: boolean = false
+): Promise<void> {
+  const supabase = createClient();
+  const bucket = isHidden
+    ? APP_CONFIG.storage.hiddenVaultBucket
+    : APP_CONFIG.storage.publicVaultBucket;
+
+  // Delete from storage
+  await supabase.storage.from(bucket).remove([filePath]);
+
+  // Delete record
+  const { error } = await supabase
+    .from("vault_items")
+    .delete()
+    .eq("id", itemId);
+
+  if (error) throw new Error(error.message);
+}
+

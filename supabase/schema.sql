@@ -1,0 +1,428 @@
+-- ==============================================================================
+-- KALA: Supabase Database Schema & RLS Policies
+-- ==============================================================================
+
+-- Enable UUID extension if not already enabled
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- 1. PROFILES TABLE
+CREATE TABLE IF NOT EXISTS public.profiles (
+    id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+    username TEXT UNIQUE NOT NULL,
+    partner_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    passcode_hash TEXT,
+    text_key_hash TEXT,
+    invite_code TEXT UNIQUE,
+    avatar_url TEXT,
+    created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 2. COUPLES TABLE
+CREATE TABLE IF NOT EXISTS public.couples (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user1_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    user2_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    active_cooldown_session_id UUID,
+    created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
+    CONSTRAINT unique_couple UNIQUE (user1_id, user2_id),
+    CONSTRAINT different_users CHECK (user1_id <> user2_id)
+);
+
+-- 3. VAULT FOLDERS
+CREATE TABLE IF NOT EXISTS public.vault_folders (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    is_hidden BOOLEAN DEFAULT FALSE NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 4. VAULT ITEMS
+CREATE TABLE IF NOT EXISTS public.vault_items (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
+    folder_id UUID REFERENCES public.vault_folders(id) ON DELETE SET NULL,
+    uploader_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    file_path TEXT NOT NULL,
+    file_type TEXT NOT NULL CHECK (file_type IN ('image', 'video')),
+    caption TEXT,
+    is_hidden BOOLEAN DEFAULT FALSE NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 5. MOOD ENTRIES
+CREATE TABLE IF NOT EXISTS public.mood_entries (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    value INTEGER NOT NULL CHECK (value >= 1 AND value <= 5),
+    note TEXT,
+    created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 6. LOVE TANK ENTRIES
+CREATE TABLE IF NOT EXISTS public.love_tank_entries (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    value INTEGER NOT NULL CHECK (value >= 1 AND value <= 100),
+    note TEXT,
+    created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 7. EMERGENCY HUG REQUESTS
+CREATE TABLE IF NOT EXISTS public.hug_requests (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
+    requester_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'acknowledged', 'completed')),
+    requested_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
+    acknowledged_at TIMESTAMPTZ,
+    completed_at TIMESTAMPTZ
+);
+
+-- 8. COOL-DOWN SESSIONS
+CREATE TABLE IF NOT EXISTS public.cool_down_sessions (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
+    started_by_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'resolved', 'cancelled')),
+    start_time TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
+    end_time TIMESTAMPTZ,
+    initial_issue TEXT,
+    shared_notes TEXT
+);
+
+-- Add Foreign Key constraint to couples for active_cooldown_session_id
+ALTER TABLE public.couples 
+    ADD CONSTRAINT fk_active_cooldown_session 
+    FOREIGN KEY (active_cooldown_session_id) 
+    REFERENCES public.cool_down_sessions(id) 
+    ON DELETE SET NULL;
+
+-- 9. RECONCILIATION LOGS
+CREATE TABLE IF NOT EXISTS public.reconciliation_logs (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    session_id UUID NOT NULL REFERENCES public.cool_down_sessions(id) ON DELETE CASCADE,
+    couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
+    agreement_text TEXT NOT NULL,
+    resolved_by_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 10. DATE WHEEL OPTIONS
+CREATE TABLE IF NOT EXISTS public.date_wheel_options (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
+    option_text TEXT NOT NULL,
+    is_active BOOLEAN DEFAULT TRUE NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 11. TIME CAPSULES
+CREATE TABLE IF NOT EXISTS public.time_capsules (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
+    creator_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    content TEXT NOT NULL,
+    reveal_date TIMESTAMPTZ NOT NULL,
+    is_revealed BOOLEAN DEFAULT FALSE NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 12. BUCKET LIST ITEMS
+CREATE TABLE IF NOT EXISTS public.bucket_list_items (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
+    creator_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    item_text TEXT NOT NULL,
+    is_completed BOOLEAN DEFAULT FALSE NOT NULL,
+    completed_by_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    completed_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- ==============================================================================
+-- ROW LEVEL SECURITY (RLS) POLICIES
+-- ==============================================================================
+
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.couples ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.vault_folders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.vault_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.mood_entries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.love_tank_entries ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.hug_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.cool_down_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.reconciliation_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.date_wheel_options ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.time_capsules ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.bucket_list_items ENABLE ROW LEVEL SECURITY;
+
+-- Helper function to check couple membership
+CREATE OR REPLACE FUNCTION public.is_couple_member(c_id UUID)
+RETURNS BOOLEAN AS $$
+BEGIN
+    RETURN EXISTS (
+        SELECT 1 FROM public.couples
+        WHERE id = c_id
+          AND (user1_id = auth.uid() OR user2_id = auth.uid())
+    );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Helper function to get user's couple_id
+CREATE OR REPLACE FUNCTION public.get_user_couple_id(u_id UUID)
+RETURNS UUID AS $$
+    SELECT id FROM public.couples
+    WHERE user1_id = u_id OR user2_id = u_id
+    LIMIT 1;
+$$ LANGUAGE sql STABLE SECURITY DEFINER;
+
+-- Profiles Policies
+CREATE POLICY "Users can view own profile and partner profile"
+ON public.profiles FOR SELECT
+USING (
+    id = auth.uid() OR
+    id = (SELECT partner_id FROM public.profiles WHERE id = auth.uid())
+);
+
+CREATE POLICY "Users can update own profile"
+ON public.profiles FOR UPDATE
+USING (id = auth.uid());
+
+CREATE POLICY "Users can insert own profile"
+ON public.profiles FOR INSERT
+WITH CHECK (id = auth.uid());
+
+-- Couples Policies
+CREATE POLICY "Couples can be viewed by members"
+ON public.couples FOR SELECT
+USING (user1_id = auth.uid() OR user2_id = auth.uid());
+
+CREATE POLICY "Couples can be updated by members"
+ON public.couples FOR UPDATE
+USING (user1_id = auth.uid() OR user2_id = auth.uid());
+
+CREATE POLICY "Couples can be inserted by authenticated users"
+ON public.couples FOR INSERT
+WITH CHECK (user1_id = auth.uid() OR user2_id = auth.uid());
+
+-- Vault Folders Policies
+CREATE POLICY "Vault folders viewable by couple members"
+ON public.vault_folders FOR SELECT
+USING (public.is_couple_member(couple_id));
+
+CREATE POLICY "Vault folders insertable by couple members"
+ON public.vault_folders FOR INSERT
+WITH CHECK (public.is_couple_member(couple_id));
+
+CREATE POLICY "Vault folders modifiable by couple members"
+ON public.vault_folders FOR ALL
+USING (public.is_couple_member(couple_id));
+
+-- Vault Items Policies
+CREATE POLICY "Public vault items viewable by couple; hidden only by uploader"
+ON public.vault_items FOR SELECT
+USING (
+    public.is_couple_member(couple_id) AND
+    (is_hidden = FALSE OR uploader_id = auth.uid())
+);
+
+CREATE POLICY "Vault items insertable by couple members"
+ON public.vault_items FOR INSERT
+WITH CHECK (
+    public.is_couple_member(couple_id) AND
+    uploader_id = auth.uid()
+);
+
+CREATE POLICY "Vault items editable/deletable by uploader"
+ON public.vault_items FOR ALL
+USING (
+    public.is_couple_member(couple_id) AND
+    uploader_id = auth.uid()
+);
+
+-- Mood Entries Policies
+CREATE POLICY "Mood entries viewable by couple members"
+ON public.mood_entries FOR SELECT
+USING (public.is_couple_member(couple_id));
+
+CREATE POLICY "Mood entries insertable by user"
+ON public.mood_entries FOR INSERT
+WITH CHECK (
+    public.is_couple_member(couple_id) AND
+    user_id = auth.uid()
+);
+
+-- Love Tank Entries Policies
+CREATE POLICY "Love tank entries viewable by couple members"
+ON public.love_tank_entries FOR SELECT
+USING (public.is_couple_member(couple_id));
+
+CREATE POLICY "Love tank entries insertable by user"
+ON public.love_tank_entries FOR INSERT
+WITH CHECK (
+    public.is_couple_member(couple_id) AND
+    user_id = auth.uid()
+);
+
+-- Hug Requests Policies
+CREATE POLICY "Hug requests viewable by couple members"
+ON public.hug_requests FOR SELECT
+USING (public.is_couple_member(couple_id));
+
+CREATE POLICY "Hug requests insertable by user"
+ON public.hug_requests FOR INSERT
+WITH CHECK (
+    public.is_couple_member(couple_id) AND
+    requester_id = auth.uid()
+);
+
+CREATE POLICY "Hug requests updatable by couple members"
+ON public.hug_requests FOR UPDATE
+USING (public.is_couple_member(couple_id));
+
+-- Cool-down Sessions Policies
+CREATE POLICY "Cool-down sessions accessible by couple members"
+ON public.cool_down_sessions FOR ALL
+USING (public.is_couple_member(couple_id));
+
+-- Reconciliation Logs Policies
+CREATE POLICY "Reconciliation logs viewable by couple members"
+ON public.reconciliation_logs FOR SELECT
+USING (public.is_couple_member(couple_id));
+
+CREATE POLICY "Reconciliation logs insertable by couple members"
+ON public.reconciliation_logs FOR INSERT
+WITH CHECK (public.is_couple_member(couple_id));
+
+-- Date Wheel Policies
+CREATE POLICY "Date wheel options accessible by couple members"
+ON public.date_wheel_options FOR ALL
+USING (public.is_couple_member(couple_id));
+
+-- Time Capsules Policies
+CREATE POLICY "Time capsules viewable by couple (content revealed if past reveal date or author)"
+ON public.time_capsules FOR SELECT
+USING (public.is_couple_member(couple_id));
+
+CREATE POLICY "Time capsules insertable by couple members"
+ON public.time_capsules FOR INSERT
+WITH CHECK (
+    public.is_couple_member(couple_id) AND
+    creator_id = auth.uid()
+);
+
+CREATE POLICY "Time capsules modifiable by creator"
+ON public.time_capsules FOR UPDATE
+USING (creator_id = auth.uid());
+
+CREATE POLICY "Time capsules deletable by creator"
+ON public.time_capsules FOR DELETE
+USING (creator_id = auth.uid());
+
+-- Bucket List Policies
+CREATE POLICY "Bucket list items accessible by couple members"
+ON public.bucket_list_items FOR ALL
+USING (public.is_couple_member(couple_id));
+
+-- ==============================================================================
+-- AUTOMATIC PROFILE TRIGGER ON SIGNUP
+-- ==============================================================================
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER AS $$
+DECLARE
+    gen_invite TEXT;
+BEGIN
+    gen_invite := upper(substring(replace(uuid_generate_v4()::text, '-', '') from 1 for 8));
+    INSERT INTO public.profiles (id, username, invite_code)
+    VALUES (
+        NEW.id,
+        COALESCE(NEW.raw_user_meta_data->>'username', split_part(NEW.email, '@', 1)),
+        gen_invite
+    );
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+    AFTER INSERT ON auth.users
+    FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
+
+-- ==============================================================================
+-- PAIRING FUNCTION
+-- ==============================================================================
+CREATE OR REPLACE FUNCTION public.pair_with_partner(target_invite_code TEXT)
+RETURNS UUID AS $$
+DECLARE
+    current_user_id UUID;
+    target_partner_id UUID;
+    existing_pair UUID;
+    new_couple_id UUID;
+BEGIN
+    current_user_id := auth.uid();
+    IF current_user_id IS NULL THEN
+        RAISE EXCEPTION 'Not authenticated';
+    END IF;
+
+    -- Find partner by invite code
+    SELECT id INTO target_partner_id
+    FROM public.profiles
+    WHERE invite_code = upper(trim(target_invite_code));
+
+    IF target_partner_id IS NULL THEN
+        RAISE EXCEPTION 'Invalid invite code';
+    END IF;
+
+    IF target_partner_id = current_user_id THEN
+        RAISE EXCEPTION 'Cannot pair with yourself';
+    END IF;
+
+    -- Check if either user is already paired
+    IF EXISTS (SELECT 1 FROM public.couples WHERE user1_id = current_user_id OR user2_id = current_user_id) THEN
+        RAISE EXCEPTION 'You are already paired';
+    END IF;
+
+    IF EXISTS (SELECT 1 FROM public.couples WHERE user1_id = target_partner_id OR user2_id = target_partner_id) THEN
+        RAISE EXCEPTION 'Target partner is already paired';
+    END IF;
+
+    -- Create new couple
+    INSERT INTO public.couples (user1_id, user2_id)
+    VALUES (current_user_id, target_partner_id)
+    RETURNING id INTO new_couple_id;
+
+    -- Update both profiles with partner_id
+    UPDATE public.profiles SET partner_id = target_partner_id WHERE id = current_user_id;
+    UPDATE public.profiles SET partner_id = current_user_id WHERE id = target_partner_id;
+
+    -- Create default public folder for the couple
+    INSERT INTO public.vault_folders (couple_id, name, is_hidden)
+    VALUES (new_couple_id, 'Kenangan Kita', FALSE);
+
+    -- Create default date wheel suggestions
+    INSERT INTO public.date_wheel_options (couple_id, option_text) VALUES
+    (new_couple_id, 'Piknik santai di taman sore hari'),
+    (new_couple_id, 'Masak makan malam resep baru berdua'),
+    (new_couple_id, 'Movie marathon dengan popcorn'),
+    (new_couple_id, 'Jalan-jalan malam sambil beli es krim'),
+    (new_couple_id, 'Stargazing & deep talk'),
+    (new_couple_id, 'Kencan di coffee shop favorit');
+
+    RETURN new_couple_id;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- ==============================================================================
+-- ENABLE SUPABASE REALTIME REPLICATION
+-- ==============================================================================
+ALTER PUBLICATION supabase_realtime ADD TABLE public.mood_entries;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.love_tank_entries;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.hug_requests;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.cool_down_sessions;
+

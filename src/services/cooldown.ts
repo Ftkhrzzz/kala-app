@@ -1,0 +1,115 @@
+import { createClient } from "@/lib/supabase/client";
+import { CoolDownSession, ReconciliationLog } from "@/types/database";
+
+export async function getActiveSession(coupleId: string): Promise<CoolDownSession | null> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("cool_down_sessions")
+    .select("*")
+    .eq("couple_id", coupleId)
+    .eq("status", "active")
+    .order("start_time", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  return data as CoolDownSession | null;
+}
+
+export async function startCoolDownSession(
+  coupleId: string,
+  initialIssue?: string
+): Promise<CoolDownSession> {
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Pengguna belum login");
+
+  const { data, error } = await supabase
+    .from("cool_down_sessions")
+    .insert({
+      couple_id: coupleId,
+      started_by_id: user.id,
+      status: "active",
+      initial_issue: initialIssue || null,
+      shared_notes: "",
+    })
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+
+  // Update active session on couple
+  await supabase
+    .from("couples")
+    .update({ active_cooldown_session_id: data.id })
+    .eq("id", coupleId);
+
+  return data as CoolDownSession;
+}
+
+export async function updateSharedNotes(
+  sessionId: string,
+  notes: string
+): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase
+    .from("cool_down_sessions")
+    .update({ shared_notes: notes })
+    .eq("id", sessionId);
+
+  if (error) throw new Error(error.message);
+}
+
+export async function resolveCoolDownSession(
+  sessionId: string,
+  coupleId: string,
+  agreementText: string
+): Promise<ReconciliationLog> {
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Pengguna belum login");
+
+  // 1. Create reconciliation log
+  const { data: log, error: logError } = await supabase
+    .from("reconciliation_logs")
+    .insert({
+      session_id: sessionId,
+      couple_id: coupleId,
+      agreement_text: agreementText.trim(),
+      resolved_by_id: user.id,
+    })
+    .select()
+    .single();
+
+  if (logError) throw new Error(logError.message);
+
+  // 2. Mark session resolved
+  await supabase
+    .from("cool_down_sessions")
+    .update({
+      status: "resolved",
+      end_time: new Date().toISOString(),
+    })
+    .eq("id", sessionId);
+
+  // 3. Clear couple active session
+  await supabase
+    .from("couples")
+    .update({ active_cooldown_session_id: null })
+    .eq("id", coupleId);
+
+  return log as ReconciliationLog;
+}
+
+export async function getReconciliationLogs(coupleId: string): Promise<ReconciliationLog[]> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("reconciliation_logs")
+    .select("*")
+    .eq("couple_id", coupleId)
+    .order("created_at", { ascending: false });
+
+  if (error) throw new Error(error.message);
+  return (data as ReconciliationLog[]) || [];
+}
+

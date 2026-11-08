@@ -1,0 +1,23 @@
+{
+  "name": "Kala - Your Private Space, Together",
+  "short_name": "Kala",
+  "description": "Ruang privat dan aman eksklusif untuk pasangan merawat keintiman, kenangan, dan koneksi emosional.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7FAFC",
+  "theme_color": "#6B46C1",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
+

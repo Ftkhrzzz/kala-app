@@ -1,0 +1,10 @@
+import { createBrowserClient } from "@supabase/ssr";
+
+// We intentionally omit the Database generic here so Supabase's PostgREST
+// type inference does not narrow query results to `never`. All query results
+// are cast explicitly to our hand-maintained types in src/types/database.ts.
+export function createClient() {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "https://placeholder.supabase.co";
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "placeholder-key";
+  return createBrowserClient(supabaseUrl, supabaseKey);
+}
