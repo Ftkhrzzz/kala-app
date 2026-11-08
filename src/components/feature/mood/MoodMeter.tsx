@@ -11,12 +11,16 @@ import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { createClient } from "@/lib/supabase/client";
 import { isMockMode } from "@/lib/mockData";
-import { Heart, Smile, Edit3 } from "lucide-react";
+import { Heart, Smile, Edit3, ChevronDown, ChevronUp, TrendingUp } from "lucide-react";
+import { MoodTrendChart } from "./MoodTrendChart";
 
 export const MoodMeter: React.FC = () => {
   const { couple } = useAuth();
   const [myMood, setMyMood] = useState<MoodEntry | null>(null);
   const [myLoveTank, setMyLoveTank] = useState<LoveTankEntry | null>(null);
+
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [showTrendChart, setShowTrendChart] = useState(false);
 
   const [selectedMood, setSelectedMood] = useState<number>(3);
   const [moodNote, setMoodNote] = useState<string>("");
@@ -119,128 +123,221 @@ export const MoodMeter: React.FC = () => {
 
   const myMoodConfig = MOOD_LEVELS.find((m) => m.value === (myMood?.value || selectedMood));
 
-  return (
-    <Card className="border-border/80 bg-surface rounded-2xl shadow-2xs">
-      <CardContent className="p-3.5 sm:p-4 space-y-3">
-        {/* Header: Title & Selected Mood Badge */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <Smile className="h-4 w-4 text-primary shrink-0" />
-            <h3 className="text-sm font-semibold text-appText truncate">
-              Kondisi Kamu Hari Ini
-            </h3>
+  // 1. Collapsed Mode: Clean & Minimalist Pill
+  if (!isExpanded) {
+    return (
+      <div
+        onClick={() => setIsExpanded(true)}
+        className="cursor-pointer p-3 sm:p-3.5 rounded-2xl bg-surface border border-border/80 shadow-2xs hover:border-primary/50 transition-all group flex items-center justify-between gap-3 select-none"
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="h-8 w-8 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+            {myMoodConfig && myMood ? (
+              <span className="text-base">{myMoodConfig.emoji}</span>
+            ) : (
+              <Smile className="h-4 w-4" />
+            )}
           </div>
-          <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary shrink-0">
-            {myMoodConfig?.label}
-          </span>
-        </div>
-
-        {/* Big Clean Emoji Picker (No box borders) */}
-        <div className="flex items-center justify-between px-1 py-0.5">
-          {MOOD_LEVELS.map((lvl) => {
-            const isSelected = selectedMood === lvl.value;
-            return (
-              <button
-                key={lvl.value}
-                type="button"
-                onClick={() => handleSaveMood(lvl.value)}
-                disabled={isSavingMood}
-                className={`relative flex flex-col items-center justify-center p-2 rounded-2xl transition-all duration-200 active:scale-90 ${
-                  isSelected
-                    ? "bg-primary/15 scale-110 shadow-2xs"
-                    : "hover:bg-surface/80 hover:scale-105 opacity-65 hover:opacity-100"
-                }`}
-                title={lvl.label}
-              >
-                <span className="text-2xl sm:text-3xl select-none transition-transform">
-                  {lvl.emoji}
+          <div className="min-w-0">
+            <p className="text-xs font-semibold text-appText truncate">
+              {myMood ? (
+                <span>
+                  Kondisi Saya: <strong className="font-bold text-primary">{myMoodConfig?.label}</strong>
                 </span>
-                {isSelected && (
-                  <span className="absolute -bottom-1 h-1 w-3.5 bg-primary rounded-full" />
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Note Toggle & Inline Viewer / Editor */}
-        <div className="pt-0.5">
-          {!isNoteOpen ? (
-            <div className="flex items-center justify-between text-xs gap-2 min-w-0">
-              <button
-                type="button"
-                onClick={() => setIsNoteOpen(true)}
-                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-appText-light hover:text-primary transition-colors py-0.5 shrink-0"
-              >
-                <Edit3 className="h-3 w-3" />
-                <span>{moodNote ? "Ubah Catatan" : "+ Tambah Catatan"}</span>
-              </button>
-
-              {moodNote && (
-                <p className="text-[11px] text-appText/80 italic truncate text-right">
-                  &ldquo;{moodNote}&rdquo;
-                </p>
+              ) : (
+                "Bagaimana perasaanmu hari ini?"
+              )}
+            </p>
+            <div className="flex items-center gap-2 mt-0.5 text-[11px] text-appText-light">
+              <span className="flex items-center gap-1 font-medium text-accent">
+                <Heart className="h-3 w-3 fill-accent text-accent" />
+                Love Tank {myLoveTank ? `${myLoveTank.value}%` : `${tankLevel}%`}
+              </span>
+              {myMood?.note && (
+                <>
+                  <span>•</span>
+                  <span className="italic truncate max-w-[120px] sm:max-w-[200px] text-appText/75">
+                    &ldquo;{myMood.note}&rdquo;
+                  </span>
+                </>
               )}
             </div>
-          ) : (
-            <div className="flex items-center gap-2 pt-1">
-              <Input
-                placeholder="Tulis catatan kecil hari ini..."
-                value={moodNote}
-                onChange={(e) => setMoodNote(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    handleSaveNote();
-                  }
-                }}
-                className="text-xs py-1.5 h-8 flex-1"
-                autoFocus
-              />
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={handleSaveNote}
-                isLoading={isSavingMood}
-                className="text-xs h-8 px-3 shrink-0"
-              >
-                Simpan
-              </Button>
-              <Button
-                size="sm"
-                variant="tertiary"
-                onClick={() => setIsNoteOpen(false)}
-                className="text-xs h-8 px-2 shrink-0 text-appText-light"
-              >
-                Batal
-              </Button>
-            </div>
-          )}
+          </div>
         </div>
 
-        {/* Love Tank Slider with Auto-Save */}
-        <div className="pt-2.5 border-t border-border/60 space-y-1.5">
-          <div className="flex justify-between items-center">
-            <span className="text-[11px] font-medium text-appText-light uppercase tracking-wider flex items-center gap-1.5">
-              <Heart className="h-3.5 w-3.5 text-accent fill-accent" />
-              <span>Love Tank Kamu</span>
-            </span>
-            <span className="text-xs font-bold text-accent">
-              {tankLevel}%
-            </span>
+        <button
+          type="button"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary/10 group-hover:bg-primary/20 text-primary text-xs font-medium transition-all shrink-0"
+        >
+          <span>{myMood ? "Ubah" : "Isi"}</span>
+          <ChevronDown className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    );
+  }
+
+  // 2. Expanded Mode: Full Clean Card
+  return (
+    <div className="space-y-3">
+      <Card className="border-border/80 bg-surface rounded-2xl shadow-2xs">
+        <CardContent className="p-3.5 sm:p-4 space-y-3">
+          {/* Header: Title, Selected Mood Badge, and Collapse Button */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Smile className="h-4 w-4 text-primary shrink-0" />
+              <h3 className="text-sm font-semibold text-appText truncate">
+                Kondisi Kamu Hari Ini
+              </h3>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary">
+                {myMoodConfig?.label}
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsExpanded(false)}
+                className="p-1 rounded-full hover:bg-border/60 text-appText-light hover:text-appText transition-colors"
+                title="Tutup form"
+              >
+                <ChevronUp className="h-4 w-4" />
+              </button>
+            </div>
           </div>
-          <input
-            type="range"
-            min="5"
-            max="100"
-            step="5"
-            value={tankLevel}
-            onChange={(e) => setTankLevel(Number(e.target.value))}
-            onPointerUp={handleSaveTank}
-            onTouchEnd={handleSaveTank}
-            className="w-full accent-accent cursor-pointer h-2 rounded-full bg-border/60 appearance-none transition-all"
-          />
+
+          {/* Big Clean Emoji Picker (No box borders) */}
+          <div className="flex items-center justify-between px-1 py-0.5">
+            {MOOD_LEVELS.map((lvl) => {
+              const isSelected = selectedMood === lvl.value;
+              return (
+                <button
+                  key={lvl.value}
+                  type="button"
+                  onClick={() => handleSaveMood(lvl.value)}
+                  disabled={isSavingMood}
+                  className={`relative flex flex-col items-center justify-center p-2 rounded-2xl transition-all duration-200 active:scale-90 ${
+                    isSelected
+                      ? "bg-primary/15 scale-110 shadow-2xs"
+                      : "hover:bg-surface/80 hover:scale-105 opacity-65 hover:opacity-100"
+                  }`}
+                  title={lvl.label}
+                >
+                  <span className="text-2xl sm:text-3xl select-none transition-transform">
+                    {lvl.emoji}
+                  </span>
+                  {isSelected && (
+                    <span className="absolute -bottom-1 h-1 w-3.5 bg-primary rounded-full" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Note Toggle & Inline Viewer / Editor */}
+          <div className="pt-0.5">
+            {!isNoteOpen ? (
+              <div className="flex items-center justify-between text-xs gap-2 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setIsNoteOpen(true)}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-appText-light hover:text-primary transition-colors py-0.5 shrink-0"
+                >
+                  <Edit3 className="h-3 w-3" />
+                  <span>{moodNote ? "Ubah Catatan" : "+ Tambah Catatan"}</span>
+                </button>
+
+                {moodNote && (
+                  <p className="text-[11px] text-appText/80 italic truncate text-right">
+                    &ldquo;{moodNote}&rdquo;
+                  </p>
+                )}
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 pt-1">
+                <Input
+                  placeholder="Tulis catatan kecil hari ini..."
+                  value={moodNote}
+                  onChange={(e) => setMoodNote(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      handleSaveNote();
+                    }
+                  }}
+                  className="text-xs py-1.5 h-8 flex-1"
+                  autoFocus
+                />
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={handleSaveNote}
+                  isLoading={isSavingMood}
+                  className="text-xs h-8 px-3 shrink-0"
+                >
+                  Simpan
+                </Button>
+                <Button
+                  size="sm"
+                  variant="tertiary"
+                  onClick={() => setIsNoteOpen(false)}
+                  className="text-xs h-8 px-2 shrink-0 text-appText-light"
+                >
+                  Batal
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {/* Love Tank Slider with Auto-Save */}
+          <div className="pt-2.5 border-t border-border/60 space-y-1.5">
+            <div className="flex justify-between items-center">
+              <span className="text-[11px] font-medium text-appText-light uppercase tracking-wider flex items-center gap-1.5">
+                <Heart className="h-3.5 w-3.5 text-accent fill-accent" />
+                <span>Love Tank Kamu</span>
+              </span>
+              <span className="text-xs font-bold text-accent">
+                {tankLevel}%
+              </span>
+            </div>
+            <input
+              type="range"
+              min="5"
+              max="100"
+              step="5"
+              value={tankLevel}
+              onChange={(e) => setTankLevel(Number(e.target.value))}
+              onPointerUp={handleSaveTank}
+              onTouchEnd={handleSaveTank}
+              className="w-full accent-accent cursor-pointer h-2 rounded-full bg-border/60 appearance-none transition-all"
+            />
+          </div>
+
+          {/* Bottom Action Footer: Trend Chart Toggle & Done Button */}
+          <div className="pt-2 flex items-center justify-between border-t border-border/60 text-xs">
+            <button
+              type="button"
+              onClick={() => setShowTrendChart(!showTrendChart)}
+              className="inline-flex items-center gap-1 text-[11px] text-appText-light hover:text-primary transition-colors py-1"
+            >
+              <TrendingUp className="h-3.5 w-3.5" />
+              <span>{showTrendChart ? "Sembunyikan Grafik Tren" : "Lihat Tren 7 Hari"}</span>
+            </button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setIsExpanded(false)}
+              className="text-xs h-7 px-3.5"
+            >
+              Selesai
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Optional Trend Chart (Only shown if toggled by user) */}
+      {showTrendChart && (
+        <div className="animate-in fade-in duration-200">
+          <MoodTrendChart />
         </div>
-      </CardContent>
-    </Card>
+      )}
+    </div>
   );
 };

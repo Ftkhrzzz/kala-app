@@ -6,7 +6,6 @@ import { useAuth } from "@/context/AuthContext";
 import { AppShell } from "@/components/shared/AppShell";
 import { HeroHighlights } from "@/components/feature/home/HeroHighlights";
 import { MoodMeter } from "@/components/feature/mood/MoodMeter";
-import { MoodTrendChart } from "@/components/feature/mood/MoodTrendChart";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { getActiveHugRequest, acknowledgeHugRequest } from "@/services/hug";
@@ -172,10 +171,9 @@ export default function HomePage() {
           </div>
         )}
 
-        {/* 2. Unified Mood & Love Tank Meter */}
-        <section className="space-y-3">
+        {/* 2. Unified Mood & Love Tank Meter (Collapsible Pill) */}
+        <section>
           <MoodMeter />
-          <MoodTrendChart />
         </section>
 
         {/* 3. Quick Access Minimalist Grid */}
