@@ -1,4 +1,4 @@
-import { Profile, Couple, MoodEntry, LoveTankEntry, HugRequest, CoolDownSession, ReconciliationLog, DateWheelOption, TimeCapsuleItem, BucketListItem, VaultFolder, VaultItem } from "@/types/database";
+import { Profile, Couple, MoodEntry, LoveTankEntry, HugRequest, CoolDownSession, ReconciliationLog, DateWheelOption, TimeCapsule, BucketListItem, VaultFolder, VaultItem } from "@/types/database";
 
 export const MOCK_USER: Profile = {
   id: "mock-user-1",
@@ -58,7 +58,7 @@ interface MockStore {
   cooldownSessions: CoolDownSession[];
   reconciliationLogs: ReconciliationLog[];
   dateWheelOptions: DateWheelOption[];
-  timeCapsules: TimeCapsuleItem[];
+  timeCapsules: TimeCapsule[];
   bucketList: BucketListItem[];
   vaultFolders: VaultFolder[];
   vaultItems: VaultItem[];
@@ -255,3 +255,4 @@ export function saveMockStore(store: MockStore): void {
   if (typeof window === "undefined") return;
   localStorage.setItem("kala_mock_data", JSON.stringify(store));
 }
+

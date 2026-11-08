@@ -114,6 +114,8 @@ export interface TimeCapsule {
   created_at: string;
 }
 
+export type TimeCapsuleItem = TimeCapsule;
+
 export interface BucketListItem {
   id: string;
   couple_id: string;
