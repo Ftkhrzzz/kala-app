@@ -15,11 +15,12 @@
 
 - 🔐 **Passcode 6-digit + Kunci Teks** — Autentikasi ganda, verifikasi SHA-256 client-side
 - 🏛️ **Private Vault** — Galeri foto/video publik & Hidden Vault (RLS per uploader)
-- 💞 **Mood & Love Tank Meter** — Status emosi real-time via Supabase Realtime
+- 💞 **Mood & Love Tank Meter** — Status emosi real-time & grafik riwayat tren 7 hari
 - 🤗 **Emergency Hug Button** — Satu ketukan, notifikasi instan ke pasangan
 - 🛡️ **Cool-Down Room** — Ruang diskusi kolaboratif + Arsip Rekonsiliasi
 - 🎡 **Interactive Date Wheel** — Roda kencan acak berbasis Canvas API
 - 💌 **Time Capsule & Bucket List** — Segel pesan masa depan & daftar impian bersama
+- 📱 **Progressive Web App (PWA)** — Offline fallback page, icon maskable, and Service Worker precaching
 
 ## Setup
 
