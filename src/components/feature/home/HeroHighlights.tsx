@@ -10,8 +10,6 @@ import {
   uploadVaultFile,
   getPublicMediaUrl,
 } from "@/services/vault";
-import { sendHugRequest } from "@/services/hug";
-import confetti from "canvas-confetti";
 import { MOOD_LEVELS } from "@/lib/constants";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
@@ -44,35 +42,8 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
   const [allVaultPhotos, setAllVaultPhotos] = useState<VaultItem[]>([]);
   const [isLoadingManage, setIsLoadingManage] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
-  const [isSendingHug, setIsSendingHug] = useState(false);
-  const [hugSentAnim, setHugSentAnim] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const toast = useToast();
-
-  const handleQuickHug = async () => {
-    if (!couple?.id) return;
-    setIsSendingHug(true);
-    try {
-      await sendHugRequest(couple.id);
-      setHugSentAnim(true);
-      confetti({
-        particleCount: 80,
-        spread: 60,
-        origin: { y: 0.6 },
-        colors: ["#FF7B9C", "#6B46C1", "#E57373"],
-      });
-      if (typeof window !== "undefined" && "vibrate" in navigator) {
-        navigator.vibrate([150, 80, 150]);
-      }
-      toast.success(`Pelukan hangat terkirim ke ponsel ${partnerDisplayName}!`);
-      setTimeout(() => setHugSentAnim(false), 2000);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Gagal mengirim pelukan";
-      toast.error(msg);
-    } finally {
-      setIsSendingHug(false);
-    }
-  };
 
   const loadHighlights = useCallback(async () => {
     if (!couple?.id) return;
@@ -313,41 +284,18 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
               </div>
             </div>
 
-            {/* Right: Love Tank Indicator & Direct One-Click Hug Button */}
-            <div className="flex items-center gap-2.5 shrink-0">
-              <div className="text-right">
-                <div className="flex items-center justify-end gap-1 text-[11px] font-semibold text-appText">
-                  <Heart className="h-3 w-3 text-accent fill-accent" />
-                  <span>{partnerLoveTank ? `${partnerLoveTank.value}%` : "—"}</span>
-                </div>
-                <div className="w-16 sm:w-20 bg-border/60 rounded-full h-1.5 mt-1 overflow-hidden">
-                  <div
-                    className="bg-accent h-full rounded-full transition-all duration-500"
-                    style={{ width: `${partnerLoveTank?.value || 0}%` }}
-                  />
-                </div>
+            {/* Right: Love Tank Indicator */}
+            <div className="text-right shrink-0">
+              <div className="flex items-center justify-end gap-1 text-[11px] font-semibold text-appText">
+                <Heart className="h-3 w-3 text-accent fill-accent" />
+                <span>{partnerLoveTank ? `${partnerLoveTank.value}%` : "—"}</span>
               </div>
-
-              <button
-                type="button"
-                onClick={handleQuickHug}
-                disabled={isSendingHug}
-                className={`relative h-9 w-9 rounded-full flex items-center justify-center transition-all duration-300 active:scale-90 ${
-                  hugSentAnim
-                    ? "bg-accent text-white scale-110 shadow-md ring-4 ring-accent/30"
-                    : "bg-accent/10 hover:bg-accent/20 text-accent border border-accent/30 hover:scale-105"
-                }`}
-                title="Kirim Pelukan Langsung"
-                aria-label="Kirim Pelukan Langsung Sekali Klik"
-              >
-                <Heart
-                  className={`h-4.5 w-4.5 ${
-                    hugSentAnim
-                      ? "fill-white text-white animate-pulse"
-                      : "fill-accent text-accent"
-                  }`}
+              <div className="w-16 sm:w-20 bg-border/60 rounded-full h-1.5 mt-1 overflow-hidden">
+                <div
+                  className="bg-accent h-full rounded-full transition-all duration-500"
+                  style={{ width: `${partnerLoveTank?.value || 0}%` }}
                 />
-              </button>
+              </div>
             </div>
           </div>
 
