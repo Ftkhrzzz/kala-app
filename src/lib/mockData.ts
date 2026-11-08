@@ -39,9 +39,33 @@ export function isMockMode(): boolean {
   return localStorage.getItem("kala_mock_mode") === "true";
 }
 
+export function getActiveMockRole(): "user" | "partner" {
+  if (typeof window === "undefined") return "user";
+  return (localStorage.getItem("kala_mock_role") as "user" | "partner") || "user";
+}
+
+export function switchMockRole(): "user" | "partner" {
+  if (typeof window === "undefined") return "user";
+  const current = getActiveMockRole();
+  const next = current === "user" ? "partner" : "user";
+  localStorage.setItem("kala_mock_role", next);
+  return next;
+}
+
+export function getCurrentMockProfile(): { profile: Profile; partner: Profile } {
+  const role = getActiveMockRole();
+  if (role === "partner") {
+    return { profile: MOCK_PARTNER, partner: MOCK_USER };
+  }
+  return { profile: MOCK_USER, partner: MOCK_PARTNER };
+}
+
 export function enableMockMode(): void {
   if (typeof window === "undefined") return;
   localStorage.setItem("kala_mock_mode", "true");
+  if (!localStorage.getItem("kala_mock_role")) {
+    localStorage.setItem("kala_mock_role", "user");
+  }
   initMockStorage();
 }
 
@@ -49,6 +73,7 @@ export function disableMockMode(): void {
   if (typeof window === "undefined") return;
   localStorage.removeItem("kala_mock_mode");
   localStorage.removeItem("kala_mock_data");
+  localStorage.removeItem("kala_mock_role");
 }
 
 interface MockStore {

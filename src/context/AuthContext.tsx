@@ -5,7 +5,7 @@ import { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { Profile, Couple } from "@/types/database";
 import { getCurrentUserProfile, verifyPasscode, verifyTextKey } from "@/services/auth";
-import { isMockMode, MOCK_USER, MOCK_PARTNER, MOCK_COUPLE, disableMockMode } from "@/lib/mockData";
+import { isMockMode, MOCK_USER, MOCK_PARTNER, MOCK_COUPLE, disableMockMode, getCurrentMockProfile, switchMockRole } from "@/lib/mockData";
 
 interface AuthContextType {
   user: User | null;
@@ -19,6 +19,7 @@ interface AuthContextType {
   unlockWithTextKey: (key: string) => Promise<boolean>;
   lockApp: () => void;
   signOut: () => Promise<void>;
+  switchRole: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -35,8 +36,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const refreshUserData = useCallback(async () => {
     if (isMockMode()) {
-      setProfile(MOCK_USER);
-      setPartner(MOCK_PARTNER);
+      const { profile: p, partner: part } = getCurrentMockProfile();
+      setProfile(p);
+      setPartner(part);
       setCouple(MOCK_COUPLE);
       setIsUnlocked(true);
       return;
@@ -59,16 +61,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     if (isMockMode()) {
+      const { profile: p, partner: part } = getCurrentMockProfile();
       setUser({
-        id: MOCK_USER.id,
-        email: "demo@kala.local",
+        id: p.id,
+        email: `${p.username.toLowerCase()}@kala.local`,
         app_metadata: {},
-        user_metadata: { username: "Kamu" },
+        user_metadata: { username: p.username },
         aud: "authenticated",
         created_at: new Date().toISOString(),
       } as User);
-      setProfile(MOCK_USER);
-      setPartner(MOCK_PARTNER);
+      setProfile(p);
+      setPartner(part);
       setCouple(MOCK_COUPLE);
       setIsUnlocked(true);
       setLoading(false);
@@ -168,6 +171,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setIsUnlocked(false);
   };
 
+  const switchRole = () => {
+    if (!isMockMode()) return;
+    switchMockRole();
+    const { profile: currentP, partner: currentPart } = getCurrentMockProfile();
+    setUser({
+      id: currentP.id,
+      email: `${currentP.username.toLowerCase()}@kala.local`,
+      app_metadata: {},
+      user_metadata: { username: currentP.username },
+      aud: "authenticated",
+      created_at: new Date().toISOString(),
+    } as User);
+    setProfile(currentP);
+    setPartner(currentPart);
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -182,6 +201,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         unlockWithTextKey,
         lockApp,
         signOut,
+        switchRole,
       }}
     >
       {children}

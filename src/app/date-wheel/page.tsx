@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { AppShell } from "@/components/shared/AppShell";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
@@ -234,6 +235,22 @@ export default function DateWheelPage() {
   return (
     <AppShell>
       <div className="max-w-2xl mx-auto space-y-6">
+        {/* Navigation Tabs for Activities Hub */}
+        <div className="flex rounded-xl bg-secondary/30 p-1 max-w-sm mx-auto">
+          <Link
+            href="/date-wheel"
+            className="flex-1 py-1.5 text-center text-xs font-semibold rounded-lg bg-surface text-primary shadow-xs"
+          >
+            🎡 Roda Kencan
+          </Link>
+          <Link
+            href="/capsule-bucket"
+            className="flex-1 py-1.5 text-center text-xs font-medium rounded-lg text-appText-light hover:text-appText"
+          >
+            💌 Impian & Kapsul
+          </Link>
+        </div>
+
         <div className="text-center">
           <h1 className="text-2xl font-bold text-appText">Interactive Date Wheel</h1>
           <p className="text-sm text-appText-light mt-1">

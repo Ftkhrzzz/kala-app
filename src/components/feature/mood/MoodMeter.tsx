@@ -246,6 +246,7 @@ export const MoodMeter: React.FC = () => {
               step="5"
               value={tankLevel}
               onChange={(e) => setTankLevel(Number(e.target.value))}
+              onPointerUp={handleSaveTank}
               className="w-full accent-primary cursor-pointer"
             />
             <div className="flex justify-between items-center mt-2">

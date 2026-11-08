@@ -13,6 +13,32 @@ import { isMockMode } from "@/lib/mockData";
 import { Heart, CheckCircle2, Sparkles, PhoneCall, Volume2 } from "lucide-react";
 import confetti from "canvas-confetti";
 
+function playWarmChime() {
+  if (typeof window === "undefined") return;
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(440, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(659.25, ctx.currentTime + 0.35);
+
+    gain.gain.setValueAtTime(0.2, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.7);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start();
+    osc.stop(ctx.currentTime + 0.7);
+  } catch {
+    // Ignore audio restrictions
+  }
+}
+
 export default function HugPage() {
   const { profile, partner, couple } = useAuth();
   const [activeHug, setActiveHug] = useState<HugRequest | null>(null);
@@ -77,6 +103,8 @@ export default function HugPage() {
         colors: ["#FF7B9C", "#6B46C1", "#E57373"],
       });
 
+      playWarmChime();
+
       // Vibration API if supported on mobile PWA
       if (typeof window !== "undefined" && "vibrate" in navigator) {
         navigator.vibrate([200, 100, 200]);
@@ -97,6 +125,7 @@ export default function HugPage() {
     try {
       await acknowledgeHugRequest(activeHug.id);
       setActiveHug((prev) => (prev ? { ...prev, status: "acknowledged" } : null));
+      playWarmChime();
       confetti({
         particleCount: 90,
         spread: 70,
@@ -161,6 +190,17 @@ export default function HugPage() {
                 >
                   <Heart className="h-4 w-4 fill-white" />
                   <span>Kirim Pelukan Hangat Balik</span>
+                </Button>
+              )}
+              {isRequester && activeHug.status === "pending" && isMockMode() && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleAcknowledge}
+                  className="gap-1.5 border-dashed border-accent/60 text-accent hover:bg-accent/10"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  <span>Simulasikan {partner?.username || "Pasangan"} Membalas</span>
                 </Button>
               )}
               {activeHug.status === "acknowledged" && (

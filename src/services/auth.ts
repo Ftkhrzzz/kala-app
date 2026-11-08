@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/client";
 import { Profile, Couple } from "@/types/database";
 import { hashString } from "@/lib/utils";
+import { isMockMode, MOCK_USER, MOCK_PARTNER, MOCK_COUPLE } from "@/lib/mockData";
 
 export async function getCurrentUserProfile(): Promise<{
   profile: Profile | null;
@@ -53,6 +54,10 @@ export async function getCurrentUserProfile(): Promise<{
 }
 
 export async function pairWithInviteCode(inviteCode: string): Promise<string> {
+  if (isMockMode()) {
+    return MOCK_COUPLE.id;
+  }
+
   const supabase = createClient();
   const { data, error } = await supabase.rpc("pair_with_partner", {
     target_invite_code: inviteCode.trim().toUpperCase(),
@@ -69,6 +74,14 @@ export async function updateSecurityCredentials(
   passcode: string,
   textKey?: string
 ): Promise<void> {
+  if (isMockMode()) {
+    MOCK_USER.passcode_hash = await hashString(passcode);
+    if (textKey) {
+      MOCK_USER.text_key_hash = await hashString(textKey);
+    }
+    return;
+  }
+
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Pengguna belum login");

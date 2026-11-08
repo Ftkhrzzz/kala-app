@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/client";
 import { TimeCapsule, BucketListItem } from "@/types/database";
-import { isMockMode, getMockStore, saveMockStore, MOCK_USER } from "@/lib/mockData";
+import { isMockMode, getMockStore, saveMockStore, getCurrentMockProfile } from "@/lib/mockData";
 
 export async function getTimeCapsules(coupleId: string): Promise<TimeCapsule[]> {
   if (isMockMode()) {
@@ -27,10 +27,11 @@ export async function createTimeCapsule(
 ): Promise<TimeCapsule> {
   if (isMockMode()) {
     const store = getMockStore();
+    const { profile: me } = getCurrentMockProfile();
     const item: TimeCapsule = {
       id: `tc-${Date.now()}`,
       couple_id: coupleId,
-      creator_id: MOCK_USER.id,
+      creator_id: me.id,
       title: title.trim(),
       content: content.trim(),
       reveal_date: revealDate,
@@ -106,10 +107,11 @@ export async function addBucketItem(
 ): Promise<BucketListItem> {
   if (isMockMode()) {
     const store = getMockStore();
+    const { profile: me } = getCurrentMockProfile();
     const item: BucketListItem = {
       id: `bl-${Date.now()}`,
       couple_id: coupleId,
-      creator_id: MOCK_USER.id,
+      creator_id: me.id,
       item_text: itemText.trim(),
       is_completed: false,
       completed_by_id: null,
@@ -146,10 +148,11 @@ export async function toggleBucketItem(
 ): Promise<void> {
   if (isMockMode()) {
     const store = getMockStore();
+    const { profile: me } = getCurrentMockProfile();
     const item = store.bucketList.find((b) => b.id === id);
     if (item) {
       item.is_completed = isCompleted;
-      item.completed_by_id = isCompleted ? MOCK_USER.id : null;
+      item.completed_by_id = isCompleted ? me.id : null;
       item.completed_at = isCompleted ? new Date().toISOString() : null;
       saveMockStore(store);
     }

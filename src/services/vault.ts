@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/client";
 import { VaultFolder, VaultItem } from "@/types/database";
 import { APP_CONFIG } from "@/lib/constants";
-import { isMockMode, getMockStore, saveMockStore, MOCK_USER } from "@/lib/mockData";
+import { isMockMode, getMockStore, saveMockStore, getCurrentMockProfile } from "@/lib/mockData";
 
 export async function getVaultFolders(coupleId: string): Promise<VaultFolder[]> {
   if (isMockMode()) {
@@ -94,13 +94,14 @@ export async function uploadVaultFile(
 ): Promise<VaultItem> {
   if (isMockMode()) {
     const store = getMockStore();
+    const { profile: me } = getCurrentMockProfile();
     // Convert file to object URL for demo mode
     const previewUrl = URL.createObjectURL(file);
     const item: VaultItem = {
       id: `vi-${Date.now()}`,
       couple_id: coupleId,
       folder_id: folderId || null,
-      uploader_id: MOCK_USER.id,
+      uploader_id: me.id,
       file_path: previewUrl,
       file_type: file.type.startsWith("video") ? "video" : "image",
       caption: caption || null,

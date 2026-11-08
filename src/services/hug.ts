@@ -1,14 +1,15 @@
 import { createClient } from "@/lib/supabase/client";
 import { HugRequest } from "@/types/database";
-import { isMockMode, getMockStore, saveMockStore, MOCK_USER } from "@/lib/mockData";
+import { isMockMode, getMockStore, saveMockStore, getCurrentMockProfile } from "@/lib/mockData";
 
 export async function sendHugRequest(coupleId: string): Promise<HugRequest> {
   if (isMockMode()) {
     const store = getMockStore();
+    const { profile: me } = getCurrentMockProfile();
     const newHug: HugRequest = {
       id: `hug-${Date.now()}`,
       couple_id: coupleId,
-      requester_id: MOCK_USER.id,
+      requester_id: me.id,
       status: "pending",
       requested_at: new Date().toISOString(),
       acknowledged_at: null,

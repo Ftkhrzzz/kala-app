@@ -21,11 +21,13 @@ import {
   ArrowRight,
   AlertCircle,
   ShieldAlert,
+  ArrowLeftRight,
 } from "lucide-react";
 import confetti from "canvas-confetti";
+import { isMockMode } from "@/lib/mockData";
 
 export default function HomePage() {
-  const { profile, partner, couple } = useAuth();
+  const { profile, partner, couple, switchRole } = useAuth();
   const [activeHug, setActiveHug] = useState<HugRequest | null>(null);
   const [activeSession, setActiveSession] = useState<CoolDownSession | null>(null);
   const toast = useToast();
@@ -93,6 +95,31 @@ export default function HomePage() {
             </Link>
           )}
         </div>
+
+        {/* Demo Mode Interactive Role Switcher Banner */}
+        {typeof window !== "undefined" && isMockMode() && (
+          <div className="p-3 sm:p-4 rounded-xl bg-gradient-to-r from-secondary/30 via-primary/5 to-accent/10 border border-primary/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+            <div className="flex items-center gap-3">
+              <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                <Sparkles className="h-4 w-4 text-accent" />
+              </div>
+              <div className="text-xs text-appText">
+                <span className="font-semibold block sm:inline">Simulasi 2 Orang: </span>
+                Sedang membuka sebagai <strong className="text-primary">{profile?.username}</strong>. Pasangan Anda adalah <strong className="text-accent">{partner?.username}</strong>.
+              </div>
+            </div>
+            <button
+              onClick={() => {
+                switchRole?.();
+                window.location.reload();
+              }}
+              className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-primary text-white hover:bg-primary-dark transition-all active:scale-95 shrink-0 flex items-center gap-1.5 shadow-xs"
+            >
+              <ArrowLeftRight className="h-3.5 w-3.5" />
+              <span>Tukar Peran ke {partner?.username}</span>
+            </button>
+          </div>
+        )}
 
         {/* Urgent Hug Notification Banner if Partner sent a hug */}
         {activeHug && activeHug.requester_id !== profile?.id && activeHug.status === "pending" && (

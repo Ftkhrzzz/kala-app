@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/client";
 import { CoolDownSession, ReconciliationLog } from "@/types/database";
-import { isMockMode, getMockStore, saveMockStore, MOCK_USER } from "@/lib/mockData";
+import { isMockMode, getMockStore, saveMockStore, getCurrentMockProfile } from "@/lib/mockData";
 
 export async function getActiveSession(coupleId: string): Promise<CoolDownSession | null> {
   if (isMockMode()) {
@@ -28,10 +28,11 @@ export async function startCoolDownSession(
 ): Promise<CoolDownSession> {
   if (isMockMode()) {
     const store = getMockStore();
+    const { profile: me } = getCurrentMockProfile();
     const session: CoolDownSession = {
       id: `session-${Date.now()}`,
       couple_id: coupleId,
-      started_by_id: MOCK_USER.id,
+      started_by_id: me.id,
       status: "active",
       initial_issue: initialIssue || null,
       shared_notes: "",
@@ -100,6 +101,7 @@ export async function resolveCoolDownSession(
 ): Promise<ReconciliationLog> {
   if (isMockMode()) {
     const store = getMockStore();
+    const { profile: me } = getCurrentMockProfile();
     const session = store.cooldownSessions.find((s) => s.id === sessionId);
     if (session) {
       session.status = "resolved";
@@ -110,7 +112,7 @@ export async function resolveCoolDownSession(
       session_id: sessionId,
       couple_id: coupleId,
       agreement_text: agreementText.trim(),
-      resolved_by_id: MOCK_USER.id,
+      resolved_by_id: me.id,
       created_at: new Date().toISOString(),
     };
     store.reconciliationLogs.unshift(log);

@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/client";
 import { MoodEntry, LoveTankEntry } from "@/types/database";
-import { isMockMode, getMockStore, saveMockStore, MOCK_USER, MOCK_PARTNER } from "@/lib/mockData";
+import { isMockMode, getMockStore, saveMockStore, getCurrentMockProfile } from "@/lib/mockData";
 
 export async function getTodayMoodAndLoveTank(coupleId: string): Promise<{
   myMood: MoodEntry | null;
@@ -10,11 +10,12 @@ export async function getTodayMoodAndLoveTank(coupleId: string): Promise<{
 }> {
   if (isMockMode()) {
     const store = getMockStore();
+    const { profile: me, partner: part } = getCurrentMockProfile();
     const todayStr = new Date().toISOString().split("T")[0];
-    const myMood = store.moods.find((m) => m.user_id === MOCK_USER.id && m.created_at.startsWith(todayStr)) || null;
-    const partnerMood = store.moods.find((m) => m.user_id === MOCK_PARTNER.id && m.created_at.startsWith(todayStr)) || null;
-    const myLoveTank = store.tanks.find((t) => t.user_id === MOCK_USER.id && t.created_at.startsWith(todayStr)) || null;
-    const partnerLoveTank = store.tanks.find((t) => t.user_id === MOCK_PARTNER.id && t.created_at.startsWith(todayStr)) || null;
+    const myMood = store.moods.find((m) => m.user_id === me.id && m.created_at.startsWith(todayStr)) || null;
+    const partnerMood = store.moods.find((m) => m.user_id === part.id && m.created_at.startsWith(todayStr)) || null;
+    const myLoveTank = store.tanks.find((t) => t.user_id === me.id && t.created_at.startsWith(todayStr)) || null;
+    const partnerLoveTank = store.tanks.find((t) => t.user_id === part.id && t.created_at.startsWith(todayStr)) || null;
     return { myMood, partnerMood, myLoveTank, partnerLoveTank };
   }
 
@@ -60,10 +61,11 @@ export async function saveMood(
 ): Promise<MoodEntry> {
   if (isMockMode()) {
     const store = getMockStore();
+    const { profile: me } = getCurrentMockProfile();
     const entry: MoodEntry = {
       id: `mood-${Date.now()}`,
       couple_id: coupleId,
-      user_id: MOCK_USER.id,
+      user_id: me.id,
       value,
       note: note || null,
       created_at: new Date().toISOString(),
@@ -99,10 +101,11 @@ export async function saveLoveTank(
 ): Promise<LoveTankEntry> {
   if (isMockMode()) {
     const store = getMockStore();
+    const { profile: me } = getCurrentMockProfile();
     const entry: LoveTankEntry = {
       id: `tank-${Date.now()}`,
       couple_id: coupleId,
-      user_id: MOCK_USER.id,
+      user_id: me.id,
       value,
       note: note || null,
       created_at: new Date().toISOString(),

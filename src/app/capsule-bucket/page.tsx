@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { AppShell } from "@/components/shared/AppShell";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
@@ -160,6 +161,22 @@ export default function CapsuleBucketPage() {
   return (
     <AppShell>
       <div className="space-y-6">
+        {/* Navigation Tabs for Activities Hub */}
+        <div className="flex rounded-xl bg-secondary/30 p-1 max-w-sm mx-auto">
+          <Link
+            href="/date-wheel"
+            className="flex-1 py-1.5 text-center text-xs font-medium rounded-lg text-appText-light hover:text-appText"
+          >
+            🎡 Roda Kencan
+          </Link>
+          <Link
+            href="/capsule-bucket"
+            className="flex-1 py-1.5 text-center text-xs font-semibold rounded-lg bg-surface text-primary shadow-xs"
+          >
+            💌 Impian & Kapsul
+          </Link>
+        </div>
+
         {/* Header & Tabs */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>

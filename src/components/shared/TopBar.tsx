@@ -3,12 +3,17 @@
 import React from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
-import { Lock, HeartHandshake, ShieldCheck, User, Sparkles } from "lucide-react";
+import { Lock, HeartHandshake, ShieldCheck, User, Sparkles, ArrowLeftRight } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { isMockMode } from "@/lib/mockData";
 
 export const TopBar: React.FC = () => {
-  const { profile, partner, lockApp } = useAuth();
+  const { profile, partner, lockApp, switchRole } = useAuth();
+
+  const handleRoleSwitch = () => {
+    switchRole?.();
+    window.location.reload();
+  };
 
   return (
     <header className="sticky top-0 z-40 w-full bg-surface/90 backdrop-blur-md border-b border-border transition-all">
@@ -31,6 +36,19 @@ export const TopBar: React.FC = () => {
 
         {/* Partner Connection & Lock Button */}
         <div className="flex items-center gap-2 sm:gap-3">
+          {typeof window !== "undefined" && isMockMode() && (
+            <button
+              onClick={handleRoleSwitch}
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gradient-to-r from-accent/20 to-primary/20 hover:from-accent/30 hover:to-primary/30 border border-primary/30 text-xs font-semibold text-primary transition-all active:scale-95 shadow-2xs"
+              title="Klik untuk berganti peran antara Kamu & Aisha"
+            >
+              <ArrowLeftRight className="h-3 w-3 text-accent" />
+              <span className="hidden sm:inline">Peran:</span>
+              <span className="font-bold text-appText">{profile?.username}</span>
+              <span className="text-[10px] text-accent underline">(Tukar)</span>
+            </button>
+          )}
+
           {partner ? (
             <div className="flex items-center gap-2 px-2.5 py-1 rounded-full bg-secondary/30 text-xs font-medium text-primary">
               <span className="relative flex h-2 w-2">
