@@ -426,3 +426,71 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.love_tank_entries;
 ALTER PUBLICATION supabase_realtime ADD TABLE public.hug_requests;
 ALTER PUBLICATION supabase_realtime ADD TABLE public.cool_down_sessions;
 
+-- ==============================================================================
+-- STORAGE BUCKETS & STORAGE POLICIES
+-- ==============================================================================
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('public_vault', 'public_vault', true)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('hidden_vault', 'hidden_vault', false)
+ON CONFLICT (id) DO NOTHING;
+
+-- Public vault policies: members of the couple can read and insert
+DROP POLICY IF EXISTS "Couple members can select public vault objects" ON storage.objects;
+CREATE POLICY "Couple members can select public vault objects"
+ON storage.objects FOR SELECT
+TO authenticated
+USING (
+    bucket_id = 'public_vault' AND
+    public.is_couple_member((storage.foldername(name))[1]::uuid)
+);
+
+DROP POLICY IF EXISTS "Couple members can insert public vault objects" ON storage.objects;
+CREATE POLICY "Couple members can insert public vault objects"
+ON storage.objects FOR INSERT
+TO authenticated
+WITH CHECK (
+    bucket_id = 'public_vault' AND
+    public.is_couple_member((storage.foldername(name))[1]::uuid)
+);
+
+DROP POLICY IF EXISTS "Couple members can delete public vault objects" ON storage.objects;
+CREATE POLICY "Couple members can delete public vault objects"
+ON storage.objects FOR DELETE
+TO authenticated
+USING (
+    bucket_id = 'public_vault' AND
+    public.is_couple_member((storage.foldername(name))[1]::uuid)
+);
+
+-- Hidden vault policies: members of the couple can access their vault storage
+DROP POLICY IF EXISTS "Couple members can select hidden vault objects" ON storage.objects;
+CREATE POLICY "Couple members can select hidden vault objects"
+ON storage.objects FOR SELECT
+TO authenticated
+USING (
+    bucket_id = 'hidden_vault' AND
+    public.is_couple_member((storage.foldername(name))[1]::uuid)
+);
+
+DROP POLICY IF EXISTS "Couple members can insert hidden vault objects" ON storage.objects;
+CREATE POLICY "Couple members can insert hidden vault objects"
+ON storage.objects FOR INSERT
+TO authenticated
+WITH CHECK (
+    bucket_id = 'hidden_vault' AND
+    public.is_couple_member((storage.foldername(name))[1]::uuid)
+);
+
+DROP POLICY IF EXISTS "Couple members can delete hidden vault objects" ON storage.objects;
+CREATE POLICY "Couple members can delete hidden vault objects"
+ON storage.objects FOR DELETE
+TO authenticated
+USING (
+    bucket_id = 'hidden_vault' AND
+    public.is_couple_member((storage.foldername(name))[1]::uuid)
+);
+
+

@@ -14,15 +14,17 @@ export const MoodTrendChart: React.FC = () => {
   const [tankHistory, setTankHistory] = useState<LoveTankEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
+  const coupleId = couple?.id;
+
   useEffect(() => {
-    if (!couple?.id) return;
+    if (!coupleId) return;
 
     let isMounted = true;
     async function fetchTrends() {
       try {
         const [moods, tanks] = await Promise.all([
-          getMoodHistory(couple!.id, 14),
-          getLoveTankHistory(couple!.id, 14),
+          getMoodHistory(coupleId, 14),
+          getLoveTankHistory(coupleId, 14),
         ]);
         if (isMounted) {
           setMoodHistory(moods);
@@ -39,7 +41,7 @@ export const MoodTrendChart: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [couple?.id]);
+  }, [coupleId]);
 
   // Group last 7 days
   const last7Days = Array.from({ length: 7 }, (_, i) => {
