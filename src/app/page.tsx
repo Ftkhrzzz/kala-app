@@ -19,6 +19,7 @@ import {
   Image as ImageIcon,
   MessageSquareHeart,
   Compass,
+  Sparkles,
   ArrowRight,
   ShieldAlert,
   ArrowLeftRight,
@@ -196,17 +197,17 @@ export default function HomePage() {
               </Card>
             </Link>
 
-            <Link href="/hug" className="group">
+            <Link href="/capsule-bucket" className="group">
               <Card variant="interactive" className="p-3.5 rounded-xl flex items-center gap-3">
                 <div className="h-9 w-9 rounded-lg bg-accent/20 text-accent flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                  <Heart className="h-4.5 w-4.5 fill-accent" />
+                  <Sparkles className="h-4.5 w-4.5" />
                 </div>
                 <div className="min-w-0">
                   <h3 className="font-semibold text-xs text-appText group-hover:text-accent truncate">
-                    Tombol Peluk
+                    Impian & Kapsul
                   </h3>
                   <p className="text-[11px] text-appText-light truncate">
-                    Kirim Sinyal
+                    Masa Depan
                   </p>
                 </div>
               </Card>

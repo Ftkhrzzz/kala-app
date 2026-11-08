@@ -58,7 +58,6 @@ export const MOOD_LEVELS: MoodConfig[] = [
 export const NAV_ITEMS = [
   { label: "Home", href: "/", icon: "Home" },
   { label: "Vault", href: "/vault", icon: "Image" },
-  { label: "Pelukan", href: "/hug", icon: "Heart" },
   { label: "Cool-Down", href: "/cool-down", icon: "MessageSquareHeart" },
   { label: "Kencan", href: "/date-wheel", icon: "Compass" },
   { label: "Rencana", href: "/capsule-bucket", icon: "Sparkles" },

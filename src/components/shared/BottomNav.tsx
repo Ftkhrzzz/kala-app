@@ -1,9 +1,13 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/context/AuthContext";
+import { sendHugRequest } from "@/services/hug";
+import { useToast } from "@/components/ui/Toast";
+import confetti from "canvas-confetti";
 import {
   Home,
   Image as ImageIcon,
@@ -14,12 +18,44 @@ import {
 
 export const BottomNav: React.FC = () => {
   const pathname = usePathname();
+  const { couple, partnerDisplayName } = useAuth();
+  const [isSendingHug, setIsSendingHug] = useState(false);
+  const [hugSentAnim, setHugSentAnim] = useState(false);
+  const toast = useToast();
 
   const isHome = pathname === "/";
   const isVault = pathname.startsWith("/vault");
-  const isHug = pathname.startsWith("/hug");
   const isCoolDown = pathname.startsWith("/cool-down");
   const isActivities = pathname.startsWith("/date-wheel") || pathname.startsWith("/capsule-bucket");
+
+  const handleDirectHug = async () => {
+    if (!couple?.id) {
+      toast.error("Hubungkan dengan pasangan terlebih dahulu.");
+      return;
+    }
+
+    setIsSendingHug(true);
+    try {
+      await sendHugRequest(couple.id);
+      setHugSentAnim(true);
+      confetti({
+        particleCount: 90,
+        spread: 65,
+        origin: { y: 0.8 },
+        colors: ["#FF7B9C", "#6B46C1", "#E57373"],
+      });
+      if (typeof window !== "undefined" && "vibrate" in navigator) {
+        navigator.vibrate([150, 80, 150]);
+      }
+      toast.success(`Pelukan hangat terkirim ke ponsel ${partnerDisplayName}!`);
+      setTimeout(() => setHugSentAnim(false), 2000);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Gagal mengirim pelukan";
+      toast.error(msg);
+    } finally {
+      setIsSendingHug(false);
+    }
+  };
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-40 bg-surface/95 backdrop-blur-md border-t border-border shadow-card pb-safe">
@@ -50,31 +86,34 @@ export const BottomNav: React.FC = () => {
           {isVault && <span className="h-1 w-1 rounded-full bg-primary mt-0.5" />}
         </Link>
 
-        {/* 3. Center Elevated Hug Button */}
-        <Link
-          href="/hug"
-          className="flex flex-col items-center -mt-5 group select-none"
-          title="Tombol Darurat Pelukan"
+        {/* 3. Center Elevated Direct Hug Button (Instant One-Click Send) */}
+        <button
+          type="button"
+          onClick={handleDirectHug}
+          disabled={isSendingHug}
+          className="flex flex-col items-center -mt-5 group select-none active:scale-95 transition-transform"
+          title="Sentuh untuk kirim pelukan langsung"
+          aria-label="Kirim Pelukan Langsung"
         >
           <div
             className={cn(
-              "h-13 w-13 rounded-full flex items-center justify-center shadow-lg transition-transform group-hover:scale-110 active:scale-95",
-              isHug
-                ? "bg-gradient-to-tr from-accent to-pink-600 text-white ring-4 ring-accent/30 shadow-accent/40"
+              "h-13 w-13 rounded-full flex items-center justify-center shadow-lg transition-all duration-300 group-hover:scale-105",
+              hugSentAnim
+                ? "bg-gradient-to-tr from-accent to-pink-600 text-white ring-4 ring-accent/30 scale-110 shadow-accent/50"
                 : "bg-gradient-to-tr from-primary to-accent text-white shadow-primary/30"
             )}
           >
-            <Heart className="h-6 w-6 fill-white animate-pulse" />
+            <Heart
+              className={cn(
+                "h-6 w-6 fill-white",
+                hugSentAnim ? "animate-ping" : "animate-pulse"
+              )}
+            />
           </div>
-          <span
-            className={cn(
-              "text-[10px] font-bold mt-1 tracking-tight",
-              isHug ? "text-accent" : "text-appText-light group-hover:text-primary"
-            )}
-          >
-            Peluk
+          <span className="text-[10px] font-bold mt-1 tracking-tight text-accent">
+            {hugSentAnim ? "Terkirim!" : "Peluk"}
           </span>
-        </Link>
+        </button>
 
         {/* 4. Ruang Damai (Cool-Down) */}
         <Link
