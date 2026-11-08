@@ -5,13 +5,13 @@ import { useAuth } from "@/context/AuthContext";
 import { MoodEntry, LoveTankEntry } from "@/types/database";
 import { getTodayMoodAndLoveTank, saveMood, saveLoveTank } from "@/services/mood";
 import { MOOD_LEVELS } from "@/lib/constants";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
+import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { createClient } from "@/lib/supabase/client";
 import { isMockMode } from "@/lib/mockData";
-import { Heart, Smile } from "lucide-react";
+import { Heart, Smile, Edit3 } from "lucide-react";
 
 export const MoodMeter: React.FC = () => {
   const { couple } = useAuth();
@@ -20,9 +20,9 @@ export const MoodMeter: React.FC = () => {
 
   const [selectedMood, setSelectedMood] = useState<number>(3);
   const [moodNote, setMoodNote] = useState<string>("");
+  const [isNoteOpen, setIsNoteOpen] = useState(false);
   const [tankLevel, setTankLevel] = useState<number>(80);
   const [isSavingMood, setIsSavingMood] = useState(false);
-  const [isSavingTank, setIsSavingTank] = useState(false);
 
   const toast = useToast();
   const supabase = createClient();
@@ -34,8 +34,15 @@ export const MoodMeter: React.FC = () => {
       setMyMood(data.myMood);
       setMyLoveTank(data.myLoveTank);
 
-      if (data.myMood) setSelectedMood(data.myMood.value);
-      if (data.myLoveTank) setTankLevel(data.myLoveTank.value);
+      if (data.myMood) {
+        setSelectedMood(data.myMood.value);
+        if (data.myMood.note) {
+          setMoodNote(data.myMood.note);
+        }
+      }
+      if (data.myLoveTank) {
+        setTankLevel(data.myLoveTank.value);
+      }
     } catch (err) {
       console.error("Error loading mood data:", err);
     }
@@ -75,14 +82,15 @@ export const MoodMeter: React.FC = () => {
     };
   }, [couple?.id, loadData, supabase]);
 
-  const handleSaveMood = async (val: number) => {
+  const handleSaveMood = async (val: number, noteOverride?: string) => {
     if (!couple?.id) return;
     setSelectedMood(val);
     setIsSavingMood(true);
     try {
-      const saved = await saveMood(couple.id, val, moodNote.trim() || undefined);
+      const noteToSave = (noteOverride !== undefined ? noteOverride : moodNote).trim();
+      const saved = await saveMood(couple.id, val, noteToSave || undefined);
       setMyMood(saved);
-      toast.success("Suasana hati hari ini disimpan!");
+      toast.success("Suasana hati berhasil disimpan!");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Gagal menyimpan suasana hati";
       toast.error(msg);
@@ -91,9 +99,14 @@ export const MoodMeter: React.FC = () => {
     }
   };
 
+  const handleSaveNote = async () => {
+    if (!couple?.id) return;
+    await handleSaveMood(selectedMood, moodNote);
+    setIsNoteOpen(false);
+  };
+
   const handleSaveTank = async () => {
     if (!couple?.id) return;
-    setIsSavingTank(true);
     try {
       const saved = await saveLoveTank(couple.id, tankLevel);
       setMyLoveTank(saved);
@@ -101,26 +114,29 @@ export const MoodMeter: React.FC = () => {
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Gagal menyimpan love tank";
       toast.error(msg);
-    } finally {
-      setIsSavingTank(false);
     }
   };
 
   const myMoodConfig = MOOD_LEVELS.find((m) => m.value === (myMood?.value || selectedMood));
 
   return (
-    <Card className="border-border/80 bg-surface">
-      <CardHeader className="pb-2">
-        <div className="flex items-center gap-2">
-          <Smile className="h-4 w-4 text-primary" />
-          <CardTitle className="text-sm font-semibold">
-            Kondisi Anda Hari Ini ({myMoodConfig?.label})
-          </CardTitle>
+    <Card className="border-border/80 bg-surface rounded-2xl shadow-2xs">
+      <CardContent className="p-3.5 sm:p-4 space-y-3">
+        {/* Header: Title & Selected Mood Badge */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Smile className="h-4 w-4 text-primary shrink-0" />
+            <h3 className="text-sm font-semibold text-appText truncate">
+              Kondisi Kamu Hari Ini
+            </h3>
+          </div>
+          <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary shrink-0">
+            {myMoodConfig?.label}
+          </span>
         </div>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {/* Mood Selector Buttons */}
-        <div className="grid grid-cols-5 gap-1.5">
+
+        {/* Big Clean Emoji Picker (No box borders) */}
+        <div className="flex items-center justify-between px-1 py-0.5">
           {MOOD_LEVELS.map((lvl) => {
             const isSelected = selectedMood === lvl.value;
             return (
@@ -129,39 +145,88 @@ export const MoodMeter: React.FC = () => {
                 type="button"
                 onClick={() => handleSaveMood(lvl.value)}
                 disabled={isSavingMood}
-                className={`flex flex-col items-center justify-center py-2 px-1 rounded-xl border transition-all ${
+                className={`relative flex flex-col items-center justify-center p-2 rounded-2xl transition-all duration-200 active:scale-90 ${
                   isSelected
-                    ? "border-primary bg-primary/10 scale-102 font-semibold text-primary"
-                    : "border-border/70 hover:bg-surface/80 text-appText"
+                    ? "bg-primary/15 scale-110 shadow-2xs"
+                    : "hover:bg-surface/80 hover:scale-105 opacity-65 hover:opacity-100"
                 }`}
-                title={lvl.description}
+                title={lvl.label}
               >
-                <span className="text-xl mb-0.5">{lvl.emoji}</span>
-                <span className="text-[10px] text-center leading-tight">
-                  {lvl.label}
+                <span className="text-2xl sm:text-3xl select-none transition-transform">
+                  {lvl.emoji}
                 </span>
+                {isSelected && (
+                  <span className="absolute -bottom-1 h-1 w-3.5 bg-primary rounded-full" />
+                )}
               </button>
             );
           })}
         </div>
 
-        {/* Optional Mood Note */}
-        <div>
-          <Input
-            placeholder="Catatan singkat hari ini... (opsional)"
-            value={moodNote}
-            onChange={(e) => setMoodNote(e.target.value)}
-            className="text-xs py-1.5"
-          />
+        {/* Note Toggle & Inline Viewer / Editor */}
+        <div className="pt-0.5">
+          {!isNoteOpen ? (
+            <div className="flex items-center justify-between text-xs gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={() => setIsNoteOpen(true)}
+                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-appText-light hover:text-primary transition-colors py-0.5 shrink-0"
+              >
+                <Edit3 className="h-3 w-3" />
+                <span>{moodNote ? "Ubah Catatan" : "+ Tambah Catatan"}</span>
+              </button>
+
+              {moodNote && (
+                <p className="text-[11px] text-appText/80 italic truncate text-right">
+                  &ldquo;{moodNote}&rdquo;
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 pt-1">
+              <Input
+                placeholder="Tulis catatan kecil hari ini..."
+                value={moodNote}
+                onChange={(e) => setMoodNote(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    handleSaveNote();
+                  }
+                }}
+                className="text-xs py-1.5 h-8 flex-1"
+                autoFocus
+              />
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={handleSaveNote}
+                isLoading={isSavingMood}
+                className="text-xs h-8 px-3 shrink-0"
+              >
+                Simpan
+              </Button>
+              <Button
+                size="sm"
+                variant="tertiary"
+                onClick={() => setIsNoteOpen(false)}
+                className="text-xs h-8 px-2 shrink-0 text-appText-light"
+              >
+                Batal
+              </Button>
+            </div>
+          )}
         </div>
 
-        {/* Love Tank Slider */}
-        <div className="pt-2 border-t border-border/60">
-          <div className="flex justify-between items-center mb-1">
-            <label className="text-[11px] text-appText-light font-medium uppercase tracking-wider flex items-center gap-1">
-              <Heart className="h-3 w-3 text-accent" /> Love Tank Anda
-            </label>
-            <span className="text-xs font-bold text-primary">{tankLevel}%</span>
+        {/* Love Tank Slider with Auto-Save */}
+        <div className="pt-2.5 border-t border-border/60 space-y-1.5">
+          <div className="flex justify-between items-center">
+            <span className="text-[11px] font-medium text-appText-light uppercase tracking-wider flex items-center gap-1.5">
+              <Heart className="h-3.5 w-3.5 text-accent fill-accent" />
+              <span>Love Tank Kamu</span>
+            </span>
+            <span className="text-xs font-bold text-accent">
+              {tankLevel}%
+            </span>
           </div>
           <input
             type="range"
@@ -171,19 +236,9 @@ export const MoodMeter: React.FC = () => {
             value={tankLevel}
             onChange={(e) => setTankLevel(Number(e.target.value))}
             onPointerUp={handleSaveTank}
-            className="w-full accent-primary cursor-pointer h-1.5"
+            onTouchEnd={handleSaveTank}
+            className="w-full accent-accent cursor-pointer h-2 rounded-full bg-border/60 appearance-none transition-all"
           />
-          <div className="flex justify-end pt-1.5">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleSaveTank}
-              isLoading={isSavingTank}
-              className="text-xs h-7 px-3"
-            >
-              Simpan Tank
-            </Button>
-          </div>
         </div>
       </CardContent>
     </Card>
