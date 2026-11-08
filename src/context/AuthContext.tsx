@@ -5,6 +5,7 @@ import { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { Profile, Couple } from "@/types/database";
 import { getCurrentUserProfile, verifyPasscode, verifyTextKey } from "@/services/auth";
+import { isMockMode, MOCK_USER, MOCK_PARTNER, MOCK_COUPLE, disableMockMode } from "@/lib/mockData";
 
 interface AuthContextType {
   user: User | null;
@@ -33,6 +34,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const supabase = createClient();
 
   const refreshUserData = useCallback(async () => {
+    if (isMockMode()) {
+      setProfile(MOCK_USER);
+      setPartner(MOCK_PARTNER);
+      setCouple(MOCK_COUPLE);
+      setIsUnlocked(true);
+      return;
+    }
+
     try {
       const { profile: p, partner: part, couple: c } = await getCurrentUserProfile();
       setProfile(p);
@@ -49,6 +58,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
+    if (isMockMode()) {
+      setUser({
+        id: MOCK_USER.id,
+        email: "demo@kala.local",
+        app_metadata: {},
+        user_metadata: { username: "Kamu" },
+        aud: "authenticated",
+        created_at: new Date().toISOString(),
+      } as User);
+      setProfile(MOCK_USER);
+      setPartner(MOCK_PARTNER);
+      setCouple(MOCK_COUPLE);
+      setIsUnlocked(true);
+      setLoading(false);
+      return;
+    }
+
     // Initial session check
     supabase.auth.getUser().then(({ data: { user: currentUser } }) => {
       setUser(currentUser);
@@ -62,6 +88,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Listen to auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event, session) => {
+        if (isMockMode()) return;
         const sessionUser = session?.user || null;
         setUser(sessionUser);
         if (sessionUser) {
@@ -82,6 +109,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [supabase, refreshUserData]);
 
   const unlockWithPasscode = async (passcode: string): Promise<boolean> => {
+    if (isMockMode()) {
+      if (passcode === "123456") {
+        setIsUnlocked(true);
+        return true;
+      }
+      return false;
+    }
     if (!profile?.passcode_hash) {
       setIsUnlocked(true);
       return true;
@@ -94,6 +128,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const unlockWithTextKey = async (key: string): Promise<boolean> => {
+    if (isMockMode()) {
+      if (key.trim().toLowerCase() === "kala-demo") {
+        setIsUnlocked(true);
+        return true;
+      }
+      return false;
+    }
     if (!profile?.text_key_hash) return false;
     const isValid = await verifyTextKey(key, profile.text_key_hash);
     if (isValid) {
@@ -103,13 +144,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const lockApp = () => {
-    if (profile?.passcode_hash) {
+    if (profile?.passcode_hash || isMockMode()) {
       setIsUnlocked(false);
     }
   };
 
   const signOut = async () => {
-    await supabase.auth.signOut();
+    if (isMockMode()) {
+      disableMockMode();
+    } else {
+      await supabase.auth.signOut();
+    }
     setUser(null);
     setProfile(null);
     setPartner(null);

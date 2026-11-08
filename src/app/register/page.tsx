@@ -9,7 +9,8 @@ import { Input } from "@/components/ui/Input";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
 import { useToast } from "@/components/ui/Toast";
 import { updateSecurityCredentials } from "@/services/auth";
-import { HeartHandshake, Mail, Lock, User, KeyRound, Check } from "lucide-react";
+import { HeartHandshake, Mail, Lock, User, KeyRound, Check, Sparkles } from "lucide-react";
+import { enableMockMode } from "@/lib/mockData";
 
 export default function RegisterPage() {
   const [step, setStep] = useState<1 | 2>(1);
@@ -79,6 +80,12 @@ export default function RegisterPage() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleEnableDemo = () => {
+    enableMockMode();
+    toast.success("Mode Demo Lokal diaktifkan! Passcode: 123456");
+    window.location.href = "/";
   };
 
   return (
@@ -197,6 +204,25 @@ export default function RegisterPage() {
                 </div>
               </form>
             )}
+
+            <div className="relative my-6">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-border" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-surface px-2 text-appText-light font-medium">Uji Coba Cepat</span>
+              </div>
+            </div>
+
+            <Button
+              type="button"
+              variant="secondary"
+              className="w-full border-dashed border-primary/50 text-primary hover:bg-primary/5 gap-2"
+              onClick={handleEnableDemo}
+            >
+              <Sparkles className="h-4 w-4 text-accent" />
+              <span>Coba dengan Mode Demo Lokal</span>
+            </Button>
 
             <div className="text-center text-sm text-appText-light mt-6">
               Sudah memiliki akun?{" "}

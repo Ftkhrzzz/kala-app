@@ -1,7 +1,24 @@
 import { createClient } from "@/lib/supabase/client";
 import { HugRequest } from "@/types/database";
+import { isMockMode, getMockStore, saveMockStore, MOCK_USER } from "@/lib/mockData";
 
 export async function sendHugRequest(coupleId: string): Promise<HugRequest> {
+  if (isMockMode()) {
+    const store = getMockStore();
+    const newHug: HugRequest = {
+      id: `hug-${Date.now()}`,
+      couple_id: coupleId,
+      requester_id: MOCK_USER.id,
+      status: "pending",
+      requested_at: new Date().toISOString(),
+      acknowledged_at: null,
+      completed_at: null,
+    };
+    store.hugs.unshift(newHug);
+    saveMockStore(store);
+    return newHug;
+  }
+
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Pengguna belum login");
@@ -21,6 +38,11 @@ export async function sendHugRequest(coupleId: string): Promise<HugRequest> {
 }
 
 export async function getActiveHugRequest(coupleId: string): Promise<HugRequest | null> {
+  if (isMockMode()) {
+    const store = getMockStore();
+    return store.hugs.find((h) => h.status === "pending" || h.status === "acknowledged") || null;
+  }
+
   const supabase = createClient();
   const { data, error } = await supabase
     .from("hug_requests")
@@ -36,6 +58,17 @@ export async function getActiveHugRequest(coupleId: string): Promise<HugRequest 
 }
 
 export async function acknowledgeHugRequest(requestId: string): Promise<void> {
+  if (isMockMode()) {
+    const store = getMockStore();
+    const item = store.hugs.find((h) => h.id === requestId);
+    if (item) {
+      item.status = "acknowledged";
+      item.acknowledged_at = new Date().toISOString();
+      saveMockStore(store);
+    }
+    return;
+  }
+
   const supabase = createClient();
   const { error } = await supabase
     .from("hug_requests")
@@ -49,6 +82,17 @@ export async function acknowledgeHugRequest(requestId: string): Promise<void> {
 }
 
 export async function completeHugRequest(requestId: string): Promise<void> {
+  if (isMockMode()) {
+    const store = getMockStore();
+    const item = store.hugs.find((h) => h.id === requestId);
+    if (item) {
+      item.status = "completed";
+      item.completed_at = new Date().toISOString();
+      saveMockStore(store);
+    }
+    return;
+  }
+
   const supabase = createClient();
   const { error } = await supabase
     .from("hug_requests")

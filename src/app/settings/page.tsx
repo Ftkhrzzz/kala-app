@@ -20,7 +20,9 @@ import {
   Copy,
   Check,
   Sparkles,
+  RotateCcw,
 } from "lucide-react";
+import { isMockMode, initMockStorage } from "@/lib/mockData";
 
 export default function SettingsPage() {
   const { profile, partner, signOut, lockApp, refreshUserData } = useAuth();
@@ -76,6 +78,15 @@ export default function SettingsPage() {
     }
   };
 
+  const handleResetDemo = () => {
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("kala_mock_data");
+      initMockStorage();
+      toast.success("Data demo berhasil direset ke kondisi awal!");
+      window.location.reload();
+    }
+  };
+
   return (
     <AppShell>
       <div className="max-w-xl mx-auto space-y-6">
@@ -85,6 +96,32 @@ export default function SettingsPage() {
             Kelola profil privat, status koneksi pasangan, dan keamanan data Anda.
           </p>
         </div>
+
+        {/* Demo Mode Notice */}
+        {typeof window !== "undefined" && isMockMode() && (
+          <Card className="border-accent/40 bg-accent/5">
+            <CardHeader className="pb-2">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-accent" />
+                <CardTitle className="text-base text-accent">Mode Demo Lokal Aktif</CardTitle>
+              </div>
+              <CardDescription>
+                Anda sedang mencoba aplikasi tanpa Supabase. Seluruh data disimpan sementara di browser Anda. Passcode demo: <strong className="text-appText">123456</strong>, Kunci teks: <strong className="text-appText">kala-demo</strong>.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleResetDemo}
+                className="gap-1.5 text-xs"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Reset Data Demo ke Awal</span>
+              </Button>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Profile Card */}
         <Card>

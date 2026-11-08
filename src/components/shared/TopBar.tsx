@@ -3,8 +3,9 @@
 import React from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
-import { Lock, HeartHandshake, ShieldCheck, User } from "lucide-react";
+import { Lock, HeartHandshake, ShieldCheck, User, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { isMockMode } from "@/lib/mockData";
 
 export const TopBar: React.FC = () => {
   const { profile, partner, lockApp } = useAuth();
@@ -13,12 +14,20 @@ export const TopBar: React.FC = () => {
     <header className="sticky top-0 z-40 w-full bg-surface/90 backdrop-blur-md border-b border-border transition-all">
       <div className="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between">
         {/* Brand */}
-        <Link href="/" className="flex items-center gap-2 group">
-          <div className="h-8 w-8 rounded-lg bg-gradient-to-tr from-primary to-accent flex items-center justify-center text-white shadow-xs group-hover:scale-105 transition-transform">
-            <HeartHandshake className="h-5 w-5" />
-          </div>
-          <span className="font-semibold text-lg text-appText tracking-tight">Kala</span>
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link href="/" className="flex items-center gap-2 group">
+            <div className="h-8 w-8 rounded-lg bg-gradient-to-tr from-primary to-accent flex items-center justify-center text-white shadow-xs group-hover:scale-105 transition-transform">
+              <HeartHandshake className="h-5 w-5" />
+            </div>
+            <span className="font-semibold text-lg text-appText tracking-tight">Kala</span>
+          </Link>
+          {typeof window !== "undefined" && isMockMode() && (
+            <span className="hidden xs:inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-accent/20 text-accent border border-accent/30">
+              <Sparkles className="h-2.5 w-2.5" />
+              Demo Lokal
+            </span>
+          )}
+        </div>
 
         {/* Partner Connection & Lock Button */}
         <div className="flex items-center gap-2 sm:gap-3">

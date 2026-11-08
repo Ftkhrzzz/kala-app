@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/client";
 import { MoodEntry, LoveTankEntry } from "@/types/database";
+import { isMockMode, getMockStore, saveMockStore, MOCK_USER, MOCK_PARTNER } from "@/lib/mockData";
 
 export async function getTodayMoodAndLoveTank(coupleId: string): Promise<{
   myMood: MoodEntry | null;
@@ -7,6 +8,16 @@ export async function getTodayMoodAndLoveTank(coupleId: string): Promise<{
   myLoveTank: LoveTankEntry | null;
   partnerLoveTank: LoveTankEntry | null;
 }> {
+  if (isMockMode()) {
+    const store = getMockStore();
+    const todayStr = new Date().toISOString().split("T")[0];
+    const myMood = store.moods.find((m) => m.user_id === MOCK_USER.id && m.created_at.startsWith(todayStr)) || null;
+    const partnerMood = store.moods.find((m) => m.user_id === MOCK_PARTNER.id && m.created_at.startsWith(todayStr)) || null;
+    const myLoveTank = store.tanks.find((t) => t.user_id === MOCK_USER.id && t.created_at.startsWith(todayStr)) || null;
+    const partnerLoveTank = store.tanks.find((t) => t.user_id === MOCK_PARTNER.id && t.created_at.startsWith(todayStr)) || null;
+    return { myMood, partnerMood, myLoveTank, partnerLoveTank };
+  }
+
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
@@ -47,6 +58,21 @@ export async function saveMood(
   value: number,
   note?: string
 ): Promise<MoodEntry> {
+  if (isMockMode()) {
+    const store = getMockStore();
+    const entry: MoodEntry = {
+      id: `mood-${Date.now()}`,
+      couple_id: coupleId,
+      user_id: MOCK_USER.id,
+      value,
+      note: note || null,
+      created_at: new Date().toISOString(),
+    };
+    store.moods.unshift(entry);
+    saveMockStore(store);
+    return entry;
+  }
+
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Pengguna belum login");
@@ -71,6 +97,21 @@ export async function saveLoveTank(
   value: number,
   note?: string
 ): Promise<LoveTankEntry> {
+  if (isMockMode()) {
+    const store = getMockStore();
+    const entry: LoveTankEntry = {
+      id: `tank-${Date.now()}`,
+      couple_id: coupleId,
+      user_id: MOCK_USER.id,
+      value,
+      note: note || null,
+      created_at: new Date().toISOString(),
+    };
+    store.tanks.unshift(entry);
+    saveMockStore(store);
+    return entry;
+  }
+
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Pengguna belum login");
@@ -94,6 +135,11 @@ export async function getMoodHistory(
   coupleId: string,
   limit: number = 7
 ): Promise<MoodEntry[]> {
+  if (isMockMode()) {
+    const store = getMockStore();
+    return store.moods.slice(0, limit);
+  }
+
   const supabase = createClient();
   const { data, error } = await supabase
     .from("mood_entries")
@@ -110,6 +156,11 @@ export async function getLoveTankHistory(
   coupleId: string,
   limit: number = 7
 ): Promise<LoveTankEntry[]> {
+  if (isMockMode()) {
+    const store = getMockStore();
+    return store.tanks.slice(0, limit);
+  }
+
   const supabase = createClient();
   const { data, error } = await supabase
     .from("love_tank_entries")

@@ -1,7 +1,13 @@
 import { createClient } from "@/lib/supabase/client";
 import { CoolDownSession, ReconciliationLog } from "@/types/database";
+import { isMockMode, getMockStore, saveMockStore, MOCK_USER } from "@/lib/mockData";
 
 export async function getActiveSession(coupleId: string): Promise<CoolDownSession | null> {
+  if (isMockMode()) {
+    const store = getMockStore();
+    return store.cooldownSessions.find((s) => s.status === "active") || null;
+  }
+
   const supabase = createClient();
   const { data, error } = await supabase
     .from("cool_down_sessions")
@@ -20,6 +26,23 @@ export async function startCoolDownSession(
   coupleId: string,
   initialIssue?: string
 ): Promise<CoolDownSession> {
+  if (isMockMode()) {
+    const store = getMockStore();
+    const session: CoolDownSession = {
+      id: `session-${Date.now()}`,
+      couple_id: coupleId,
+      started_by_id: MOCK_USER.id,
+      status: "active",
+      initial_issue: initialIssue || null,
+      shared_notes: "",
+      start_time: new Date().toISOString(),
+      end_time: null,
+    };
+    store.cooldownSessions.unshift(session);
+    saveMockStore(store);
+    return session;
+  }
+
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Pengguna belum login");
@@ -51,6 +74,16 @@ export async function updateSharedNotes(
   sessionId: string,
   notes: string
 ): Promise<void> {
+  if (isMockMode()) {
+    const store = getMockStore();
+    const session = store.cooldownSessions.find((s) => s.id === sessionId);
+    if (session) {
+      session.shared_notes = notes;
+      saveMockStore(store);
+    }
+    return;
+  }
+
   const supabase = createClient();
   const { error } = await supabase
     .from("cool_down_sessions")
@@ -65,6 +98,26 @@ export async function resolveCoolDownSession(
   coupleId: string,
   agreementText: string
 ): Promise<ReconciliationLog> {
+  if (isMockMode()) {
+    const store = getMockStore();
+    const session = store.cooldownSessions.find((s) => s.id === sessionId);
+    if (session) {
+      session.status = "resolved";
+      session.end_time = new Date().toISOString();
+    }
+    const log: ReconciliationLog = {
+      id: `rec-${Date.now()}`,
+      session_id: sessionId,
+      couple_id: coupleId,
+      agreement_text: agreementText.trim(),
+      resolved_by_id: MOCK_USER.id,
+      created_at: new Date().toISOString(),
+    };
+    store.reconciliationLogs.unshift(log);
+    saveMockStore(store);
+    return log;
+  }
+
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Pengguna belum login");
@@ -102,6 +155,11 @@ export async function resolveCoolDownSession(
 }
 
 export async function getReconciliationLogs(coupleId: string): Promise<ReconciliationLog[]> {
+  if (isMockMode()) {
+    const store = getMockStore();
+    return store.reconciliationLogs;
+  }
+
   const supabase = createClient();
   const { data, error } = await supabase
     .from("reconciliation_logs")
