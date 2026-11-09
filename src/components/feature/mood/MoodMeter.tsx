@@ -14,6 +14,14 @@ import { isMockMode } from "@/lib/mockData";
 import { Heart, Smile, Edit3, ChevronDown, ChevronUp, TrendingUp, BatteryCharging } from "lucide-react";
 import { MoodTrendChart } from "./MoodTrendChart";
 
+const MOOD_TO_BATTERY: Record<number, number> = {
+  5: 100,
+  4: 80,
+  3: 50,
+  2: 30,
+  1: 15,
+};
+
 export const MoodMeter: React.FC = () => {
   const { couple } = useAuth();
   const [myMood, setMyMood] = useState<MoodEntry | null>(null);
@@ -89,14 +97,20 @@ export const MoodMeter: React.FC = () => {
   const handleSaveMood = async (val: number, noteOverride?: string) => {
     if (!couple?.id) return;
     setSelectedMood(val);
+    const autoBattery = MOOD_TO_BATTERY[val] || 50;
+    setTankLevel(autoBattery);
     setIsSavingMood(true);
     try {
       const noteToSave = (noteOverride !== undefined ? noteOverride : moodNote).trim();
-      const saved = await saveMood(couple.id, val, noteToSave || undefined);
-      setMyMood(saved);
-      toast.success("Suasana hati berhasil disimpan!");
+      const [savedMood, savedTank] = await Promise.all([
+        saveMood(couple.id, val, noteToSave || undefined),
+        saveLoveTank(couple.id, autoBattery),
+      ]);
+      setMyMood(savedMood);
+      setMyLoveTank(savedTank);
+      toast.success("Kondisi & Heart Battery diperbarui!");
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Gagal menyimpan suasana hati";
+      const msg = err instanceof Error ? err.message : "Gagal menyimpan kondisi";
       toast.error(msg);
     } finally {
       setIsSavingMood(false);
