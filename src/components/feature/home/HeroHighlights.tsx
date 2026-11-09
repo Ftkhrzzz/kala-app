@@ -10,7 +10,7 @@ import {
   uploadVaultFile,
   getPublicMediaUrl,
 } from "@/services/vault";
-import { MOOD_LEVELS } from "@/lib/constants";
+import { getHeartBatteryStatus } from "@/lib/constants";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import {
@@ -132,7 +132,8 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
   };
 
   const activePhoto = highlights[currentIndex] || null;
-  const partnerMoodConfig = MOOD_LEVELS.find((m) => m.value === partnerMood?.value);
+  const partnerBattery = partnerLoveTank?.value ?? null;
+  const partnerStatus = partnerBattery !== null ? getHeartBatteryStatus(partnerBattery) : null;
 
   return (
     <div className="space-y-3">
@@ -275,19 +276,25 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
                 </p>
                 <div className="flex items-center gap-1.5 mt-0.5">
                   <span className="text-xs">
-                    {partnerMoodConfig ? partnerMoodConfig.emoji : "⏳"}
+                    {partnerStatus ? partnerStatus.emoji : "⏳"}
                   </span>
-                  <span className="text-xs font-medium text-appText-light">
-                    {partnerMoodConfig ? partnerMoodConfig.label : "Belum mengisi mood"}
+                  <span
+                    className="text-xs font-semibold"
+                    style={{ color: partnerStatus ? partnerStatus.color : undefined }}
+                  >
+                    {partnerStatus ? partnerStatus.label : "Belum update hari ini"}
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Right: Love Tank Indicator */}
+            {/* Right: Heart Battery Indicator */}
             <div className="text-right shrink-0">
-              <div className="flex items-center justify-end gap-1 text-[11px] font-semibold text-appText">
-                <Heart className="h-3 w-3 text-accent fill-accent" />
+              <div className="flex items-center justify-end gap-1 text-[11px] font-bold text-appText">
+                <Heart
+                  className="h-3 w-3 fill-current"
+                  style={{ color: partnerStatus ? partnerStatus.color : "#FF7B9C" }}
+                />
                 <span>{partnerLoveTank ? `${partnerLoveTank.value}%` : "—"}</span>
               </div>
               <div
@@ -295,8 +302,11 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
                 title={`Heart Battery ${partnerDisplayName}: ${partnerLoveTank ? `${partnerLoveTank.value}%` : "—"}`}
               >
                 <div
-                  className="bg-accent h-full rounded-full transition-all duration-500"
-                  style={{ width: `${partnerLoveTank?.value || 0}%` }}
+                  className="h-full rounded-full transition-all duration-500"
+                  style={{
+                    width: `${partnerLoveTank?.value || 0}%`,
+                    backgroundColor: partnerStatus ? partnerStatus.color : "#FF7B9C",
+                  }}
                 />
               </div>
             </div>

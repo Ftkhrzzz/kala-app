@@ -4,9 +4,9 @@ import React, { useState, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { getMoodHistory, getLoveTankHistory } from "@/services/mood";
 import { MoodEntry, LoveTankEntry } from "@/types/database";
-import { MOOD_LEVELS } from "@/lib/constants";
+import { getHeartBatteryStatus } from "@/lib/constants";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
-import { TrendingUp } from "lucide-react";
+import { TrendingUp, BatteryCharging } from "lucide-react";
 
 export const MoodTrendChart: React.FC = () => {
   const { couple, profile, partner, partnerDisplayName } = useAuth();
@@ -51,13 +51,6 @@ export const MoodTrendChart: React.FC = () => {
     const dayLabel = d.toLocaleDateString("id-ID", { weekday: "short" });
     const dayNum = d.getDate();
 
-    const myDayMood = moodHistory.find(
-      (m) => m.user_id === profile?.id && m.created_at.startsWith(dateStr)
-    );
-    const partnerDayMood = moodHistory.find(
-      (m) => m.user_id === partner?.id && m.created_at.startsWith(dateStr)
-    );
-
     const myDayTank = tankHistory.find(
       (t) => t.user_id === profile?.id && t.created_at.startsWith(dateStr)
     );
@@ -65,16 +58,17 @@ export const MoodTrendChart: React.FC = () => {
       (t) => t.user_id === partner?.id && t.created_at.startsWith(dateStr)
     );
 
+    const myStatus = myDayTank ? getHeartBatteryStatus(myDayTank.value) : null;
+    const partnerStatus = partnerDayTank ? getHeartBatteryStatus(partnerDayTank.value) : null;
+
     return {
       dateStr,
       dayLabel,
       dayNum,
-      myMood: myDayMood ? MOOD_LEVELS.find((lvl) => lvl.value === myDayMood.value) : null,
-      partnerMood: partnerDayMood
-        ? MOOD_LEVELS.find((lvl) => lvl.value === partnerDayMood.value)
-        : null,
       myTank: myDayTank ? myDayTank.value : null,
       partnerTank: partnerDayTank ? partnerDayTank.value : null,
+      myStatus,
+      partnerStatus,
     };
   });
 
@@ -85,7 +79,7 @@ export const MoodTrendChart: React.FC = () => {
           <div className="flex items-center gap-1.5 min-w-0">
             <TrendingUp className="h-4 w-4 text-primary shrink-0" />
             <CardTitle className="text-xs sm:text-sm font-semibold truncate">
-              Riwayat Perasaan 7 Hari
+              Riwayat Heart Battery 7 Hari
             </CardTitle>
           </div>
           {/* Legend */}
@@ -113,12 +107,12 @@ export const MoodTrendChart: React.FC = () => {
             <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-center">
               {last7Days.map((day, idx) => {
                 const isToday = idx === 6;
-                const hasData = Boolean(day.myMood || day.partnerMood || day.myTank || day.partnerTank);
+                const hasData = Boolean(day.myTank || day.partnerTank);
 
                 return (
                   <div
                     key={day.dateStr}
-                    className={`p-1.5 rounded-xl flex flex-col items-center justify-between min-h-[92px] transition-all select-none ${
+                    className={`p-1.5 rounded-xl flex flex-col items-center justify-between min-h-[96px] transition-all select-none ${
                       isToday
                         ? "bg-primary/10 border border-primary/50 shadow-2xs font-medium"
                         : hasData
@@ -144,46 +138,52 @@ export const MoodTrendChart: React.FC = () => {
                       </span>
                     </div>
 
-                    {/* Emojis: You on top, Partner on bottom */}
-                    <div className="my-1 flex flex-col items-center justify-center gap-0.5">
+                    {/* Battery levels: You on top, Partner on bottom */}
+                    <div className="my-1.5 flex flex-col items-center justify-center gap-1 w-full">
                       {hasData ? (
                         <>
-                          <span
-                            title={`Kamu: ${day.myMood?.label || "Belum ada"} (${day.myTank ? `${day.myTank}%` : "-"})`}
-                            className="text-sm select-none leading-none"
+                          {/* My Battery */}
+                          <div
+                            className="flex items-center justify-center gap-0.5 text-[10px] font-bold leading-none"
+                            style={{ color: day.myStatus?.color || "#9CA3AF" }}
+                            title={`Kamu: ${day.myTank ? `${day.myTank}% (${day.myStatus?.label})` : "Belum diisi"}`}
                           >
-                            {day.myMood ? day.myMood.emoji : "·"}
-                          </span>
-                          <span
-                            title={`${partnerDisplayName}: ${day.partnerMood?.label || "Belum ada"} (${day.partnerTank ? `${day.partnerTank}%` : "-"})`}
-                            className="text-sm select-none leading-none opacity-85"
+                            <span>{day.myStatus ? day.myStatus.emoji : "·"}</span>
+                            {day.myTank && <span className="font-mono text-[9px]">{day.myTank}%</span>}
+                          </div>
+
+                          {/* Partner Battery */}
+                          <div
+                            className="flex items-center justify-center gap-0.5 text-[10px] font-bold leading-none opacity-85"
+                            style={{ color: day.partnerStatus?.color || "#9CA3AF" }}
+                            title={`${partnerDisplayName}: ${day.partnerTank ? `${day.partnerTank}% (${day.partnerStatus?.label})` : "Belum diisi"}`}
                           >
-                            {day.partnerMood ? day.partnerMood.emoji : "·"}
-                          </span>
+                            <span>{day.partnerStatus ? day.partnerStatus.emoji : "·"}</span>
+                            {day.partnerTank && <span className="font-mono text-[9px]">{day.partnerTank}%</span>}
+                          </div>
                         </>
                       ) : (
                         <span className="text-appText-light/50 text-xs py-1">·</span>
                       )}
                     </div>
 
-                    {/* Average / My Battery indicator */}
-                    <div className="w-full pt-1 border-t border-border/40 text-[9px] font-mono leading-none">
-                      {day.myTank ? (
-                        <span className="text-accent font-semibold">
-                          {day.myTank}%
-                        </span>
-                      ) : (
-                        <span className="text-appText-light/40">—</span>
-                      )}
+                    {/* Status dot */}
+                    <div className="w-full pt-1 border-t border-border/40 flex justify-center">
+                      <span
+                        className="w-1.5 h-1.5 rounded-full"
+                        style={{
+                          backgroundColor: day.myStatus?.color || day.partnerStatus?.color || "rgba(150,150,150,0.3)",
+                        }}
+                      />
                     </div>
                   </div>
                 );
               })}
             </div>
 
-            {/* Subtle Guide Hint */}
+            {/* Guide Hint */}
             <p className="text-[10px] text-appText-light text-center pt-1">
-              Baris atas: Suasana hatimu • Baris bawah: Suasana hati pasangan
+              Atas: Baterai Kamu • Bawah: Baterai {partnerDisplayName}
             </p>
           </div>
         )}
