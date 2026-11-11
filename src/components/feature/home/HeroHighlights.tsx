@@ -13,6 +13,7 @@ import {
 import { getHeartBatteryStatus } from "@/lib/constants";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
+import { HeartFillIcon } from "@/components/ui/HeartFillIcon";
 import {
   Sparkles,
   ChevronLeft,
@@ -24,61 +25,6 @@ import {
   Image as ImageIcon,
   Camera,
 } from "lucide-react";
-
-
-/** Heart Battery fill indicator — single accent color, fills from bottom */
-const HeartFill: React.FC<{ level: number; size?: number }> = ({
-  level,
-  size = 36,
-}) => {
-  const fillId = "hf-clip";
-  const clampedLevel = Math.max(0, Math.min(100, level));
-  // clipRect y: 0% = fully filled, 100% = fully empty
-  const clipY = `${100 - clampedLevel}%`;
-
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <defs>
-        <clipPath id={fillId}>
-          {/* This rect reveals only the bottom `level%` of the heart */}
-          <rect x="0" y={clipY} width="24" height="24" />
-        </clipPath>
-      </defs>
-
-      {/* Outline / container — always visible */}
-      <path
-        d="M12 21.593c-5.63-5.539-11-10.297-11-14.402 0-3.791 3.068-5.191 5.281-5.191 1.312 0 4.151.501 5.719 4.457 1.59-3.968 4.464-4.447 5.726-4.447 2.54 0 5.274 1.621 5.274 5.181 0 4.069-5.136 8.625-11 14.402z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-        className="text-appText/25"
-      />
-
-      {/* Filled layer — clipped from bottom up */}
-      <path
-        d="M12 21.593c-5.63-5.539-11-10.297-11-14.402 0-3.791 3.068-5.191 5.281-5.191 1.312 0 4.151.501 5.719 4.457 1.59-3.968 4.464-4.447 5.726-4.447 2.54 0 5.274 1.621 5.274 5.181 0 4.069-5.136 8.625-11 14.402z"
-        fill="#FF7B9C"
-        clipPath={`url(#${fillId})`}
-      />
-
-      {/* Outline on top of fill for crisp edge */}
-      <path
-        d="M12 21.593c-5.63-5.539-11-10.297-11-14.402 0-3.791 3.068-5.191 5.281-5.191 1.312 0 4.151.501 5.719 4.457 1.59-3.968 4.464-4.447 5.726-4.447 2.54 0 5.274 1.621 5.274 5.181 0 4.069-5.136 8.625-11 14.402z"
-        fill="none"
-        stroke="#FF7B9C"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-        opacity={clampedLevel > 0 ? 0.6 : 0}
-      />
-    </svg>
-  );
-};
 
 interface HeroHighlightsProps {
   partnerMood: MoodEntry | null;
@@ -344,7 +290,7 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
 
             {/* Right: Heart Battery Indicator */}
             <div className="flex flex-col items-center gap-0.5 shrink-0">
-              <HeartFill level={partnerLoveTank?.value ?? 0} size={38} />
+              <HeartFillIcon level={partnerLoveTank?.value ?? 0} size={38} />
               <span className="text-[10px] font-bold text-appText/70">
                 {partnerLoveTank ? `${partnerLoveTank.value}%` : "—"}
               </span>

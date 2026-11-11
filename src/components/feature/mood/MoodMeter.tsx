@@ -11,7 +11,8 @@ import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { createClient } from "@/lib/supabase/client";
 import { isMockMode } from "@/lib/mockData";
-import { Heart, Edit3, ChevronDown, ChevronUp, TrendingUp, BatteryCharging, Zap } from "lucide-react";
+import { Edit3, ChevronDown, ChevronUp, TrendingUp, BatteryCharging, Zap } from "lucide-react";
+import { HeartFillIcon } from "@/components/ui/HeartFillIcon";
 import { MoodTrendChart } from "./MoodTrendChart";
 
 const QUICK_PRESETS = [
@@ -129,13 +130,11 @@ export const MoodMeter: React.FC = () => {
         className="cursor-pointer p-3 sm:p-3.5 rounded-2xl bg-surface border border-border/80 shadow-2xs hover:border-primary/50 transition-all group flex items-center justify-between gap-3 select-none"
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <div
-            className="h-9 w-9 rounded-full flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-            style={{ backgroundColor: `${currentStatus.color}20` }}
-          >
-            <span className="text-base select-none leading-none">
-              {currentStatus.emoji}
-            </span>
+          <div className="shrink-0 transition-transform group-hover:scale-105">
+            <HeartFillIcon
+              level={isFilledToday ? (myLoveTank?.value ?? tankLevel) : tankLevel}
+              size={36}
+            />
           </div>
 
           <div className="min-w-0">
@@ -184,11 +183,10 @@ export const MoodMeter: React.FC = () => {
           {/* Top Header: Title, Emoji Status & Close */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <Heart
-                className={`h-4 w-4 fill-current transition-colors ${
-                  tankLevel <= 39 ? "animate-pulse" : ""
-                }`}
-                style={{ color: currentStatus.color }}
+              <HeartFillIcon
+                level={isFilledToday ? (myLoveTank?.value ?? tankLevel) : tankLevel}
+                size={18}
+                className={tankLevel <= 39 ? "animate-pulse" : ""}
               />
               <h3 className="text-sm font-bold text-appText truncate">
                 Heart Battery Kamu
