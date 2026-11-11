@@ -11,16 +11,9 @@ import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { createClient } from "@/lib/supabase/client";
 import { isMockMode } from "@/lib/mockData";
-import { Edit3, ChevronDown, ChevronUp, TrendingUp, BatteryCharging, Zap } from "lucide-react";
+import { Edit3, ChevronDown, ChevronUp, TrendingUp, BatteryCharging } from "lucide-react";
 import { HeartFillIcon } from "@/components/ui/HeartFillIcon";
 import { MoodTrendChart } from "./MoodTrendChart";
-
-const QUICK_PRESETS = [
-  { level: 25, label: "25% Lemah" },
-  { level: 50, label: "50% Cukup" },
-  { level: 75, label: "75% Nyaman" },
-  { level: 100, label: "100% Penuh" },
-];
 
 export const MoodMeter: React.FC = () => {
   const { couple } = useAuth();
@@ -248,42 +241,6 @@ export const MoodMeter: React.FC = () => {
                 className="w-full h-2.5 rounded-full cursor-pointer accent-accent transition-all"
               />
             </div>
-
-            {/* Quick 1-Tap Preset Buttons */}
-            <div className="grid grid-cols-4 gap-1.5 pt-0.5">
-              {QUICK_PRESETS.map((preset) => (
-                <button
-                  key={preset.level}
-                  type="button"
-                  onClick={() => handleSaveBattery(preset.level)}
-                  disabled={isSaving}
-                  className={`py-1.5 px-1 rounded-xl text-[11px] font-medium border transition-all ${
-                    tankLevel === preset.level
-                      ? "border-primary/50 bg-primary/10 text-primary font-bold shadow-2xs scale-102"
-                      : "border-border/60 hover:bg-surface/80 text-appText-light"
-                  }`}
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Dynamic Emotional Message Box */}
-          <div
-            className="p-3 rounded-xl border transition-all flex items-start gap-2.5"
-            style={{
-              backgroundColor: `${currentStatus.color}08`,
-              borderColor: `${currentStatus.color}30`,
-            }}
-          >
-            <Zap
-              className="h-4 w-4 shrink-0 mt-0.5"
-              style={{ color: currentStatus.color }}
-            />
-            <p className="text-xs italic font-medium leading-relaxed text-appText/90">
-              {currentStatus.message}
-            </p>
           </div>
 
           {/* Note Input (Collapsible) */}
