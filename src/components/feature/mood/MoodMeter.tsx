@@ -2,8 +2,15 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { MoodEntry, LoveTankEntry } from "@/types/database";
-import { getTodayMoodAndLoveTank, saveMood, saveLoveTank } from "@/services/mood";
+import { MoodEntry, LoveTankEntry, PartnerThread, ThreadReaction } from "@/types/database";
+import {
+  getTodayMoodAndLoveTank,
+  saveMood,
+  saveLoveTank,
+  getTodayPartnerThread,
+  reactToPartnerThread,
+  completePartnerThread,
+} from "@/services/mood";
 import { getHeartBatteryStatus } from "@/lib/constants";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -11,12 +18,30 @@ import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { createClient } from "@/lib/supabase/client";
 import { isMockMode } from "@/lib/mockData";
-import { Edit3, ChevronDown, ChevronUp, TrendingUp, BatteryCharging } from "lucide-react";
+import {
+  Edit3,
+  ChevronDown,
+  ChevronUp,
+  TrendingUp,
+  BatteryCharging,
+  Sparkles,
+  CheckCircle2,
+  X,
+} from "lucide-react";
 import { HeartFillIcon } from "@/components/ui/HeartFillIcon";
 import { MoodTrendChart } from "./MoodTrendChart";
+import confetti from "canvas-confetti";
+
+const REACTION_EMOJIS: { emoji: ThreadReaction; label: string }[] = [
+  { emoji: "😍", label: "Mau banget" },
+  { emoji: "🥺", label: "Terharu" },
+  { emoji: "🤭", label: "Gemes" },
+  { emoji: "🫶", label: "Makasih" },
+  { emoji: "🙅", label: "Tidak sekarang" },
+];
 
 export const MoodMeter: React.FC = () => {
-  const { couple } = useAuth();
+  const { couple, profile, partnerDisplayName } = useAuth();
   const [myMood, setMyMood] = useState<MoodEntry | null>(null);
   const [myLoveTank, setMyLoveTank] = useState<LoveTankEntry | null>(null);
 
@@ -27,6 +52,13 @@ export const MoodMeter: React.FC = () => {
   const [moodNote, setMoodNote] = useState<string>("");
   const [isNoteOpen, setIsNoteOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+
+  // Partner Thread State (Incoming Reply & Recovery)
+  const [thread, setThread] = useState<PartnerThread | null>(null);
+  const [isReacting, setIsReacting] = useState(false);
+  const [isBoostingOpen, setIsBoostingOpen] = useState(false);
+  const [boostAmount, setBoostAmount] = useState<number>(20);
+  const [isSavingBoost, setIsSavingBoost] = useState(false);
 
   const toast = useToast();
   const supabase = createClient();
@@ -48,6 +80,74 @@ export const MoodMeter: React.FC = () => {
       console.error("Error loading battery data:", err);
     }
   }, [couple?.id]);
+
+  const loadThread = useCallback(async () => {
+    if (!couple?.id) return;
+    try {
+      const activeThread = await getTodayPartnerThread(couple.id);
+      setThread(activeThread);
+    } catch (err) {
+      console.error("Error loading thread in MoodMeter:", err);
+    }
+  }, [couple?.id]);
+
+  useEffect(() => {
+    loadThread();
+
+    const handleThreadUpdate = () => {
+      loadThread();
+      loadData();
+    };
+
+    window.addEventListener("kala_thread_updated", handleThreadUpdate);
+    return () => {
+      window.removeEventListener("kala_thread_updated", handleThreadUpdate);
+    };
+  }, [loadThread, loadData]);
+
+  const handleReact = async (reaction: ThreadReaction) => {
+    if (!thread) return;
+    setIsReacting(true);
+    try {
+      const updated = await reactToPartnerThread(thread.id, reaction);
+      setThread(updated);
+      if (reaction === "🙅") {
+        toast.info("Kamu memilih tidak sekarang. Thread selesai.");
+      } else {
+        toast.success(`Reaksi ${reaction} terkirim ke ${partnerDisplayName}!`);
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Gagal mengirim reaksi";
+      toast.error(msg);
+    } finally {
+      setIsReacting(false);
+    }
+  };
+
+  const handleConfirmBoost = async () => {
+    if (!thread) return;
+    setIsSavingBoost(true);
+    try {
+      const res = await completePartnerThread(thread.id, boostAmount);
+      setThread(res.thread);
+      setTankLevel(res.newTankValue);
+      setIsBoostingOpen(false);
+      confetti({
+        particleCount: 85,
+        spread: 65,
+        origin: { y: 0.65 },
+      });
+      toast.success(
+        `Heart Battery kamu bertambah +${boostAmount}%! (Sekarang ${res.newTankValue}%)`
+      );
+      await loadData();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Gagal memulihkan baterai";
+      toast.error(msg);
+    } finally {
+      setIsSavingBoost(false);
+    }
+  };
 
   useEffect(() => {
     loadData();
@@ -115,49 +215,237 @@ export const MoodMeter: React.FC = () => {
   };
 
   const isFilledToday = Boolean(myLoveTank);
+  const incomingThread =
+    thread && thread.receiver_id === profile?.id ? thread : null;
+
+  const renderIncomingThreadCard = () => {
+    if (!incomingThread) return null;
+
+    return (
+      <div className="p-3 sm:p-3.5 rounded-2xl bg-gradient-to-br from-accent/10 via-surface to-accent/5 border border-accent/25 shadow-2xs space-y-2.5">
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-1.5 font-bold text-appText">
+            <Sparkles className="h-4 w-4 text-accent shrink-0" />
+            <span className="truncate">Perhatian dari {partnerDisplayName}</span>
+          </div>
+          {incomingThread.status === "open" && (
+            <span className="text-[10px] text-accent font-semibold bg-accent/10 px-2 py-0.5 rounded-full border border-accent/20">
+              Pilih Reaksi
+            </span>
+          )}
+          {incomingThread.status === "in_progress" && (
+            <span className="text-[10px] text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+              Menunggu Aksi Selesai
+            </span>
+          )}
+          {incomingThread.status === "completed" && (
+            <span className="text-[10px] text-status-success font-bold bg-status-success/15 px-2 py-0.5 rounded-full border border-status-success/30">
+              +{incomingThread.boost_amount}% Berhasil
+            </span>
+          )}
+        </div>
+
+        {/* Message bubble from partner */}
+        <div className="p-2.5 rounded-xl bg-surface/90 border border-border/60 text-xs text-appText shadow-2xs space-y-1">
+          <span className="text-[10px] text-appText-light font-medium block">
+            {partnerDisplayName} membalas statusmu:
+          </span>
+          <p className="font-medium italic break-words text-appText">
+            &ldquo;{incomingThread.reply_text}&rdquo;
+          </p>
+        </div>
+
+        {/* Status: Open (Choose reaction emoji) */}
+        {incomingThread.status === "open" && (
+          <div className="space-y-1.5 pt-0.5">
+            <span className="text-[11px] font-semibold text-appText-light block">
+              Pilih reaksimu:
+            </span>
+            <div className="grid grid-cols-5 gap-1.5">
+              {REACTION_EMOJIS.map(({ emoji, label }) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  disabled={isReacting}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleReact(emoji);
+                  }}
+                  className="p-1.5 sm:p-2 rounded-xl bg-surface border border-border/80 hover:border-accent hover:bg-accent/10 active:scale-95 transition-all text-center shadow-2xs group flex flex-col items-center justify-center gap-0.5"
+                >
+                  <span className="text-xl transition-transform group-hover:scale-115">
+                    {emoji}
+                  </span>
+                  <span className="text-[9px] sm:text-[10px] text-appText-light group-hover:text-appText truncate w-full font-medium">
+                    {label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Status: In Progress (Action ongoing, waiting for confirmation) */}
+        {incomingThread.status === "in_progress" && (
+          <div className="space-y-2 pt-1">
+            <div className="flex items-center justify-between text-xs text-appText-light bg-surface/80 p-2 rounded-xl border border-border/50">
+              <span>Reaksi yang kamu kirim:</span>
+              <span className="text-lg">{incomingThread.reaction}</span>
+            </div>
+
+            {!isBoostingOpen ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsBoostingOpen(true);
+                }}
+                className="w-full text-xs gap-1.5 h-8 bg-accent hover:bg-accent/90 shadow-xs"
+              >
+                <BatteryCharging className="h-4 w-4" />
+                <span>Aksi Sudah Selesai? Konfirmasi & Pulihkan Baterai</span>
+              </Button>
+            ) : (
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="p-3 rounded-xl bg-surface border border-accent/30 space-y-3 shadow-xs"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-appText">
+                    Atur Pemulihan Baterai:
+                  </span>
+                  <span className="text-xs font-black font-mono text-accent bg-accent/10 px-2 py-0.5 rounded-md">
+                    +{boostAmount}%
+                  </span>
+                </div>
+
+                {/* Quick Chips */}
+                <div className="grid grid-cols-5 gap-1">
+                  {[10, 15, 20, 25, 30].map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      onClick={() => setBoostAmount(amt)}
+                      className={`py-1.5 rounded-lg text-xs font-bold transition-all ${
+                        boostAmount === amt
+                          ? "bg-accent text-white shadow-2xs"
+                          : "bg-surface-muted border border-border text-appText hover:border-accent/40"
+                      }`}
+                    >
+                      +{amt}%
+                    </button>
+                  ))}
+                </div>
+
+                {/* Live Preview */}
+                <div className="text-[11px] text-appText-light flex items-center justify-between bg-surface-muted/60 p-2 rounded-lg font-medium">
+                  <span>Saat ini: {myLoveTank?.value ?? tankLevel}%</span>
+                  <span>
+                    Menjadi:{" "}
+                    <strong className="text-accent font-mono text-xs">
+                      {Math.min(100, (myLoveTank?.value ?? tankLevel) + boostAmount)}%
+                    </strong>
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="tertiary"
+                    onClick={() => setIsBoostingOpen(false)}
+                    className="text-xs h-7 flex-1"
+                  >
+                    Batal
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    onClick={handleConfirmBoost}
+                    isLoading={isSavingBoost}
+                    className="text-xs h-7 flex-1 bg-accent hover:bg-accent/90 shadow-2xs"
+                  >
+                    Simpan & Pulihkan
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Status: Completed */}
+        {incomingThread.status === "completed" && (
+          <div className="p-2 sm:p-2.5 rounded-xl bg-status-success/10 border border-status-success/20 text-xs flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-status-success font-medium">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>
+                Baterai pulih +{incomingThread.boost_amount}% berkat {partnerDisplayName}!
+              </span>
+            </div>
+            <span className="text-lg">{incomingThread.reaction}</span>
+          </div>
+        )}
+
+        {/* Status: Passed */}
+        {incomingThread.status === "passed" && (
+          <div className="p-2 rounded-xl bg-surface-muted/80 border border-border/60 text-[11px] text-appText-light flex items-center justify-between">
+            <span>Tawaran dari {partnerDisplayName} dilewati</span>
+            <span className="text-base">🙅</span>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   // 1. Collapsed Mode: Clean Minimalist Pill
   if (!isExpanded) {
     return (
-      <div
-        onClick={() => setIsExpanded(true)}
-        className="cursor-pointer p-3 sm:p-3.5 rounded-2xl bg-surface border border-border/80 shadow-2xs hover:border-primary/50 transition-all group flex items-center justify-between gap-3 select-none"
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="shrink-0 transition-transform group-hover:scale-105">
-            <HeartFillIcon
-              level={isFilledToday ? (myLoveTank?.value ?? tankLevel) : tankLevel}
-              size={36}
-            />
-          </div>
-
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <p className="text-xs font-bold text-appText truncate">
-                Heart Battery:{" "}
-                <span className="text-accent font-extrabold font-mono">
-                  {isFilledToday ? `${myLoveTank?.value}%` : `${tankLevel}%`}
-                </span>
-              </p>
+      <div className="space-y-2">
+        <div
+          onClick={() => setIsExpanded(true)}
+          className="cursor-pointer p-3 sm:p-3.5 rounded-2xl bg-surface border border-border/80 shadow-2xs hover:border-primary/50 transition-all group flex items-center justify-between gap-3 select-none"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="shrink-0 transition-transform group-hover:scale-105">
+              <HeartFillIcon
+                level={isFilledToday ? (myLoveTank?.value ?? tankLevel) : tankLevel}
+                size={36}
+              />
             </div>
 
-            {myMood?.note && (
-              <div className="flex items-center gap-2 mt-0.5 text-[11px] text-appText-light">
-                <span className="italic truncate max-w-[200px] sm:max-w-[280px]">
-                  &ldquo;{myMood.note}&rdquo;
-                </span>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <p className="text-xs font-bold text-appText truncate">
+                  Heart Battery:{" "}
+                  <span className="text-accent font-extrabold font-mono">
+                    {isFilledToday ? `${myLoveTank?.value}%` : `${tankLevel}%`}
+                  </span>
+                </p>
               </div>
-            )}
+
+              {myMood?.note && (
+                <div className="flex items-center gap-2 mt-0.5 text-[11px] text-appText-light">
+                  <span className="italic truncate max-w-[200px] sm:max-w-[280px]">
+                    &ldquo;{myMood.note}&rdquo;
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
+
+          <button
+            type="button"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary/10 group-hover:bg-primary/20 text-primary text-xs font-medium transition-all shrink-0"
+          >
+            <span>{isFilledToday ? "Atur" : "Isi"}</span>
+            <ChevronDown className="h-3.5 w-3.5" />
+          </button>
         </div>
 
-        <button
-          type="button"
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary/10 group-hover:bg-primary/20 text-primary text-xs font-medium transition-all shrink-0"
-        >
-          <span>{isFilledToday ? "Atur" : "Isi"}</span>
-          <ChevronDown className="h-3.5 w-3.5" />
-        </button>
+        {renderIncomingThreadCard()}
       </div>
     );
   }
@@ -287,6 +575,8 @@ export const MoodMeter: React.FC = () => {
           </div>
         </CardContent>
       </Card>
+
+      {renderIncomingThreadCard()}
 
       {/* 7-Day History Chart */}
       {showTrendChart && (

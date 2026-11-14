@@ -68,6 +68,21 @@ export interface LoveTankEntry {
   created_at: string;
 }
 
+export type ThreadReaction = "😍" | "🥺" | "🤭" | "🫶" | "🙅";
+
+export interface PartnerThread {
+  id: string;
+  couple_id: string;
+  initiator_id: string;
+  receiver_id: string;
+  reply_text: string;
+  reaction: ThreadReaction | string | null;
+  status: "open" | "in_progress" | "passed" | "completed";
+  boost_amount: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface HugRequest {
   id: string;
   couple_id: string;

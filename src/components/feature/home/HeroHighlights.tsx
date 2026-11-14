@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { VaultItem, MoodEntry, LoveTankEntry } from "@/types/database";
+import { VaultItem, MoodEntry, LoveTankEntry, PartnerThread } from "@/types/database";
 import {
   getHighlightVaultItems,
   getVaultItems,
@@ -10,6 +10,7 @@ import {
   uploadVaultFile,
   getPublicMediaUrl,
 } from "@/services/vault";
+import { getTodayPartnerThread, createPartnerThread } from "@/services/mood";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { HeartFillIcon } from "@/components/ui/HeartFillIcon";
@@ -23,6 +24,10 @@ import {
   X,
   Image as ImageIcon,
   Camera,
+  MessageCircleHeart,
+  Send,
+  Clock,
+  CheckCircle2,
 } from "lucide-react";
 
 interface HeroHighlightsProps {
@@ -34,7 +39,7 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
   partnerMood,
   partnerLoveTank,
 }) => {
-  const { couple, partner, partnerDisplayName } = useAuth();
+  const { couple, partner, profile, partnerDisplayName } = useAuth();
   const [highlights, setHighlights] = useState<VaultItem[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isManageModalOpen, setIsManageModalOpen] = useState(false);
@@ -43,6 +48,51 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const toast = useToast();
+
+  const [thread, setThread] = useState<PartnerThread | null>(null);
+  const [isReplying, setIsReplying] = useState(false);
+  const [replyText, setReplyText] = useState("");
+  const [isSubmittingReply, setIsSubmittingReply] = useState(false);
+
+  const loadThread = useCallback(async () => {
+    if (!couple?.id) return;
+    try {
+      const activeThread = await getTodayPartnerThread(couple.id);
+      setThread(activeThread);
+    } catch (err) {
+      console.error("Error loading partner thread:", err);
+    }
+  }, [couple?.id]);
+
+  useEffect(() => {
+    loadThread();
+
+    const handleThreadUpdate = () => {
+      loadThread();
+    };
+
+    window.addEventListener("kala_thread_updated", handleThreadUpdate);
+    return () => {
+      window.removeEventListener("kala_thread_updated", handleThreadUpdate);
+    };
+  }, [loadThread]);
+
+  const handleSendReply = async () => {
+    if (!couple?.id || !replyText.trim()) return;
+    setIsSubmittingReply(true);
+    try {
+      const newThread = await createPartnerThread(couple.id, replyText);
+      setThread(newThread);
+      setIsReplying(false);
+      setReplyText("");
+      toast.success(`Balasan terkirim ke ${partnerDisplayName}!`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Gagal mengirim balasan";
+      toast.error(msg);
+    } finally {
+      setIsSubmittingReply(false);
+    }
+  };
 
   const loadHighlights = useCallback(async () => {
     if (!couple?.id) return;
@@ -330,6 +380,135 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
               </p>
               <span className="text-accent text-sm leading-none shrink-0 font-serif select-none">”</span>
             </div>
+          )}
+
+          {/* Active Reply Thread or Offer to Partner */}
+          {thread && thread.initiator_id === profile?.id ? (
+            <div className="p-2.5 rounded-xl bg-primary/5 border border-primary/20 text-xs space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] text-primary font-medium">
+                <span className="flex items-center gap-1">
+                  <MessageCircleHeart className="h-3.5 w-3.5 text-primary" />
+                  <span>Balasanmu:</span>
+                </span>
+                {thread.status === "open" && (
+                  <span className="inline-flex items-center gap-1 text-[10px] text-appText-light bg-surface/90 px-2 py-0.5 rounded-md border border-border/60">
+                    <Clock className="h-2.5 w-2.5 animate-spin" />
+                    <span>Menunggu respons</span>
+                  </span>
+                )}
+                {thread.status === "in_progress" && (
+                  <span className="text-[10px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 font-medium">
+                    Dalam proses aksi ✨
+                  </span>
+                )}
+                {thread.status === "completed" && (
+                  <span className="inline-flex items-center gap-1 text-[10px] text-status-success bg-status-success/10 px-2 py-0.5 rounded-md border border-status-success/20 font-bold">
+                    <CheckCircle2 className="h-3 w-3" />
+                    <span>+{thread.boost_amount}% Pulih</span>
+                  </span>
+                )}
+                {thread.status === "passed" && (
+                  <span className="text-[10px] text-appText-light bg-surface/80 px-2 py-0.5 rounded-md border border-border/60">
+                    Tidak sekarang
+                  </span>
+                )}
+              </div>
+
+              <p className="text-xs text-appText font-medium bg-surface/80 p-2 rounded-lg border border-border/50 break-words">
+                &ldquo;{thread.reply_text}&rdquo;
+              </p>
+
+              {thread.reaction && (
+                <div className="pt-0.5 flex items-center justify-between text-[11px]">
+                  <span className="text-appText-light">
+                    Reaksi {partnerDisplayName}:{" "}
+                    <span className="text-sm font-normal">{thread.reaction}</span>
+                  </span>
+                  {thread.status === "in_progress" && (
+                    <span className="text-[10px] text-accent font-medium">
+                      Lakukan aksi lalu tunggu konfirmasi ✨
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {(thread.status === "completed" || thread.status === "passed") && (
+                <div className="pt-1 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsReplying(true);
+                      setReplyText("");
+                    }}
+                    className="text-[11px] text-primary font-semibold hover:underline"
+                  >
+                    Kirim Perhatian Baru
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : null}
+
+          {/* Reply Action Trigger / Inline Form */}
+          {isReplying ? (
+            <div className="pt-2 border-t border-border/60">
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={replyText}
+                  onChange={(e) => setReplyText(e.target.value)}
+                  placeholder={`Tulis balasan untuk ${partnerDisplayName}...`}
+                  className="flex-1 bg-surface-muted/60 border border-border/80 rounded-xl px-3 py-1.5 text-xs text-appText focus:outline-hidden focus:ring-1 focus:ring-primary placeholder:text-appText-light/60"
+                  autoFocus
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSendReply();
+                    }
+                  }}
+                />
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={handleSendReply}
+                  isLoading={isSubmittingReply}
+                  disabled={!replyText.trim()}
+                  className="text-xs h-7 px-2.5 gap-1 shrink-0"
+                >
+                  <Send className="h-3 w-3" />
+                  <span>Kirim</span>
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsReplying(false);
+                    setReplyText("");
+                  }}
+                  className="text-appText-light hover:text-appText p-1"
+                  aria-label="Batal"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          ) : (
+            (!thread ||
+              thread.status === "completed" ||
+              thread.status === "passed" ||
+              thread.initiator_id !== profile?.id) && (
+              <div className="flex items-center justify-end pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => setIsReplying(true)}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-primary hover:text-primary-dark transition-colors bg-primary/10 hover:bg-primary/15 px-2.5 py-1 rounded-lg"
+                >
+                  <MessageCircleHeart className="h-3.5 w-3.5" />
+                  <span>
+                    {partnerMood?.note ? "Balas Catatan" : "Kirim Perhatian"}
+                  </span>
+                </button>
+              </div>
+            )
           )}
         </div>
       )}

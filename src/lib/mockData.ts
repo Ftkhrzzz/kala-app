@@ -1,4 +1,4 @@
-import { Profile, Couple, MoodEntry, LoveTankEntry, HugRequest, CoolDownSession, ReconciliationLog, DateWheelOption, TimeCapsule, BucketListItem, VaultFolder, VaultItem } from "@/types/database";
+import { Profile, Couple, MoodEntry, LoveTankEntry, PartnerThread, HugRequest, CoolDownSession, ReconciliationLog, DateWheelOption, TimeCapsule, BucketListItem, VaultFolder, VaultItem } from "@/types/database";
 
 export const MOCK_USER: Profile = {
   id: "mock-user-1",
@@ -111,6 +111,7 @@ export function disableMockMode(): void {
 interface MockStore {
   moods: MoodEntry[];
   tanks: LoveTankEntry[];
+  threads?: PartnerThread[];
   hugs: HugRequest[];
   cooldownSessions: CoolDownSession[];
   reconciliationLogs: ReconciliationLog[];
@@ -178,6 +179,7 @@ export function initMockStorage(): void {
   const initialStore: MockStore = {
     moods,
     tanks,
+    threads: [],
     hugs: [
       {
         id: "mock-hug-1",
@@ -304,6 +306,7 @@ export function getMockStore(): MockStore {
     return {
       moods: [],
       tanks: [],
+      threads: [],
       hugs: [],
       cooldownSessions: [],
       reconciliationLogs: [],
@@ -317,9 +320,15 @@ export function getMockStore(): MockStore {
   const raw = localStorage.getItem("kala_mock_data");
   if (!raw) {
     initMockStorage();
-    return JSON.parse(localStorage.getItem("kala_mock_data")!);
+    const stored = JSON.parse(localStorage.getItem("kala_mock_data")!);
+    if (!stored.threads) stored.threads = [];
+    return stored;
   }
-  return JSON.parse(raw);
+  const parsed = JSON.parse(raw);
+  if (!parsed.threads) {
+    parsed.threads = [];
+  }
+  return parsed;
 }
 
 export function saveMockStore(store: MockStore): void {

@@ -148,6 +148,20 @@ CREATE TABLE IF NOT EXISTS public.bucket_list_items (
     created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
+-- 13. PARTNER INTERACTION THREADS (Status Replies & Battery Boosts)
+CREATE TABLE IF NOT EXISTS public.partner_threads (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
+    initiator_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    receiver_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    reply_text TEXT NOT NULL,
+    reaction TEXT,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'in_progress', 'passed', 'completed')),
+    boost_amount INTEGER,
+    created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
 -- ==============================================================================
 -- ROW LEVEL SECURITY (RLS) POLICIES
 -- ==============================================================================
@@ -164,6 +178,7 @@ ALTER TABLE public.reconciliation_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.date_wheel_options ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.time_capsules ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bucket_list_items ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.partner_threads ENABLE ROW LEVEL SECURITY;
 
 -- Helper function to check couple membership
 CREATE OR REPLACE FUNCTION public.is_couple_member(c_id UUID)
@@ -331,6 +346,22 @@ USING (creator_id = auth.uid());
 -- Bucket List Policies
 CREATE POLICY "Bucket list items accessible by couple members"
 ON public.bucket_list_items FOR ALL
+USING (public.is_couple_member(couple_id));
+
+-- Partner Threads Policies
+CREATE POLICY "Partner threads viewable by couple members"
+ON public.partner_threads FOR SELECT
+USING (public.is_couple_member(couple_id));
+
+CREATE POLICY "Partner threads insertable by couple members"
+ON public.partner_threads FOR INSERT
+WITH CHECK (
+    public.is_couple_member(couple_id) AND
+    initiator_id = auth.uid()
+);
+
+CREATE POLICY "Partner threads updatable by couple members"
+ON public.partner_threads FOR UPDATE
 USING (public.is_couple_member(couple_id));
 
 -- ==============================================================================

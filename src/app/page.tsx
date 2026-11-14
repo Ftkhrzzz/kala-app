@@ -51,6 +51,15 @@ export default function HomePage() {
 
   useEffect(() => {
     loadData();
+
+    const handleThreadUpdate = () => {
+      loadData();
+    };
+
+    window.addEventListener("kala_thread_updated", handleThreadUpdate);
+    return () => {
+      window.removeEventListener("kala_thread_updated", handleThreadUpdate);
+    };
   }, [loadData]);
 
   const handleRespondHug = async () => {
