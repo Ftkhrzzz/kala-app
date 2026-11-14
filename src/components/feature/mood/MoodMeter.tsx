@@ -83,21 +83,22 @@ export const MoodMeter: React.FC = () => {
     };
   }, [couple?.id, loadData, supabase]);
 
-  const handleSaveBattery = async (newLevel: number, noteOverride?: string) => {
+  const handleSave = async () => {
     if (!couple?.id) return;
-    setTankLevel(newLevel);
     setIsSaving(true);
-    const status = getHeartBatteryStatus(newLevel);
-    const noteToSave = (noteOverride !== undefined ? noteOverride : moodNote).trim();
+    const status = getHeartBatteryStatus(tankLevel);
+    const noteToSave = moodNote.trim();
 
     try {
       const [savedTank, savedMood] = await Promise.all([
-        saveLoveTank(couple.id, newLevel),
+        saveLoveTank(couple.id, tankLevel),
         saveMood(couple.id, status.moodValue, noteToSave || undefined),
       ]);
       setMyLoveTank(savedTank);
       setMyMood(savedMood);
       toast.success("Heart Battery berhasil disimpan!");
+      setIsExpanded(false);
+      setIsNoteOpen(false);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Gagal menyimpan Heart Battery";
       toast.error(msg);
@@ -106,10 +107,11 @@ export const MoodMeter: React.FC = () => {
     }
   };
 
-  const handleSaveNote = async () => {
-    if (!couple?.id) return;
-    await handleSaveBattery(tankLevel, moodNote);
+  const handleCancel = () => {
+    setTankLevel(myLoveTank?.value ?? 85);
+    setMoodNote(myMood?.note ?? "");
     setIsNoteOpen(false);
+    setIsExpanded(false);
   };
 
   const isFilledToday = Boolean(myLoveTank);
@@ -181,7 +183,7 @@ export const MoodMeter: React.FC = () => {
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setIsExpanded(false)}
+                onClick={handleCancel}
                 className="p-1 rounded-full hover:bg-border/60 text-appText-light hover:text-appText transition-colors"
                 title="Tutup"
               >
@@ -202,7 +204,7 @@ export const MoodMeter: React.FC = () => {
               </div>
             </div>
 
-            {/* Slider Track with Custom Fill */}
+            {/* Slider Track with Custom Fill (Tidak langsung simpan saat digeser) */}
             <div className="relative py-1">
               <input
                 type="range"
@@ -211,8 +213,6 @@ export const MoodMeter: React.FC = () => {
                 step="5"
                 value={tankLevel}
                 onChange={(e) => setTankLevel(Number(e.target.value))}
-                onPointerUp={() => handleSaveBattery(tankLevel)}
-                onTouchEnd={() => handleSaveBattery(tankLevel)}
                 style={{
                   background: `linear-gradient(to right, #FF7B9C 0%, #FF7B9C ${tankLevel}%, rgba(210, 205, 225, 0.4) ${tankLevel}%, rgba(210, 205, 225, 0.4) 100%)`,
                 }}
@@ -223,59 +223,61 @@ export const MoodMeter: React.FC = () => {
 
           {/* Note Input (Collapsible) */}
           <div className="pt-1 border-t border-border/50">
-            {!isNoteOpen ? (
-              <div className="flex items-center justify-between text-xs gap-2 min-w-0">
-                <button
-                  type="button"
-                  onClick={() => setIsNoteOpen(true)}
-                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-appText-light hover:text-primary transition-colors py-0.5 shrink-0"
-                >
-                  <Edit3 className="h-3 w-3" />
-                  <span>{moodNote ? "Ubah Catatan" : "+ Tambah Pesan/Catatan"}</span>
-                </button>
-
-                {moodNote && (
-                  <p className="text-[11px] text-appText/80 italic truncate text-right">
-                    &ldquo;{moodNote}&rdquo;
-                  </p>
-                )}
-              </div>
+            {!isNoteOpen && !moodNote ? (
+              <button
+                type="button"
+                onClick={() => setIsNoteOpen(true)}
+                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-appText-light hover:text-primary transition-colors py-0.5"
+              >
+                <Edit3 className="h-3 w-3" />
+                <span>+ Tambah Pesan/Catatan (opsional)</span>
+              </button>
             ) : (
-              <div className="flex items-center gap-2 pt-1">
+              <div className="space-y-1.5 pt-1">
+                <div className="flex items-center justify-between text-[11px] text-appText-light font-medium">
+                  <span className="flex items-center gap-1">
+                    <Edit3 className="h-3 w-3" />
+                    <span>Pesan untuk Pasangan (opsional)</span>
+                  </span>
+                  {moodNote && (
+                    <button
+                      type="button"
+                      onClick={() => setMoodNote("")}
+                      className="text-[10px] text-appText-light/70 hover:text-status-error transition-colors"
+                    >
+                      Hapus
+                    </button>
+                  )}
+                </div>
                 <Input
                   placeholder="Tulis pesan kecil untuk pasangan..."
                   value={moodNote}
                   onChange={(e) => setMoodNote(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
-                      handleSaveNote();
+                      handleSave();
                     }
                   }}
-                  className="text-xs py-1.5 h-8 flex-1"
-                  autoFocus
+                  className="text-xs py-1.5 h-8"
+                  autoFocus={isNoteOpen}
                 />
-                <Button
-                  size="sm"
-                  variant="primary"
-                  onClick={handleSaveNote}
-                  isLoading={isSaving}
-                  className="text-xs h-8 px-3 shrink-0"
-                >
-                  Simpan
-                </Button>
-                <Button
-                  size="sm"
-                  variant="tertiary"
-                  onClick={() => setIsNoteOpen(false)}
-                  className="text-xs h-8 px-2 shrink-0 text-appText-light"
-                >
-                  Batal
-                </Button>
               </div>
             )}
           </div>
 
-          {/* Bottom Footer: 7-Day History Toggle & Done */}
+          {/* Tombol Simpan Utama */}
+          <div className="pt-1">
+            <Button
+              variant="primary"
+              onClick={handleSave}
+              isLoading={isSaving}
+              className="w-full text-xs h-9 font-semibold shadow-2xs"
+            >
+              Simpan
+            </Button>
+          </div>
+
+          {/* Bottom Footer: 7-Day History Toggle & Batal */}
           <div className="pt-2 flex items-center justify-between border-t border-border/60 text-xs">
             <button
               type="button"
@@ -285,14 +287,13 @@ export const MoodMeter: React.FC = () => {
               <TrendingUp className="h-3.5 w-3.5" />
               <span>{showTrendChart ? "Tutup Riwayat 7 Hari" : "Lihat Riwayat 7 Hari"}</span>
             </button>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => setIsExpanded(false)}
-              className="text-xs h-7 px-3.5"
+            <button
+              type="button"
+              onClick={handleCancel}
+              className="text-xs text-appText-light hover:text-appText transition-colors py-1"
             >
-              Selesai
-            </Button>
+              Batal
+            </button>
           </div>
         </CardContent>
       </Card>
