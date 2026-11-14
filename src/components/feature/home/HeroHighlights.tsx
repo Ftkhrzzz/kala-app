@@ -134,42 +134,21 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
 
   return (
     <div className="space-y-3">
-      {/* 1. Main Hero Carousel Card */}
-      <div className="relative w-full aspect-[16/10] sm:aspect-[21/9] rounded-2xl overflow-hidden bg-surface border border-border/70 shadow-xs group select-none">
+      {/* 1. Main Hero Carousel Card (Cuma Gambar Murni) */}
+      <div
+        onClick={openManageModal}
+        className="relative w-full aspect-[16/10] sm:aspect-[21/9] rounded-2xl overflow-hidden bg-surface border border-border/70 shadow-xs group select-none cursor-pointer"
+        title="Ketuk untuk kelola atau pilih foto sorotan"
+      >
         {activePhoto ? (
           <>
-            {/* Background Image with soft gradient overlay */}
+            {/* Background Image — Full color, without dark overlay */}
             <div
               className="absolute inset-0 bg-cover bg-center transition-all duration-700 transform scale-100 group-hover:scale-102"
               style={{
                 backgroundImage: `url(${getPublicMediaUrl(activePhoto.file_path)})`,
               }}
             />
-            {/* Subtle Vignette & Gradient for Text Legibility */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-black/30" />
-
-            {/* Top Navigation Controls */}
-            <div className="absolute top-3 left-3 right-3 flex items-center justify-between z-10">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/40 backdrop-blur-md text-white text-[11px] font-medium border border-white/10 shadow-xs">
-                <Star className="h-3 w-3 text-amber-300 fill-amber-300" />
-                <span>Momen Sorotan</span>
-                {highlights.length > 1 && (
-                  <span className="opacity-80 ml-0.5">
-                    {currentIndex + 1}/{highlights.length}
-                  </span>
-                )}
-              </span>
-
-              <button
-                type="button"
-                onClick={openManageModal}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/40 hover:bg-black/60 backdrop-blur-md text-white text-[11px] font-medium border border-white/10 transition-all active:scale-95 shadow-xs"
-                title="Kelola Foto Sorotan Beranda"
-              >
-                <Sparkles className="h-3 w-3 text-amber-300" />
-                <span>Pilih Foto</span>
-              </button>
-            </div>
 
             {/* Left/Right Chevrons (Appear on Hover / Touch) */}
             {highlights.length > 1 && (
@@ -178,7 +157,7 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
                   type="button"
                   onClick={handlePrev}
                   aria-label="Foto Sebelumnya"
-                  className="absolute left-2.5 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-black/35 hover:bg-black/55 backdrop-blur-md text-white flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity z-10"
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-black/35 hover:bg-black/55 backdrop-blur-md text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -186,41 +165,34 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
                   type="button"
                   onClick={handleNext}
                   aria-label="Foto Selanjutnya"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-black/35 hover:bg-black/55 backdrop-blur-md text-white flex items-center justify-center opacity-70 hover:opacity-100 transition-opacity z-10"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 h-8 w-8 rounded-full bg-black/35 hover:bg-black/55 backdrop-blur-md text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
               </>
             )}
 
-            {/* Bottom Caption & Pagination Dots */}
-            <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between z-10 text-white">
-              <div className="max-w-[75%] space-y-0.5">
-                {activePhoto.caption && (
-                  <p className="text-xs sm:text-sm font-medium line-clamp-1 drop-shadow-md">
-                    {activePhoto.caption}
-                  </p>
-                )}
+            {/* Subtle Pagination Dots (only when multiple photos) */}
+            {highlights.length > 1 && (
+              <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 z-10 bg-black/25 backdrop-blur-xs px-2 py-1 rounded-full">
+                {highlights.map((_, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setCurrentIndex(idx);
+                    }}
+                    className={`h-1.5 rounded-full transition-all drop-shadow-sm ${
+                      idx === currentIndex
+                        ? "w-3.5 bg-white shadow-xs"
+                        : "w-1.5 bg-white/60 hover:bg-white/90"
+                    }`}
+                    aria-label={`Foto ${idx + 1}`}
+                  />
+                ))}
               </div>
-
-              {/* Dots */}
-              {highlights.length > 1 && (
-                <div className="flex items-center gap-1.5 pb-0.5">
-                  {highlights.map((_, idx) => (
-                    <button
-                      key={idx}
-                      onClick={() => setCurrentIndex(idx)}
-                      className={`h-1.5 rounded-full transition-all ${
-                        idx === currentIndex
-                          ? "w-4 bg-white"
-                          : "w-1.5 bg-white/40 hover:bg-white/70"
-                      }`}
-                      aria-label={`Slide ${idx + 1}`}
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
+            )}
           </>
         ) : (
           /* Empty State */

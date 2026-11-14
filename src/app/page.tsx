@@ -21,13 +21,11 @@ import {
   Sparkles,
   ArrowRight,
   ShieldAlert,
-  ArrowLeftRight,
 } from "lucide-react";
 import confetti from "canvas-confetti";
-import { isMockMode } from "@/lib/mockData";
 
 export default function HomePage() {
-  const { profile, partner, couple, partnerDisplayName, switchRole } = useAuth();
+  const { profile, partner, couple, partnerDisplayName } = useAuth();
   const [activeHug, setActiveHug] = useState<HugRequest | null>(null);
   const [activeSession, setActiveSession] = useState<CoolDownSession | null>(null);
   const [partnerMood, setPartnerMood] = useState<MoodEntry | null>(null);
@@ -99,21 +97,6 @@ export default function HomePage() {
                 <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             </Link>
-          )}
-
-          {/* Slim Demo Mode Role Switcher Pill */}
-          {typeof window !== "undefined" && isMockMode() && partner && (
-            <button
-              onClick={() => {
-                switchRole?.();
-                window.location.reload();
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary/30 hover:bg-secondary/50 text-primary text-xs font-medium border border-primary/20 transition-all active:scale-95"
-              title="Klik untuk berganti akun simulasi"
-            >
-              <ArrowLeftRight className="h-3 w-3" />
-              <span>Buka sebagai {partner.username}</span>
-            </button>
           )}
         </div>
 
