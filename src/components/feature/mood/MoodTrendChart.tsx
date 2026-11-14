@@ -4,7 +4,6 @@ import React, { useState, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { getMoodHistory, getLoveTankHistory } from "@/services/mood";
 import { MoodEntry, LoveTankEntry } from "@/types/database";
-import { getHeartBatteryStatus } from "@/lib/constants";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
 import { TrendingUp, BatteryCharging } from "lucide-react";
 
@@ -58,17 +57,12 @@ export const MoodTrendChart: React.FC = () => {
       (t) => t.user_id === partner?.id && t.created_at.startsWith(dateStr)
     );
 
-    const myStatus = myDayTank ? getHeartBatteryStatus(myDayTank.value) : null;
-    const partnerStatus = partnerDayTank ? getHeartBatteryStatus(partnerDayTank.value) : null;
-
     return {
       dateStr,
       dayLabel,
       dayNum,
       myTank: myDayTank ? myDayTank.value : null,
       partnerTank: partnerDayTank ? partnerDayTank.value : null,
-      myStatus,
-      partnerStatus,
     };
   });
 
@@ -144,22 +138,18 @@ export const MoodTrendChart: React.FC = () => {
                         <>
                           {/* My Battery */}
                           <div
-                            className="flex items-center justify-center gap-0.5 text-[10px] font-bold leading-none"
-                            style={{ color: day.myStatus?.color || "#9CA3AF" }}
-                            title={`Kamu: ${day.myTank ? `${day.myTank}% (${day.myStatus?.label})` : "Belum diisi"}`}
+                            className="flex items-center justify-center text-[10px] font-bold leading-none font-mono text-primary"
+                            title={`Kamu: ${day.myTank ? `${day.myTank}%` : "Belum diisi"}`}
                           >
-                            <span>{day.myStatus ? day.myStatus.emoji : "·"}</span>
-                            {day.myTank && <span className="font-mono text-[9px]">{day.myTank}%</span>}
+                            <span>{day.myTank ? `${day.myTank}%` : "—"}</span>
                           </div>
 
                           {/* Partner Battery */}
                           <div
-                            className="flex items-center justify-center gap-0.5 text-[10px] font-bold leading-none opacity-85"
-                            style={{ color: day.partnerStatus?.color || "#9CA3AF" }}
-                            title={`${partnerDisplayName}: ${day.partnerTank ? `${day.partnerTank}% (${day.partnerStatus?.label})` : "Belum diisi"}`}
+                            className="flex items-center justify-center text-[10px] font-bold leading-none font-mono text-accent opacity-90"
+                            title={`${partnerDisplayName}: ${day.partnerTank ? `${day.partnerTank}%` : "Belum diisi"}`}
                           >
-                            <span>{day.partnerStatus ? day.partnerStatus.emoji : "·"}</span>
-                            {day.partnerTank && <span className="font-mono text-[9px]">{day.partnerTank}%</span>}
+                            <span>{day.partnerTank ? `${day.partnerTank}%` : "—"}</span>
                           </div>
                         </>
                       ) : (
@@ -172,7 +162,7 @@ export const MoodTrendChart: React.FC = () => {
                       <span
                         className="w-1.5 h-1.5 rounded-full"
                         style={{
-                          backgroundColor: day.myStatus?.color || day.partnerStatus?.color || "rgba(150,150,150,0.3)",
+                          backgroundColor: day.myTank || day.partnerTank ? "#FF7B9C" : "rgba(150,150,150,0.3)",
                         }}
                       />
                     </div>

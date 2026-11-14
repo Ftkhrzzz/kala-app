@@ -112,7 +112,6 @@ export const MoodMeter: React.FC = () => {
     setIsNoteOpen(false);
   };
 
-  const currentStatus = getHeartBatteryStatus(tankLevel);
   const isFilledToday = Boolean(myLoveTank);
 
   // 1. Collapsed Mode: Clean Minimalist Pill
@@ -134,26 +133,19 @@ export const MoodMeter: React.FC = () => {
             <div className="flex items-center gap-2">
               <p className="text-xs font-bold text-appText truncate">
                 Heart Battery:{" "}
-                <span style={{ color: currentStatus.color }}>
+                <span className="text-accent font-extrabold font-mono">
                   {isFilledToday ? `${myLoveTank?.value}%` : `${tankLevel}%`}
                 </span>
               </p>
-              <span
-                className="text-[10px] font-semibold px-2 py-0.5 rounded-full"
-                style={{
-                  backgroundColor: `${currentStatus.color}15`,
-                  color: currentStatus.color,
-                }}
-              >
-                {currentStatus.label}
-              </span>
             </div>
 
-            <div className="flex items-center gap-2 mt-0.5 text-[11px] text-appText-light">
-              <span className="italic truncate max-w-[200px] sm:max-w-[280px]">
-                {myMood?.note ? `“${myMood.note}”` : currentStatus.message}
-              </span>
-            </div>
+            {myMood?.note && (
+              <div className="flex items-center gap-2 mt-0.5 text-[11px] text-appText-light">
+                <span className="italic truncate max-w-[200px] sm:max-w-[280px]">
+                  &ldquo;{myMood.note}&rdquo;
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -173,12 +165,12 @@ export const MoodMeter: React.FC = () => {
     <div className="space-y-3">
       <Card className="border-border/80 bg-surface rounded-2xl shadow-2xs overflow-hidden">
         <CardContent className="p-4 sm:p-5 space-y-4">
-          {/* Top Header: Title, Emoji Status & Close */}
+          {/* Top Header: Title & Close */}
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <HeartFillIcon
                 level={isFilledToday ? (myLoveTank?.value ?? tankLevel) : tankLevel}
-                size={18}
+                size={20}
                 className={tankLevel <= 39 ? "animate-pulse" : ""}
               />
               <h3 className="text-sm font-bold text-appText truncate">
@@ -187,17 +179,6 @@ export const MoodMeter: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <span
-                className="text-xs font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 shadow-2xs"
-                style={{
-                  backgroundColor: `${currentStatus.color}18`,
-                  color: currentStatus.color,
-                }}
-              >
-                <span>{currentStatus.emoji}</span>
-                <span>{currentStatus.label}</span>
-              </span>
-
               <button
                 type="button"
                 onClick={() => setIsExpanded(false)}
@@ -209,22 +190,19 @@ export const MoodMeter: React.FC = () => {
             </div>
           </div>
 
-          {/* Battery Level Display & Custom Gradient Slider */}
+          {/* Battery Level Display & Custom Slider */}
           <div className="space-y-2.5">
             <div className="flex justify-between items-baseline">
               <span className="text-[11px] font-semibold text-appText-light uppercase tracking-wider">
                 Tingkat Baterai
               </span>
-              <div
-                className="flex items-center gap-1 font-extrabold text-base sm:text-lg font-mono transition-colors"
-                style={{ color: currentStatus.color }}
-              >
+              <div className="flex items-center gap-1 font-extrabold text-base sm:text-lg font-mono text-accent">
                 <BatteryCharging className="h-4 w-4" />
                 <span>{tankLevel}%</span>
               </div>
             </div>
 
-            {/* Slider Track with Custom Dynamic Color Fill */}
+            {/* Slider Track with Custom Fill */}
             <div className="relative py-1">
               <input
                 type="range"
@@ -236,7 +214,7 @@ export const MoodMeter: React.FC = () => {
                 onPointerUp={() => handleSaveBattery(tankLevel)}
                 onTouchEnd={() => handleSaveBattery(tankLevel)}
                 style={{
-                  background: `linear-gradient(to right, ${currentStatus.color} 0%, ${currentStatus.color} ${tankLevel}%, rgba(210, 205, 225, 0.4) ${tankLevel}%, rgba(210, 205, 225, 0.4) 100%)`,
+                  background: `linear-gradient(to right, #FF7B9C 0%, #FF7B9C ${tankLevel}%, rgba(210, 205, 225, 0.4) ${tankLevel}%, rgba(210, 205, 225, 0.4) 100%)`,
                 }}
                 className="w-full h-2.5 rounded-full cursor-pointer accent-accent transition-all"
               />

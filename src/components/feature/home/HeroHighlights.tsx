@@ -10,7 +10,6 @@ import {
   uploadVaultFile,
   getPublicMediaUrl,
 } from "@/services/vault";
-import { getHeartBatteryStatus } from "@/lib/constants";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { HeartFillIcon } from "@/components/ui/HeartFillIcon";
@@ -132,8 +131,6 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
   };
 
   const activePhoto = highlights[currentIndex] || null;
-  const partnerBattery = partnerLoveTank?.value ?? null;
-  const partnerStatus = partnerBattery !== null ? getHeartBatteryStatus(partnerBattery) : null;
 
   return (
     <div className="space-y-3">
@@ -275,14 +272,8 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
                   {partnerDisplayName}
                 </p>
                 <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="text-xs">
-                    {partnerStatus ? partnerStatus.emoji : "⏳"}
-                  </span>
-                  <span
-                    className="text-xs font-semibold"
-                    style={{ color: partnerStatus ? partnerStatus.color : undefined }}
-                  >
-                    {partnerStatus ? partnerStatus.label : "Belum update hari ini"}
+                  <span className="text-xs text-appText-light font-medium">
+                    {partnerLoveTank ? "Sudah update hari ini" : "Belum update hari ini"}
                   </span>
                 </div>
               </div>

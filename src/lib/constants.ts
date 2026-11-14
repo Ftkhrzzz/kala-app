@@ -58,55 +58,19 @@ export const MOOD_LEVELS: MoodConfig[] = [
 export interface HeartBatteryStatus {
   min: number;
   max: number;
-  label: string;
-  emoji: string;
   moodValue: number;
-  message: string;
-  color: string;
-  statusClass: string;
+  label?: string;
+  emoji?: string;
+  message?: string;
+  color?: string;
+  statusClass?: string;
 }
 
 export const HEART_BATTERY_STATUSES: HeartBatteryStatus[] = [
-  {
-    min: 85,
-    max: 100,
-    label: "Penuh Cinta",
-    emoji: "🥰",
-    moodValue: 5,
-    message: "Lagi berbunga-bunga! Siap kasih limpahan cinta buat kamu 🥰",
-    color: "#EC4899",
-    statusClass: "text-rose-500",
-  },
-  {
-    min: 65,
-    max: 84,
-    label: "Tenang & Bahagia",
-    emoji: "😊",
-    moodValue: 4,
-    message: "Hatiku tenang dan bahagia bareng kamu hari ini ✨",
-    color: "#8B5CF6",
-    statusClass: "text-purple-500",
-  },
-  {
-    min: 40,
-    max: 64,
-    label: "Mulai Rindu",
-    emoji: "🥺",
-    moodValue: 3,
-    message: "Lagi kangen nih, butuh sedikit perhatian manis dari kamu 🥺",
-    color: "#F59E0B",
-    statusClass: "text-amber-500",
-  },
-  {
-    min: 0,
-    max: 39,
-    label: "Baterai Lemah",
-    emoji: "🫂",
-    moodValue: 1,
-    message: "Baterai lemah! Kode darurat butuh pelukan erat & ditemani 🫂⚡",
-    color: "#EF4444",
-    statusClass: "text-red-500",
-  },
+  { min: 85, max: 100, moodValue: 5, color: "#FF7B9C" },
+  { min: 65, max: 84, moodValue: 4, color: "#FF7B9C" },
+  { min: 40, max: 64, moodValue: 3, color: "#FF7B9C" },
+  { min: 0, max: 39, moodValue: 1, color: "#FF7B9C" },
 ];
 
 export function getHeartBatteryStatus(level: number): HeartBatteryStatus {
