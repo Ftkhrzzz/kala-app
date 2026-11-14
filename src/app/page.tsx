@@ -69,36 +69,20 @@ export default function HomePage() {
     }
   };
 
-  const currentHour = new Date().getHours();
-  const greeting =
-    currentHour < 11
-      ? "Selamat Pagi"
-      : currentHour < 15
-      ? "Selamat Siang"
-      : currentHour < 19
-      ? "Selamat Sore"
-      : "Selamat Malam";
-
   return (
     <AppShell>
-      <div className="space-y-5">
-        {/* Top Header — Clean & Minimalist */}
-        <div className="flex items-center justify-between pb-1">
-          <div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-appText">
-              {greeting}, {profile?.username || "Sayang"}
-            </h1>
-          </div>
-
-          {!partner && (
+      <div className="space-y-4">
+        {!partner && (
+          <div className="flex items-center justify-between p-3 rounded-2xl bg-primary/10 border border-primary/20">
+            <span className="text-xs font-medium text-primary">Belum terhubung dengan pasangan</span>
             <Link href="/pair">
-              <Button size="sm" variant="primary" className="gap-1.5 text-xs">
+              <Button size="sm" variant="primary" className="gap-1.5 text-xs h-7 px-3">
                 <span>Hubungkan</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             </Link>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* 1. Hero Highlights Carousel with Integrated Partner Status */}
         <HeroHighlights

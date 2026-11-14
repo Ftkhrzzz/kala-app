@@ -130,25 +130,86 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
     }
   };
 
-  const activePhoto = highlights[currentIndex] || null;
+  const touchStartX = useRef<number | null>(null);
+  const touchEndX = useRef<number | null>(null);
+  const isSwiping = useRef<boolean>(false);
+
+  const minSwipeDistance = 35;
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartX.current = e.targetTouches[0].clientX;
+    touchEndX.current = null;
+    isSwiping.current = false;
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    touchEndX.current = e.targetTouches[0].clientX;
+    if (touchStartX.current !== null && Math.abs(touchStartX.current - touchEndX.current) > 10) {
+      isSwiping.current = true;
+    }
+  };
+
+  const handleTouchEnd = () => {
+    if (touchStartX.current !== null && touchEndX.current !== null) {
+      const distance = touchStartX.current - touchEndX.current;
+      if (distance > minSwipeDistance) {
+        // Geser ke kiri -> Foto berikutnya
+        setCurrentIndex((prev) => (prev + 1) % highlights.length);
+      } else if (distance < -minSwipeDistance) {
+        // Geser ke kanan -> Foto sebelumnya
+        setCurrentIndex((prev) => (prev - 1 + highlights.length) % highlights.length);
+      }
+    }
+    touchStartX.current = null;
+    touchEndX.current = null;
+    setTimeout(() => {
+      isSwiping.current = false;
+    }, 80);
+  };
+
+  const handleCardClick = () => {
+    if (isSwiping.current) {
+      isSwiping.current = false;
+      return;
+    }
+    openManageModal();
+  };
 
   return (
     <div className="space-y-3">
-      {/* 1. Main Hero Carousel Card (Cuma Gambar Murni) */}
+      {/* 1. Main Hero Carousel Card (Perpindahan Geser Horizontal) */}
       <div
-        onClick={openManageModal}
+        onClick={handleCardClick}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
         className="relative w-full aspect-[16/10] sm:aspect-[21/9] rounded-2xl overflow-hidden bg-surface border border-border/70 shadow-xs group select-none cursor-pointer"
         title="Ketuk untuk kelola atau pilih foto sorotan"
       >
-        {activePhoto ? (
+        {highlights.length > 0 ? (
           <>
-            {/* Background Image — Full color, without dark overlay */}
+            {/* Horizontal Slide Track (Perpindahan Geser Mulus) */}
             <div
-              className="absolute inset-0 bg-cover bg-center transition-all duration-700 transform scale-100 group-hover:scale-102"
+              className="flex h-full w-full transition-transform duration-500 ease-out will-change-transform"
               style={{
-                backgroundImage: `url(${getPublicMediaUrl(activePhoto.file_path)})`,
+                transform: `translateX(-${currentIndex * 100}%)`,
               }}
-            />
+            >
+              {highlights.map((photo) => (
+                <div
+                  key={photo.id}
+                  className="min-w-full h-full relative shrink-0 overflow-hidden"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={getPublicMediaUrl(photo.file_path)}
+                    alt="Foto Sorotan"
+                    className="w-full h-full object-cover pointer-events-none select-none"
+                    draggable={false}
+                  />
+                </div>
+              ))}
+            </div>
 
             {/* Left/Right Chevrons (Appear on Hover / Touch) */}
             {highlights.length > 1 && (
@@ -174,7 +235,7 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
 
             {/* Subtle Pagination Dots (only when multiple photos) */}
             {highlights.length > 1 && (
-              <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 z-10 bg-black/25 backdrop-blur-xs px-2 py-1 rounded-full">
+              <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 z-10 bg-black/30 backdrop-blur-xs px-2.5 py-1 rounded-full pointer-events-auto">
                 {highlights.map((_, idx) => (
                   <button
                     key={idx}
@@ -185,8 +246,8 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
                     }}
                     className={`h-1.5 rounded-full transition-all drop-shadow-sm ${
                       idx === currentIndex
-                        ? "w-3.5 bg-white shadow-xs"
-                        : "w-1.5 bg-white/60 hover:bg-white/90"
+                        ? "w-4 bg-white shadow-xs"
+                        : "w-1.5 bg-white/50 hover:bg-white/80"
                     }`}
                     aria-label={`Foto ${idx + 1}`}
                   />
