@@ -265,19 +265,7 @@ export const MoodMeter: React.FC = () => {
             )}
           </div>
 
-          {/* Tombol Simpan Utama */}
-          <div className="pt-1">
-            <Button
-              variant="primary"
-              onClick={handleSave}
-              isLoading={isSaving}
-              className="w-full text-xs h-9 font-semibold shadow-2xs"
-            >
-              Simpan
-            </Button>
-          </div>
-
-          {/* Bottom Footer: 7-Day History Toggle & Batal */}
+          {/* Bottom Footer: 7-Day History Toggle & Simpan */}
           <div className="pt-2 flex items-center justify-between border-t border-border/60 text-xs">
             <button
               type="button"
@@ -287,13 +275,15 @@ export const MoodMeter: React.FC = () => {
               <TrendingUp className="h-3.5 w-3.5" />
               <span>{showTrendChart ? "Tutup Riwayat 7 Hari" : "Lihat Riwayat 7 Hari"}</span>
             </button>
-            <button
-              type="button"
-              onClick={handleCancel}
-              className="text-xs text-appText-light hover:text-appText transition-colors py-1"
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={handleSave}
+              isLoading={isSaving}
+              className="text-xs h-7 px-3.5 rounded-xl"
             >
-              Batal
-            </button>
+              Simpan
+            </Button>
           </div>
         </CardContent>
       </Card>
