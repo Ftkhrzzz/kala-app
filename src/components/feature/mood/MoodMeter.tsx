@@ -127,8 +127,12 @@ export const MoodMeter: React.FC = () => {
   const handleConfirmBoost = async () => {
     if (!thread) return;
     setIsSavingBoost(true);
+    const currentVal = myLoveTank?.value ?? tankLevel;
+    const maxBoost = Math.max(5, 100 - currentVal);
+    const amountToBoost = Math.min(boostAmount, maxBoost);
+
     try {
-      const res = await completePartnerThread(thread.id, boostAmount);
+      const res = await completePartnerThread(thread.id, amountToBoost);
       setThread(res.thread);
       setTankLevel(res.newTankValue);
       setIsBoostingOpen(false);
@@ -138,7 +142,7 @@ export const MoodMeter: React.FC = () => {
         origin: { y: 0.65 },
       });
       toast.success(
-        `Heart Battery kamu bertambah +${boostAmount}%! (Sekarang ${res.newTankValue}%)`
+        `Heart Battery kamu bertambah +${amountToBoost}%! (Sekarang ${res.newTankValue}%)`
       );
       await loadData();
     } catch (err: unknown) {
@@ -220,6 +224,12 @@ export const MoodMeter: React.FC = () => {
 
   const renderIncomingThreadCard = () => {
     if (!incomingThread) return null;
+
+    const currentVal = myLoveTank?.value ?? tankLevel;
+    const maxBoost = Math.max(5, 100 - currentVal);
+    const effectiveBoost = Math.min(boostAmount, maxBoost);
+    const fillPercent =
+      maxBoost > 5 ? ((effectiveBoost - 5) / (maxBoost - 5)) * 100 : 100;
 
     return (
       <div className="p-3 sm:p-3.5 rounded-2xl bg-gradient-to-br from-accent/10 via-surface to-accent/5 border border-accent/25 shadow-2xs space-y-2.5">
@@ -317,35 +327,33 @@ export const MoodMeter: React.FC = () => {
                     Atur Pemulihan Baterai:
                   </span>
                   <span className="text-xs font-black font-mono text-accent bg-accent/10 px-2 py-0.5 rounded-md">
-                    +{boostAmount}%
+                    +{effectiveBoost}%
                   </span>
                 </div>
 
-                {/* Quick Chips */}
-                <div className="grid grid-cols-5 gap-1">
-                  {[10, 15, 20, 25, 30].map((amt) => (
-                    <button
-                      key={amt}
-                      type="button"
-                      onClick={() => setBoostAmount(amt)}
-                      className={`py-1.5 rounded-lg text-xs font-bold transition-all ${
-                        boostAmount === amt
-                          ? "bg-accent text-white shadow-2xs"
-                          : "bg-surface-muted border border-border text-appText hover:border-accent/40"
-                      }`}
-                    >
-                      +{amt}%
-                    </button>
-                  ))}
+                {/* Slider Track (Sama seperti slider isi Heart Battery) */}
+                <div className="relative py-1">
+                  <input
+                    type="range"
+                    min="5"
+                    max={maxBoost}
+                    step="5"
+                    value={effectiveBoost}
+                    onChange={(e) => setBoostAmount(Number(e.target.value))}
+                    style={{
+                      background: `linear-gradient(to right, #FF7B9C 0%, #FF7B9C ${fillPercent}%, rgba(210, 205, 225, 0.4) ${fillPercent}%, rgba(210, 205, 225, 0.4) 100%)`,
+                    }}
+                    className="w-full h-2.5 rounded-full cursor-pointer accent-accent transition-all"
+                  />
                 </div>
 
                 {/* Live Preview */}
                 <div className="text-[11px] text-appText-light flex items-center justify-between bg-surface-muted/60 p-2 rounded-lg font-medium">
-                  <span>Saat ini: {myLoveTank?.value ?? tankLevel}%</span>
+                  <span>Saat ini: {currentVal}%</span>
                   <span>
                     Menjadi:{" "}
                     <strong className="text-accent font-mono text-xs">
-                      {Math.min(100, (myLoveTank?.value ?? tankLevel) + boostAmount)}%
+                      {Math.min(100, currentVal + effectiveBoost)}%
                     </strong>
                   </span>
                 </div>
