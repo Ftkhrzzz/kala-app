@@ -9,10 +9,13 @@ import { Input } from "@/components/ui/Input";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
 import { useToast } from "@/components/ui/Toast";
 import { updateSecurityCredentials } from "@/services/auth";
-import { HeartHandshake, Mail, Lock, User, KeyRound, Check, Sparkles } from "lucide-react";
+import { Mail, Lock, User, KeyRound, Check, Sparkles } from "lucide-react";
 import { enableMockMode } from "@/lib/mockData";
+import { useCustomization } from "@/context/CustomizationContext";
+import { AppBrandIcon } from "@/components/shared/AppBrandIcon";
 
 export default function RegisterPage() {
+  const { customization } = useCustomization();
   const [step, setStep] = useState<1 | 2>(1);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -93,11 +96,19 @@ export default function RegisterPage() {
       <div className="w-full max-w-md">
         {/* Logo and Tagline */}
         <div className="text-center mb-8">
-          <div className="inline-flex h-14 w-14 rounded-2xl bg-gradient-to-tr from-primary to-accent items-center justify-center text-white shadow-lg mb-3">
-            <HeartHandshake className="h-8 w-8" />
+          <div className="inline-flex mb-3">
+            <AppBrandIcon
+              logo={customization.logo}
+              className="h-14 w-14 rounded-2xl bg-gradient-to-tr from-primary to-accent flex items-center justify-center text-white shadow-lg"
+              iconClassName="h-8 w-8"
+            />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-appText">Kala</h1>
-          <p className="text-sm text-appText-light mt-1">Buat Ruang Privat Eksklusif Berdua</p>
+          <h1 className="text-2xl font-bold tracking-tight text-appText">
+            {customization.appName || "Kala"}
+          </h1>
+          <p className="text-sm text-appText-light mt-1">
+            Buat Ruang Privat Eksklusif Berdua
+          </p>
         </div>
 
         <Card className="shadow-modal">

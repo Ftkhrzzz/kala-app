@@ -1,32 +1,91 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
-import { sendHugRequest } from "@/services/hug";
+import { sendHugRequest, getActiveHugRequest, acknowledgeHugRequest } from "@/services/hug";
+import { HugRequest } from "@/types/database";
 import { useToast } from "@/components/ui/Toast";
 import confetti from "canvas-confetti";
 import {
   Home,
   Image as ImageIcon,
   Heart,
-  ShieldAlert,
-  Sparkles,
+  LayoutGrid,
+  Settings,
 } from "lucide-react";
 
 export const BottomNav: React.FC = () => {
   const pathname = usePathname();
-  const { couple, partnerDisplayName } = useAuth();
+  const { couple, profile, partnerDisplayName } = useAuth();
   const [isSendingHug, setIsSendingHug] = useState(false);
   const [hugSentAnim, setHugSentAnim] = useState(false);
+  const [pendingIncomingHug, setPendingIncomingHug] = useState<HugRequest | null>(null);
+  const [isHugPulsing, setIsHugPulsing] = useState(false);
   const toast = useToast();
 
   const isHome = pathname === "/";
   const isVault = pathname.startsWith("/vault");
-  const isCoolDown = pathname.startsWith("/cool-down");
-  const isActivities = pathname.startsWith("/date-wheel") || pathname.startsWith("/capsule-bucket");
+  const isFeatures =
+    pathname.startsWith("/features") ||
+    pathname.startsWith("/date-wheel") ||
+    pathname.startsWith("/capsule-bucket") ||
+    pathname.startsWith("/cool-down") ||
+    pathname.startsWith("/notes") ||
+    pathname.startsWith("/preferences");
+  const isSettings = pathname.startsWith("/settings");
+
+  const checkIncomingHug = useCallback(async () => {
+    if (!couple?.id || !profile?.id) return;
+    try {
+      const active = await getActiveHugRequest(couple.id);
+      if (active && active.requester_id !== profile.id && active.status === "pending") {
+        setPendingIncomingHug(active);
+        if (typeof window !== "undefined" && localStorage.getItem("kala_hug_remind_later") === "true") {
+          setIsHugPulsing(true);
+        }
+      } else {
+        setPendingIncomingHug(null);
+        setIsHugPulsing(false);
+        if (typeof window !== "undefined") {
+          localStorage.removeItem("kala_hug_remind_later");
+        }
+      }
+    } catch {
+      // silent
+    }
+  }, [couple?.id, profile?.id]);
+
+  useEffect(() => {
+    checkIncomingHug();
+
+    const handleRemindLater = () => {
+      setIsHugPulsing(true);
+      if (typeof window !== "undefined") {
+        localStorage.setItem("kala_hug_remind_later", "true");
+      }
+      checkIncomingHug();
+    };
+
+    const handleResolved = () => {
+      setIsHugPulsing(false);
+      setPendingIncomingHug(null);
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("kala_hug_remind_later");
+      }
+    };
+
+    window.addEventListener("kala_hug_remind_later", handleRemindLater);
+    window.addEventListener("kala_hug_resolved", handleResolved);
+    window.addEventListener("kala_hug_updated", checkIncomingHug);
+    return () => {
+      window.removeEventListener("kala_hug_remind_later", handleRemindLater);
+      window.removeEventListener("kala_hug_resolved", handleResolved);
+      window.removeEventListener("kala_hug_updated", checkIncomingHug);
+    };
+  }, [checkIncomingHug]);
 
   const handleDirectHug = async () => {
     if (!couple?.id) {
@@ -36,6 +95,34 @@ export const BottomNav: React.FC = () => {
 
     setIsSendingHug(true);
     try {
+      // If there's an incoming hug or pulsing reminder, prioritize hugging back
+      if (pendingIncomingHug || isHugPulsing) {
+        const hugId = pendingIncomingHug?.id;
+        if (hugId) {
+          await acknowledgeHugRequest(hugId);
+        }
+        setHugSentAnim(true);
+        setIsHugPulsing(false);
+        setPendingIncomingHug(null);
+        if (typeof window !== "undefined") {
+          localStorage.removeItem("kala_hug_remind_later");
+        }
+        confetti({
+          particleCount: 110,
+          spread: 75,
+          origin: { y: 0.8 },
+          colors: ["#FF7B9C", "#E11D48", "#6B46C1", "#10B981"],
+        });
+        if (typeof window !== "undefined" && "vibrate" in navigator) {
+          navigator.vibrate([200, 100, 200]);
+        }
+        toast.success(`Pelukan hangat terkirim balik ke ${partnerDisplayName}! ❤️`);
+        window.dispatchEvent(new CustomEvent("kala_hug_resolved"));
+        setTimeout(() => setHugSentAnim(false), 2000);
+        return;
+      }
+
+      // Normal one-click send hug
       await sendHugRequest(couple.id);
       setHugSentAnim(true);
       confetti({
@@ -64,26 +151,24 @@ export const BottomNav: React.FC = () => {
         <Link
           href="/"
           className={cn(
-            "flex flex-col items-center justify-center py-1 px-2.5 rounded-xl text-[11px] font-medium transition-all select-none",
-            isHome ? "text-primary font-bold scale-105" : "text-appText-light hover:text-appText"
+            "flex flex-col items-center justify-center py-1.5 px-2.5 rounded-xl text-[11px] font-medium transition-colors select-none",
+            isHome ? "text-primary font-semibold" : "text-appText-light hover:text-appText"
           )}
         >
-          <Home className={cn("h-5 w-5 mb-0.5", isHome && "stroke-[2.5px]")} />
+          <Home className="h-5 w-5 mb-0.5" />
           <span>Beranda</span>
-          {isHome && <span className="h-1 w-1 rounded-full bg-primary mt-0.5" />}
         </Link>
 
         {/* 2. Kenangan (Vault) */}
         <Link
           href="/vault"
           className={cn(
-            "flex flex-col items-center justify-center py-1 px-2.5 rounded-xl text-[11px] font-medium transition-all select-none",
-            isVault ? "text-primary font-bold scale-105" : "text-appText-light hover:text-appText"
+            "flex flex-col items-center justify-center py-1.5 px-2.5 rounded-xl text-[11px] font-medium transition-colors select-none",
+            isVault ? "text-primary font-semibold" : "text-appText-light hover:text-appText"
           )}
         >
-          <ImageIcon className={cn("h-5 w-5 mb-0.5", isVault && "stroke-[2.5px]")} />
+          <ImageIcon className="h-5 w-5 mb-0.5" />
           <span>Kenangan</span>
-          {isVault && <span className="h-1 w-1 rounded-full bg-primary mt-0.5" />}
         </Link>
 
         {/* 3. Center Elevated Direct Hug Button (Instant One-Click Send) */}
@@ -91,54 +176,52 @@ export const BottomNav: React.FC = () => {
           type="button"
           onClick={handleDirectHug}
           disabled={isSendingHug}
-          className="flex flex-col items-center -mt-5 group select-none active:scale-95 transition-transform"
-          title="Sentuh untuk kirim pelukan langsung"
-          aria-label="Kirim Pelukan Langsung"
+          className="relative -mt-7 w-[50px] h-[50px] flex items-center justify-center select-none active:scale-95 transition-transform focus:outline-none z-20 shrink-0"
+          title={isHugPulsing ? `Ketuk untuk peluk balik ${partnerDisplayName}` : "Sentuh untuk kirim pelukan hangat"}
+          aria-label={isHugPulsing ? "Peluk Balik Pasangan" : "Kirim Pelukan"}
         >
+          {/* Single clean pulsing border when reminding */}
+          {isHugPulsing && (
+            <span className="absolute -inset-1.5 rounded-full animate-hug-pulse pointer-events-none" />
+          )}
+
+          {/* Main Solid Floating Button with crisp surface cutout border */}
           <div
             className={cn(
-              "h-13 w-13 rounded-full flex items-center justify-center shadow-lg transition-all duration-300 group-hover:scale-105",
+              "w-full h-full rounded-full flex items-center justify-center border-[3px] border-surface shadow-lg transition-all duration-300",
               hugSentAnim
-                ? "bg-gradient-to-tr from-accent to-pink-600 text-white ring-4 ring-accent/30 scale-110 shadow-accent/50"
-                : "bg-gradient-to-tr from-primary to-accent text-white shadow-primary/30"
+                ? "bg-gradient-to-tr from-accent to-pink-600 scale-105 shadow-accent/40"
+                : isHugPulsing
+                ? "bg-gradient-to-tr from-rose-500 via-pink-500 to-accent shadow-rose-500/40"
+                : "bg-gradient-to-tr from-primary via-primary/95 to-accent shadow-primary/30 hover:scale-105"
             )}
           >
-            <Heart
-              className={cn(
-                "h-6 w-6 fill-white",
-                hugSentAnim ? "animate-ping" : "animate-pulse"
-              )}
-            />
+            <Heart className="w-[22px] h-[22px] fill-white text-white stroke-white stroke-[1.5] shrink-0 drop-shadow-xs" />
           </div>
-          <span className="text-[10px] font-bold mt-1 tracking-tight text-accent">
-            {hugSentAnim ? "Terkirim!" : "Peluk"}
-          </span>
         </button>
 
-        {/* 4. Ruang Damai (Cool-Down) */}
+        {/* 4. Fitur (Koleksi Fitur Berdua) */}
         <Link
-          href="/cool-down"
+          href="/features"
           className={cn(
-            "flex flex-col items-center justify-center py-1 px-2.5 rounded-xl text-[11px] font-medium transition-all select-none",
-            isCoolDown ? "text-primary font-bold scale-105" : "text-appText-light hover:text-appText"
+            "flex flex-col items-center justify-center py-1.5 px-2.5 rounded-xl text-[11px] font-medium transition-colors select-none",
+            isFeatures ? "text-primary font-semibold" : "text-appText-light hover:text-appText"
           )}
         >
-          <ShieldAlert className={cn("h-5 w-5 mb-0.5", isCoolDown && "stroke-[2.5px]")} />
-          <span>Damai</span>
-          {isCoolDown && <span className="h-1 w-1 rounded-full bg-primary mt-0.5" />}
+          <LayoutGrid className="h-5 w-5 mb-0.5" />
+          <span>Fitur</span>
         </Link>
 
-        {/* 5. Aktivitas (Kencan & Impian) */}
+        {/* 5. Pengaturan Profil */}
         <Link
-          href="/date-wheel"
+          href="/settings"
           className={cn(
-            "flex flex-col items-center justify-center py-1 px-2.5 rounded-xl text-[11px] font-medium transition-all select-none",
-            isActivities ? "text-primary font-bold scale-105" : "text-appText-light hover:text-appText"
+            "flex flex-col items-center justify-center py-1.5 px-2.5 rounded-xl text-[11px] font-medium transition-colors select-none",
+            isSettings ? "text-primary font-semibold" : "text-appText-light hover:text-appText"
           )}
         >
-          <Sparkles className={cn("h-5 w-5 mb-0.5", isActivities && "stroke-[2.5px]")} />
-          <span>Aktivitas</span>
-          {isActivities && <span className="h-1 w-1 rounded-full bg-primary mt-0.5" />}
+          <Settings className="h-5 w-5 mb-0.5" />
+          <span>Pengaturan</span>
         </Link>
       </div>
     </nav>

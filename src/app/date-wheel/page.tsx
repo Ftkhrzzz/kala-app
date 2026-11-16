@@ -4,9 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { AppShell } from "@/components/shared/AppShell";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
 import {
@@ -16,11 +14,16 @@ import {
   deleteDateWheelOption,
 } from "@/services/dateWheel";
 import { DateWheelOption } from "@/types/database";
-import { Compass, Sparkles, Plus, Trash2, CheckCircle2, RotateCw } from "lucide-react";
+import {
+  Plus,
+  Trash2,
+  Check,
+  ChevronLeft,
+} from "lucide-react";
 import confetti from "canvas-confetti";
 
 export default function DateWheelPage() {
-  const { couple } = useAuth();
+  const { couple, partnerDisplayName } = useAuth();
   const [options, setOptions] = useState<DateWheelOption[]>([]);
   const [newOptionText, setNewOptionText] = useState("");
   const [isAdding, setIsAdding] = useState(false);
@@ -48,48 +51,85 @@ export default function DateWheelPage() {
 
   const activeOptions = options.filter((o) => o.is_active);
 
-  // Draw wheel on canvas
+  // Draw wheel on canvas with High-DPI support & Modern styling
   const drawWheel = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const numSegments = activeOptions.length;
-    const width = canvas.width;
-    const height = canvas.height;
+    const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
+    const displaySize = 310;
+
+    // Scale canvas buffer for crisp high-DPI rendering
+    if (canvas.width !== displaySize * dpr) {
+      canvas.width = displaySize * dpr;
+      canvas.height = displaySize * dpr;
+    }
+
+    ctx.save();
+    ctx.scale(dpr, dpr);
+
+    const width = displaySize;
+    const height = displaySize;
     const centerX = width / 2;
     const centerY = height / 2;
-    const radius = width / 2 - 10;
+    const radius = width / 2 - 14;
 
     ctx.clearRect(0, 0, width, height);
+
+    const numSegments = activeOptions.length;
+
+    // Outer Bezel / Rim
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, radius + 10, 0, 2 * Math.PI);
+    ctx.fillStyle = "#F8FAFC";
+    ctx.fill();
+    ctx.strokeStyle = "#E2E8F0";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Decorative bulb dots on outer rim
+    const totalDots = 16;
+    for (let d = 0; d < totalDots; d++) {
+      const dotAngle = (d * 2 * Math.PI) / totalDots;
+      const dotX = centerX + (radius + 5) * Math.cos(dotAngle);
+      const dotY = centerY + (radius + 5) * Math.sin(dotAngle);
+      ctx.beginPath();
+      ctx.arc(dotX, dotY, 2.5, 0, 2 * Math.PI);
+      ctx.fillStyle = d % 2 === 0 ? "#F43F5E" : "#8B5CF6";
+      ctx.fill();
+    }
 
     if (numSegments === 0) {
       // Empty wheel state
       ctx.beginPath();
       ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
-      ctx.fillStyle = "#E2E8F0";
+      ctx.fillStyle = "#F1F5F9";
       ctx.fill();
       ctx.strokeStyle = "#CBD5E1";
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 2;
       ctx.stroke();
 
-      ctx.fillStyle = "#718096";
-      ctx.font = "14px Inter, sans-serif";
+      ctx.fillStyle = "#64748B";
+      ctx.font = "bold 13px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText("Tambahkan ide kencan", centerX, centerY);
+      ctx.fillText("Tambahkan ide kencan!", centerX, centerY);
+      ctx.restore();
       return;
     }
 
     const anglePerSegment = (2 * Math.PI) / numSegments;
     const colors = [
-      "#6B46C1", // primary
-      "#D4C9EC", // secondary
-      "#FF7B9C", // accent
-      "#9F7AEA", // lavender
-      "#F687B3", // pink
-      "#B794F4", // soft purple
+      "#8B5CF6", // Violet
+      "#FB7185", // Soft Rose
+      "#38BDF8", // Sky Blue
+      "#FBBF24", // Warm Amber
+      "#34D399", // Emerald
+      "#F43F5E", // Rose Red
+      "#818CF8", // Indigo
+      "#F472B6", // Pink
     ];
 
     ctx.save();
@@ -108,33 +148,53 @@ export default function DateWheelPage() {
       ctx.fillStyle = colors[i % colors.length];
       ctx.fill();
       ctx.strokeStyle = "#FFFFFF";
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.5;
       ctx.stroke();
 
       // Draw text
       ctx.save();
-      ctx.rotate(startAngle + anglePerSegment / 2);
+      const midAngle = startAngle + anglePerSegment / 2;
+      ctx.rotate(midAngle);
       ctx.textAlign = "right";
-      ctx.fillStyle = i % 2 === 0 ? "#FFFFFF" : "#2D3748";
-      ctx.font = "bold 13px Inter, sans-serif";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "bold 11.5px system-ui, sans-serif";
+      ctx.shadowColor = "rgba(0, 0, 0, 0.25)";
+      ctx.shadowBlur = 3;
 
-      // Truncate text if needed
       const rawText = activeOptions[i].option_text;
-      const text = rawText.length > 20 ? rawText.substring(0, 18) + "..." : rawText;
-      ctx.fillText(text, radius - 15, 5);
+      const maxLen = numSegments > 8 ? 12 : numSegments > 5 ? 16 : 22;
+      const text = rawText.length > maxLen ? rawText.substring(0, maxLen - 2) + ".." : rawText;
+      ctx.fillText(text, radius - 16, 0);
       ctx.restore();
     }
 
-    ctx.restore();
+    ctx.restore(); // restore wheel rotation
 
-    // Center peg
+    // Center Hub (KALA peg)
     ctx.beginPath();
-    ctx.arc(centerX, centerY, 18, 0, 2 * Math.PI);
+    ctx.arc(centerX, centerY, 24, 0, 2 * Math.PI);
     ctx.fillStyle = "#FFFFFF";
     ctx.fill();
-    ctx.strokeStyle = "#6B46C1";
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#EDE9FE";
+    ctx.lineWidth = 4;
     ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, 18, 0, 2 * Math.PI);
+    const grad = ctx.createLinearGradient(centerX - 18, centerY - 18, centerX + 18, centerY + 18);
+    grad.addColorStop(0, "#8B5CF6");
+    grad.addColorStop(1, "#EC4899");
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Center white dot
+    ctx.beginPath();
+    ctx.arc(centerX, centerY, 5, 0, 2 * Math.PI);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fill();
+
+    ctx.restore(); // restore dpr scale
   }, [activeOptions]);
 
   useEffect(() => {
@@ -143,26 +203,25 @@ export default function DateWheelPage() {
 
   const handleSpin = () => {
     if (activeOptions.length < 2) {
-      toast.error("Tambahkan minimal 2 ide kencan aktif untuk memutar roda.");
+      toast.error("Tambahkan minimal 2 ide aktif untuk memutar wheel.");
       return;
     }
     if (isSpinning) return;
 
     setIsSpinning(true);
 
-    const spinRotations = 5 + Math.random() * 5; // 5 to 10 full spins
+    const spinRotations = 6 + Math.random() * 4; // 6 to 10 full spins
     const spinAngle = spinRotations * 2 * Math.PI;
     const startRotation = rotationRef.current;
-    const targetRotation = startRotation + spinAngle;
-    const duration = 4000; // 4 seconds
+    const duration = 4200; // 4.2 seconds
     const startTime = performance.now();
 
     const animate = (currentTime: number) => {
       const elapsed = currentTime - startTime;
       const progress = Math.min(elapsed / duration, 1);
 
-      // Ease out cubic
-      const ease = 1 - Math.pow(1 - progress, 3);
+      // Smooth quintic ease out
+      const ease = 1 - Math.pow(1 - progress, 4);
       rotationRef.current = startRotation + spinAngle * ease;
       drawWheel();
 
@@ -171,22 +230,24 @@ export default function DateWheelPage() {
       } else {
         setIsSpinning(false);
 
-        // Calculate winner
-        // Arrow is at the top (angle 3*PI/2 in standard coords)
+        // Precise winner calculation for pointer at 12 o'clock (1.5 * PI)
         const numSegments = activeOptions.length;
         const anglePerSegment = (2 * Math.PI) / numSegments;
-        const normalizedAngle =
-          (2 * Math.PI - (rotationRef.current % (2 * Math.PI))) % (2 * Math.PI);
-        // Pointer is at the right or top (let's calibrate for top: 3*PI/2)
-        const winningIndex = Math.floor(normalizedAngle / anglePerSegment) % numSegments;
+        const pointerAngle = 1.5 * Math.PI;
+        let relativeAngle =
+          (pointerAngle - (rotationRef.current % (2 * Math.PI))) % (2 * Math.PI);
+        if (relativeAngle < 0) relativeAngle += 2 * Math.PI;
+
+        const winningIndex = Math.floor(relativeAngle / anglePerSegment) % numSegments;
         const chosen = activeOptions[winningIndex];
 
         setWinner(chosen);
         setWinnerModalOpen(true);
         confetti({
           particleCount: 100,
-          spread: 70,
+          spread: 75,
           origin: { y: 0.6 },
+          colors: ["#8B5CF6", "#EC4899", "#FB7185", "#38BDF8", "#FBBF24"],
         });
       }
     };
@@ -203,7 +264,7 @@ export default function DateWheelPage() {
       const opt = await addDateWheelOption(couple.id, newOptionText);
       setOptions((prev) => [...prev, opt]);
       setNewOptionText("");
-      toast.success("Ide kencan ditambahkan ke roda!");
+      toast.success("Ide ditambahkan!");
     } catch {
       toast.error("Gagal menambahkan ide.");
     } finally {
@@ -226,7 +287,7 @@ export default function DateWheelPage() {
     try {
       await deleteDateWheelOption(id);
       setOptions((prev) => prev.filter((o) => o.id !== id));
-      toast.success("Ide kencan dihapus.");
+      toast.success("Ide dihapus.");
     } catch {
       toast.error("Gagal menghapus.");
     }
@@ -234,138 +295,177 @@ export default function DateWheelPage() {
 
   return (
     <AppShell>
-      <div className="max-w-2xl mx-auto space-y-6">
-        {/* Navigation Tabs for Activities Hub */}
-        <div className="flex rounded-xl bg-secondary/30 p-1 max-w-sm mx-auto">
-          <Link
-            href="/date-wheel"
-            className="flex-1 py-1.5 text-center text-xs font-semibold rounded-lg bg-surface text-primary shadow-xs"
-          >
-            🎡 Roda Kencan
-          </Link>
-          <Link
-            href="/capsule-bucket"
-            className="flex-1 py-1.5 text-center text-xs font-medium rounded-lg text-appText-light hover:text-appText"
-          >
-            💌 Impian & Kapsul
-          </Link>
-        </div>
-
-        <div className="text-center">
-          <h1 className="text-xl font-bold text-appText">Roda Kencan</h1>
+      <div className="max-w-md mx-auto space-y-4 pb-8">
+        {/* Header - Simple & Clean */}
+        <div className="flex items-center justify-between px-1">
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/features"
+              className="p-2 -ml-2 rounded-full text-appText-light hover:text-appText hover:bg-surface/80 active:scale-95 transition-all"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </Link>
+            <div>
+              <h1 className="text-xl font-bold tracking-tight text-appText">
+                Spin Wheel
+              </h1>
+              <p className="text-xs text-appText-light">
+                Putar untuk memilih ide kencan
+              </p>
+            </div>
+          </div>
         </div>
 
         {/* The Wheel Visual Section */}
-        <div className="flex flex-col items-center justify-center py-4">
-          <div className="relative">
-            {/* Pointer / Arrow */}
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-2 z-10 w-0 h-0 border-l-[12px] border-l-transparent border-r-[12px] border-r-transparent border-t-[20px] border-t-primary filter drop-shadow-md" />
+        <div className="flex flex-col items-center justify-center py-2">
+          <div
+            onClick={() => {
+              if (!isSpinning && activeOptions.length >= 2) handleSpin();
+            }}
+            className="relative cursor-pointer select-none active:scale-[0.98] transition-transform p-1 rounded-full"
+            title="Sentuh roda untuk memutar"
+          >
+            {/* Pointer / Arrow at 12 o'clock */}
+            <div className="absolute -top-2 left-1/2 -translate-x-1/2 z-20 pointer-events-none filter drop-shadow-md">
+              <svg width="20" height="24" viewBox="0 0 20 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M10 24L0 0H20L10 24Z" fill="#F43F5E" />
+              </svg>
+            </div>
 
+            {/* Canvas */}
             <canvas
               ref={canvasRef}
-              width={340}
-              height={340}
-              className="rounded-full shadow-modal bg-surface transition-transform"
+              style={{ width: 310, height: 310 }}
+              className="rounded-full shadow-lg bg-surface transition-transform"
             />
           </div>
 
+          {/* Action Spin Button */}
           <Button
             variant="primary"
             size="lg"
             onClick={handleSpin}
             disabled={isSpinning || activeOptions.length < 2}
-            className="mt-6 gap-2 text-base px-8 py-3 rounded-full shadow-lg"
+            className="mt-4 text-sm px-8 py-2.5 rounded-full bg-gradient-to-r from-primary via-purple-600 to-pink-500 text-white shadow-md hover:shadow-lg active:scale-95 transition-all"
           >
-            <RotateCw className={`h-5 w-5 ${isSpinning ? "animate-spin" : ""}`} />
-            <span>{isSpinning ? "Memutar Roda..." : "Putar Roda Kencan!"}</span>
+            Putar Roda
           </Button>
         </div>
 
-        {/* Options Management Card */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Compass className="h-4 w-4 text-primary" />
-              <span>Daftar Ide Kencan ({activeOptions.length} Aktif)</span>
-            </CardTitle>
-            <CardDescription>
-              Tambah atau nonaktifkan ide kencan sesuka kalian.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {/* Add Option Form */}
-            <form onSubmit={handleAddOption} className="flex gap-2">
-              <Input
-                placeholder="Tambah ide kencan baru (mis. Picnic sore di danau)"
-                value={newOptionText}
-                onChange={(e) => setNewOptionText(e.target.value)}
-                required
-              />
-              <Button type="submit" variant="secondary" isLoading={isAdding} className="shrink-0 gap-1">
-                <Plus className="h-4 w-4" />
-                <span>Tambah</span>
-              </Button>
-            </form>
+        {/* Date Ideas Management Card */}
+        <div className="rounded-3xl border border-border/80 bg-surface shadow-2xs p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-bold text-xs text-appText">
+              Daftar Ide ({activeOptions.length} Aktif)
+            </h2>
+          </div>
 
-            {/* List */}
-            <div className="divide-y divide-border max-h-60 overflow-y-auto">
-              {options.map((opt) => (
+          {/* Add Option Form */}
+          <form onSubmit={handleAddOption} className="flex items-center gap-2">
+            <input
+              type="text"
+              placeholder="Tulis ide kencan..."
+              value={newOptionText}
+              onChange={(e) => setNewOptionText(e.target.value)}
+              className="flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-appText placeholder:text-appText-muted/70 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all"
+            />
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              disabled={isAdding || !newOptionText.trim()}
+              className="shrink-0 gap-1 rounded-xl px-3 text-xs"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Tambah</span>
+            </Button>
+          </form>
+
+          {/* Ideas List */}
+          <div className="space-y-1.5 pt-1 max-h-64 overflow-y-auto pr-1">
+            {options.length === 0 ? (
+              <p className="text-xs text-appText-muted text-center py-4 italic">
+                Belum ada ide kencan.
+              </p>
+            ) : (
+              options.map((opt) => (
                 <div
                   key={opt.id}
-                  className="py-2.5 flex items-center justify-between gap-3 text-sm"
+                  className={`flex items-center justify-between gap-2.5 p-2.5 rounded-2xl border transition-all text-xs ${opt.is_active
+                    ? "bg-surface/90 border-border/70 shadow-2xs"
+                    : "bg-surface/30 border-border/40 opacity-50"
+                    }`}
                 >
-                  <label className="flex items-center gap-2.5 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={opt.is_active}
-                      onChange={() => handleToggleOption(opt)}
-                      className="accent-primary h-4 w-4 rounded"
-                    />
+                  <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleOption(opt)}
+                      className={`h-4.5 w-4.5 rounded-md flex items-center justify-center transition-colors shrink-0 ${opt.is_active
+                        ? "bg-primary text-white"
+                        : "border border-border/80 bg-surface text-transparent"
+                        }`}
+                      title={opt.is_active ? "Nonaktifkan" : "Aktifkan"}
+                    >
+                      <Check className="h-3 w-3 stroke-[3]" />
+                    </button>
                     <span
-                      className={
-                        opt.is_active ? "text-appText" : "text-appText-light line-through"
-                      }
+                      className={`break-words leading-relaxed ${opt.is_active
+                        ? "text-appText font-medium"
+                        : "text-appText-light line-through"
+                        }`}
                     >
                       {opt.option_text}
                     </span>
-                  </label>
+                  </div>
+
                   <button
+                    type="button"
                     onClick={() => handleDeleteOption(opt.id)}
-                    className="text-appText-light hover:text-status-error p-1 transition-colors"
-                    aria-label="Hapus ide"
+                    className="p-1 rounded-lg text-appText-muted hover:text-status-error hover:bg-status-error/10 transition-colors shrink-0"
+                    title="Hapus ide"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+              ))
+            )}
+          </div>
+        </div>
 
         {/* Winner Result Modal */}
         <Modal
           isOpen={winnerModalOpen}
           onClose={() => setWinnerModalOpen(false)}
-          title="Kencan Hari Ini Terpilih!"
+          title="Pilihan Terpilih"
         >
           {winner && (
-            <div className="text-center py-4 space-y-4">
-              <div className="h-16 w-16 rounded-full bg-primary/10 text-primary flex items-center justify-center mx-auto">
-                <Sparkles className="h-8 w-8" />
+            <div className="text-center py-2 space-y-4">
+              <div className="p-3.5 rounded-2xl bg-purple-50/70 border border-purple-200/80 shadow-2xs">
+                <h3 className="text-base sm:text-lg font-bold text-appText">
+                  &ldquo;{winner.option_text}&rdquo;
+                </h3>
               </div>
-              <h3 className="text-xl font-bold text-appText px-4">
-                &ldquo;{winner.option_text}&rdquo;
-              </h3>
-              <p className="text-sm text-appText-light">
-                Selamat menikmati kencan manis bersama pasangan tercinta!
-              </p>
-              <Button
-                variant="primary"
-                onClick={() => setWinnerModalOpen(false)}
-                className="mt-2 w-full"
-              >
-                Siap Meluncur!
-              </Button>
+              <div className="flex items-center gap-2 pt-1">
+                <Button
+                  variant="secondary"
+                  size="md"
+                  onClick={() => {
+                    setWinnerModalOpen(false);
+                    setTimeout(() => handleSpin(), 300);
+                  }}
+                  className="flex-1 rounded-xl text-xs"
+                >
+                  Putar Lagi
+                </Button>
+                <Button
+                  variant="primary"
+                  size="md"
+                  onClick={() => setWinnerModalOpen(false)}
+                  className="flex-1 rounded-xl text-xs bg-gradient-to-r from-primary to-accent"
+                >
+                  Selesai
+                </Button>
+              </div>
             </div>
           )}
         </Modal>
@@ -373,4 +473,3 @@ export default function DateWheelPage() {
     </AppShell>
   );
 }
-

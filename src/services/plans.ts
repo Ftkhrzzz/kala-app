@@ -84,6 +84,23 @@ export async function revealTimeCapsule(id: string): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
+export async function deleteTimeCapsule(id: string): Promise<void> {
+  if (isMockMode()) {
+    const store = getMockStore();
+    store.timeCapsules = store.timeCapsules.filter((tc) => tc.id !== id);
+    saveMockStore(store);
+    return;
+  }
+
+  const supabase = createClient();
+  const { error } = await supabase
+    .from("time_capsules")
+    .delete()
+    .eq("id", id);
+
+  if (error) throw new Error(error.message);
+}
+
 export async function getBucketList(coupleId: string): Promise<BucketListItem[]> {
   if (isMockMode()) {
     const store = getMockStore();

@@ -8,19 +8,24 @@ import { HeroHighlights } from "@/components/feature/home/HeroHighlights";
 import { MoodMeter } from "@/components/feature/mood/MoodMeter";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { getActiveHugRequest, acknowledgeHugRequest } from "@/services/hug";
+import { getActiveHugRequest, acknowledgeHugRequest, completeHugRequest } from "@/services/hug";
 import { getActiveSession } from "@/services/cooldown";
 import { getTodayMoodAndLoveTank } from "@/services/mood";
-import { HugRequest, CoolDownSession, MoodEntry, LoveTankEntry } from "@/types/database";
+import { getPledgeInvoices } from "@/services/pledges";
+import { HugRequest, CoolDownSession, MoodEntry, LoveTankEntry, PledgeInvoice } from "@/types/database";
 import { useToast } from "@/components/ui/Toast";
+import { UrgentHugNotice } from "@/components/feature/hug/UrgentHugModal";
+import { HugReceivedModal } from "@/components/feature/hug/HugReceivedModal";
 import {
   Heart,
-  Image as ImageIcon,
-  MessageSquareHeart,
+  HeartHandshake,
   Compass,
   Sparkles,
+  BookHeart,
   ArrowRight,
   ShieldAlert,
+  Receipt,
+  Coins,
 } from "lucide-react";
 import confetti from "canvas-confetti";
 
@@ -30,20 +35,23 @@ export default function HomePage() {
   const [activeSession, setActiveSession] = useState<CoolDownSession | null>(null);
   const [partnerMood, setPartnerMood] = useState<MoodEntry | null>(null);
   const [partnerLoveTank, setPartnerLoveTank] = useState<LoveTankEntry | null>(null);
+  const [invoices, setInvoices] = useState<PledgeInvoice[]>([]);
   const toast = useToast();
 
   const loadData = useCallback(async () => {
     if (!couple?.id) return;
     try {
-      const [hug, sess, moodRes] = await Promise.all([
+      const [hug, sess, moodRes, invoiceList] = await Promise.all([
         getActiveHugRequest(couple.id),
         getActiveSession(couple.id),
         getTodayMoodAndLoveTank(couple.id),
+        getPledgeInvoices(couple.id),
       ]);
       setActiveHug(hug);
       setActiveSession(sess);
       setPartnerMood(moodRes.partnerMood);
       setPartnerLoveTank(moodRes.partnerLoveTank);
+      setInvoices(invoiceList);
     } catch (err) {
       console.error("Error loading home data:", err);
     }
@@ -57,8 +65,14 @@ export default function HomePage() {
     };
 
     window.addEventListener("kala_thread_updated", handleThreadUpdate);
+    const handleHugResolved = () => {
+      setActiveHug(null);
+    };
+    window.addEventListener("kala_hug_resolved", handleHugResolved);
+
     return () => {
       window.removeEventListener("kala_thread_updated", handleThreadUpdate);
+      window.removeEventListener("kala_hug_resolved", handleHugResolved);
     };
   }, [loadData]);
 
@@ -66,17 +80,57 @@ export default function HomePage() {
     if (!activeHug) return;
     try {
       await acknowledgeHugRequest(activeHug.id);
-      setActiveHug((prev) => (prev ? { ...prev, status: "acknowledged" } : null));
+      setActiveHug(null);
       confetti({
-        particleCount: 80,
-        spread: 60,
-        origin: { y: 0.7 },
+        particleCount: 100,
+        spread: 70,
+        origin: { y: 0.6 },
+        colors: ["#FF7B9C", "#E11D48", "#6B46C1", "#10B981"],
       });
-      toast.success("Pelukan hangat telah dikirim balik ke pasangan!");
+      if (typeof window !== "undefined" && "vibrate" in navigator) {
+        navigator.vibrate([200, 100, 200]);
+      }
+      toast.success(`Pelukan hangat terkirim balik ke ${partnerDisplayName}! ❤️`);
+      window.dispatchEvent(new CustomEvent("kala_hug_resolved"));
     } catch {
       toast.error("Gagal merespons pelukan.");
     }
   };
+
+  const handleCompleteHug = async () => {
+    if (!activeHug) return;
+    try {
+      await completeHugRequest(activeHug.id);
+      setActiveHug(null);
+      confetti({
+        particleCount: 110,
+        spread: 75,
+        origin: { y: 0.6 },
+        colors: ["#FF7B9C", "#E11D48", "#EC4899", "#8B5CF6"],
+      });
+      if (typeof window !== "undefined" && "vibrate" in navigator) {
+        navigator.vibrate([150, 80, 150]);
+      }
+      toast.success(`Pelukan hangat dari ${partnerDisplayName} selesai dinikmati! 🥰`);
+      window.dispatchEvent(new CustomEvent("kala_hug_resolved"));
+    } catch {
+      toast.error("Gagal menyelesaikan sesi pelukan.");
+    }
+  };
+
+  const myUnpaidInvoices = invoices.filter((i) => i.target_user_id === profile?.id && i.status !== "paid");
+  const myUnpaidDebt = myUnpaidInvoices.reduce(
+    (sum, i) => sum + Math.max(0, i.amount - (i.paid_amount || 0)),
+    0
+  );
+
+  const partnerClaimedInvoices = invoices.filter(
+    (i) => i.issuer_id === profile?.id && i.status === "claimed"
+  );
+  const partnerClaimedDebt = partnerClaimedInvoices.reduce(
+    (sum, i) => sum + Math.max(0, i.amount - (i.paid_amount || 0)),
+    0
+  );
 
   return (
     <AppShell>
@@ -93,37 +147,73 @@ export default function HomePage() {
           </div>
         )}
 
+        {/* Unpaid Debt Banner */}
+        {myUnpaidDebt > 0 && (
+          <div className="p-3.5 rounded-2xl bg-red-50 border border-red-300 shadow-xs flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="h-8 w-8 rounded-xl bg-red-100 text-red-700 flex items-center justify-center shrink-0">
+                <Receipt className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <h4 className="font-bold text-red-950 text-xs sm:text-sm truncate">
+                  Tagihan Denda: Rp {myUnpaidDebt.toLocaleString("id-ID")}
+                </h4>
+                <p className="text-[11px] text-red-700">Denda pelanggaran janji belum dibayar</p>
+              </div>
+            </div>
+            <Link href="/cool-down?tab=pledges">
+              <Button size="sm" variant="danger" className="text-xs shrink-0 h-8 font-bold">
+                Cek &amp; Bayar
+              </Button>
+            </Link>
+          </div>
+        )}
+
+        {/* Partner Claimed Transfer Banner */}
+        {partnerClaimedDebt > 0 && (
+          <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-300 shadow-xs flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="h-8 w-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <Coins className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <h4 className="font-bold text-emerald-950 text-xs sm:text-sm truncate">
+                  {partnerDisplayName} Klaim Transfer Denda
+                </h4>
+                <p className="text-[11px] text-emerald-700">Rp {partnerClaimedDebt.toLocaleString("id-ID")} menunggu konfirmasi</p>
+              </div>
+            </div>
+            <Link href="/cool-down?tab=pledges">
+              <Button size="sm" variant="primary" className="text-xs shrink-0 h-8 font-bold bg-emerald-600 hover:bg-emerald-700">
+                Konfirmasi
+              </Button>
+            </Link>
+          </div>
+        )}
+
         {/* 1. Hero Highlights Carousel with Integrated Partner Status */}
         <HeroHighlights
           partnerMood={partnerMood}
           partnerLoveTank={partnerLoveTank}
         />
 
-        {/* Urgent Hug Notification Banner if Partner sent a hug */}
+        {/* Urgent Hug Notice (Modal Pop-Up Lembut & Sticky Reminder) */}
         {activeHug && activeHug.requester_id !== profile?.id && activeHug.status === "pending" && (
-          <div className="p-3.5 rounded-xl bg-accent/10 border border-accent/30 shadow-xs flex items-center justify-between gap-3 animate-pulse">
-            <div className="flex items-center gap-2.5">
-              <div className="h-8 w-8 rounded-full bg-accent text-white flex items-center justify-center shrink-0">
-                <Heart className="h-4 w-4 fill-white" />
-              </div>
-              <div>
-                <h4 className="font-semibold text-appText text-xs sm:text-sm">
-                  {partnerDisplayName} butuh pelukan hangat
-                </h4>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <Button
-                variant="hug"
-                size="sm"
-                onClick={handleRespondHug}
-                className="gap-1 text-xs"
-              >
-                <Heart className="h-3 w-3 fill-white" />
-                <span>Peluk Balik</span>
-              </Button>
-            </div>
-          </div>
+          <UrgentHugNotice
+            partnerName={partnerDisplayName}
+            partnerAvatarUrl={partner?.avatar_url}
+            onRespondHug={handleRespondHug}
+          />
+        )}
+
+        {/* Celebration Modal: Partner Hugged Back */}
+        {activeHug && activeHug.requester_id === profile?.id && activeHug.status === "acknowledged" && (
+          <HugReceivedModal
+            isOpen={true}
+            partnerName={partnerDisplayName}
+            partnerAvatarUrl={partner?.avatar_url}
+            onComplete={handleCompleteHug}
+          />
         )}
 
         {/* Active Cool-Down Session Banner */}
@@ -135,13 +225,13 @@ export default function HomePage() {
               </div>
               <div>
                 <h4 className="font-semibold text-appText text-xs sm:text-sm">
-                  Sesi Cool-Down Sedang Aktif
+                  Sesi Deep Talk Sedang Aktif
                 </h4>
               </div>
             </div>
             <Link href="/cool-down">
               <Button size="sm" variant="secondary" className="text-xs shrink-0">
-                Masuk Ruang
+                Masuk Sesi
               </Button>
             </Link>
           </div>
@@ -152,68 +242,72 @@ export default function HomePage() {
           <MoodMeter />
         </section>
 
-        {/* 3. Quick Access Minimalist Grid */}
+        {/* 3. Quick Access Minimalist Grid (4 Fitur Berdua) */}
         <section className="pt-1">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            <Link href="/vault" className="group">
-              <Card variant="interactive" className="p-3.5 rounded-xl flex items-center gap-3">
-                <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                  <ImageIcon className="h-4.5 w-4.5" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="font-semibold text-xs text-appText group-hover:text-primary truncate">
-                    Private Vault
-                  </h3>
-                  <p className="text-[11px] text-appText-light truncate">
-                    Galeri & Rahasia
-                  </p>
-                </div>
-              </Card>
-            </Link>
-
-            <Link href="/capsule-bucket" className="group">
-              <Card variant="interactive" className="p-3.5 rounded-xl flex items-center gap-3">
-                <div className="h-9 w-9 rounded-lg bg-accent/20 text-accent flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                  <Sparkles className="h-4.5 w-4.5" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="font-semibold text-xs text-appText group-hover:text-accent truncate">
-                    Impian & Kapsul
-                  </h3>
-                  <p className="text-[11px] text-appText-light truncate">
-                    Masa Depan
-                  </p>
-                </div>
-              </Card>
-            </Link>
-
+            {/* 1. Deep Talk */}
             <Link href="/cool-down" className="group">
               <Card variant="interactive" className="p-3.5 rounded-xl flex items-center gap-3">
-                <div className="h-9 w-9 rounded-lg bg-status-info/10 text-status-info flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                  <MessageSquareHeart className="h-4.5 w-4.5" />
+                <div className="h-9 w-9 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <HeartHandshake className="h-4.5 w-4.5" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="font-semibold text-xs text-appText group-hover:text-status-info truncate">
-                    Cool-Down
+                  <h3 className="font-semibold text-xs text-appText group-hover:text-sky-600 truncate">
+                    Deep Talk
                   </h3>
                   <p className="text-[11px] text-appText-light truncate">
-                    Diskusi Tenang
+                    Hati ke Hati
                   </p>
                 </div>
               </Card>
             </Link>
 
+            {/* 2. Spin Wheel */}
             <Link href="/date-wheel" className="group">
               <Card variant="interactive" className="p-3.5 rounded-xl flex items-center gap-3">
-                <div className="h-9 w-9 rounded-lg bg-secondary/40 text-primary flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <div className="h-9 w-9 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                   <Compass className="h-4.5 w-4.5" />
                 </div>
                 <div className="min-w-0">
-                  <h3 className="font-semibold text-xs text-appText group-hover:text-primary truncate">
-                    Roda Kencan
+                  <h3 className="font-semibold text-xs text-appText group-hover:text-purple-600 truncate">
+                    Spin Wheel
                   </h3>
                   <p className="text-[11px] text-appText-light truncate">
                     Ide Berdua
+                  </p>
+                </div>
+              </Card>
+            </Link>
+
+            {/* 3. Wishlist */}
+            <Link href="/capsule-bucket" className="group">
+              <Card variant="interactive" className="p-3.5 rounded-xl flex items-center gap-3">
+                <div className="h-9 w-9 rounded-lg bg-pink-100 text-pink-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <Sparkles className="h-4.5 w-4.5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-semibold text-xs text-appText group-hover:text-pink-600 truncate">
+                    Wishlist
+                  </h3>
+                  <p className="text-[11px] text-appText-light truncate">
+                    Impian Berdua
+                  </p>
+                </div>
+              </Card>
+            </Link>
+
+            {/* 4. Catatan Kita */}
+            <Link href="/notes" className="group">
+              <Card variant="interactive" className="p-3.5 rounded-xl flex items-center gap-3">
+                <div className="h-9 w-9 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <BookHeart className="h-4.5 w-4.5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-semibold text-xs text-appText group-hover:text-emerald-600 truncate">
+                    Catatan Kita
+                  </h3>
+                  <p className="text-[11px] text-appText-light truncate">
+                    Buku Saku
                   </p>
                 </div>
               </Card>

@@ -275,7 +275,8 @@ export async function createPartnerThread(
 
 export async function reactToPartnerThread(
   threadId: string,
-  reaction: string
+  reaction: string | null,
+  reactionText?: string | null
 ): Promise<PartnerThread> {
   const newStatus = reaction === "🙅" ? "passed" : "in_progress";
 
@@ -283,7 +284,8 @@ export async function reactToPartnerThread(
     const store = getMockStore();
     const thread = (store.threads || []).find((t) => t.id === threadId);
     if (!thread) throw new Error("Thread tidak ditemukan");
-    thread.reaction = reaction;
+    thread.reaction = reaction || null;
+    thread.reaction_text = reactionText?.trim() || null;
     thread.status = newStatus;
     thread.updated_at = new Date().toISOString();
     saveMockStore(store);
@@ -292,13 +294,16 @@ export async function reactToPartnerThread(
   }
 
   const supabase = createClient();
+  const updatePayload: Record<string, unknown> = {
+    reaction: reaction || null,
+    reaction_text: reactionText?.trim() || null,
+    status: newStatus,
+    updated_at: new Date().toISOString(),
+  };
+
   const { data, error } = await supabase
     .from("partner_threads")
-    .update({
-      reaction,
-      status: newStatus,
-      updated_at: new Date().toISOString(),
-    })
+    .update(updatePayload)
     .eq("id", threadId)
     .select()
     .single();

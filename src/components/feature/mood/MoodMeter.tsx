@@ -24,7 +24,6 @@ import {
   ChevronUp,
   TrendingUp,
   BatteryCharging,
-  Sparkles,
   CheckCircle2,
   X,
 } from "lucide-react";
@@ -32,13 +31,7 @@ import { HeartFillIcon } from "@/components/ui/HeartFillIcon";
 import { MoodTrendChart } from "./MoodTrendChart";
 import confetti from "canvas-confetti";
 
-const REACTION_EMOJIS: { emoji: ThreadReaction; label: string }[] = [
-  { emoji: "😍", label: "Mau banget" },
-  { emoji: "🥺", label: "Terharu" },
-  { emoji: "🤭", label: "Gemes" },
-  { emoji: "🫶", label: "Makasih" },
-  { emoji: "🙅", label: "Tidak sekarang" },
-];
+const REACTION_EMOJIS: ThreadReaction[] = ["😍", "🥹", "😳", "😤", "😡"];
 
 export const MoodMeter: React.FC = () => {
   const { couple, profile, partnerDisplayName } = useAuth();
@@ -56,6 +49,8 @@ export const MoodMeter: React.FC = () => {
   // Partner Thread State (Incoming Reply & Recovery)
   const [thread, setThread] = useState<PartnerThread | null>(null);
   const [isReacting, setIsReacting] = useState(false);
+  const [selectedReactionEmoji, setSelectedReactionEmoji] = useState<ThreadReaction | null>(null);
+  const [reactionReplyText, setReactionReplyText] = useState("");
   const [isBoostingOpen, setIsBoostingOpen] = useState(false);
   const [boostAmount, setBoostAmount] = useState<number>(20);
   const [isSavingBoost, setIsSavingBoost] = useState(false);
@@ -105,17 +100,25 @@ export const MoodMeter: React.FC = () => {
     };
   }, [loadThread, loadData]);
 
-  const handleReact = async (reaction: ThreadReaction) => {
+  const handleSendReaction = async () => {
     if (!thread) return;
+    if (!selectedReactionEmoji && !reactionReplyText.trim()) return;
+
     setIsReacting(true);
     try {
-      const updated = await reactToPartnerThread(thread.id, reaction);
+      const updated = await reactToPartnerThread(
+        thread.id,
+        selectedReactionEmoji,
+        reactionReplyText.trim() || null
+      );
       setThread(updated);
-      if (reaction === "🙅") {
-        toast.info("Kamu memilih tidak sekarang. Thread selesai.");
-      } else {
-        toast.success(`Reaksi ${reaction} terkirim ke ${partnerDisplayName}!`);
-      }
+      setSelectedReactionEmoji(null);
+      setReactionReplyText("");
+      toast.success(
+        selectedReactionEmoji
+          ? `Reaksi ${selectedReactionEmoji} terkirim ke ${partnerDisplayName}!`
+          : `Balasan terkirim ke ${partnerDisplayName}!`
+      );
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Gagal mengirim reaksi";
       toast.error(msg);
@@ -234,15 +237,9 @@ export const MoodMeter: React.FC = () => {
     return (
       <div className="p-3 sm:p-3.5 rounded-2xl bg-gradient-to-br from-accent/10 via-surface to-accent/5 border border-accent/25 shadow-2xs space-y-2.5">
         <div className="flex items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-1.5 font-bold text-appText">
-            <Sparkles className="h-4 w-4 text-accent shrink-0" />
-            <span className="truncate">Perhatian dari {partnerDisplayName}</span>
+          <div className="font-medium text-appText-light truncate">
+            <span>Balasan dari {partnerDisplayName}</span>
           </div>
-          {incomingThread.status === "open" && (
-            <span className="text-[10px] text-accent font-semibold bg-accent/10 px-2 py-0.5 rounded-full border border-accent/20">
-              Pilih Reaksi
-            </span>
-          )}
           {incomingThread.status === "in_progress" && (
             <span className="text-[10px] text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
               Menunggu Aksi Selesai
@@ -256,42 +253,58 @@ export const MoodMeter: React.FC = () => {
         </div>
 
         {/* Message bubble from partner */}
-        <div className="p-2.5 rounded-xl bg-surface/90 border border-border/60 text-xs text-appText shadow-2xs space-y-1">
-          <span className="text-[10px] text-appText-light font-medium block">
-            {partnerDisplayName} membalas statusmu:
-          </span>
+        <div className="p-2.5 rounded-xl bg-surface/90 border border-border/60 text-xs text-appText shadow-2xs">
           <p className="font-medium italic break-words text-appText">
             &ldquo;{incomingThread.reply_text}&rdquo;
           </p>
         </div>
 
-        {/* Status: Open (Choose reaction emoji) */}
+        {/* Status: Open (Choose reaction emoji + optional text) */}
         {incomingThread.status === "open" && (
-          <div className="space-y-1.5 pt-0.5">
-            <span className="text-[11px] font-semibold text-appText-light block">
-              Pilih reaksimu:
-            </span>
+          <div className="space-y-2 pt-0.5" onClick={(e) => e.stopPropagation()}>
             <div className="grid grid-cols-5 gap-1.5">
-              {REACTION_EMOJIS.map(({ emoji, label }) => (
+              {REACTION_EMOJIS.map((emoji) => (
                 <button
                   key={emoji}
                   type="button"
                   disabled={isReacting}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleReact(emoji);
-                  }}
-                  className="p-1.5 sm:p-2 rounded-xl bg-surface border border-border/80 hover:border-accent hover:bg-accent/10 active:scale-95 transition-all text-center shadow-2xs group flex flex-col items-center justify-center gap-0.5"
+                  onClick={() =>
+                    setSelectedReactionEmoji(
+                      selectedReactionEmoji === emoji ? null : (emoji as ThreadReaction)
+                    )
+                  }
+                  className={`py-2 sm:py-2.5 rounded-xl border active:scale-95 transition-all text-center shadow-2xs flex items-center justify-center group ${
+                    selectedReactionEmoji === emoji
+                      ? "border-accent bg-accent/10"
+                      : "bg-surface border-border/80 hover:border-accent hover:bg-accent/10"
+                  }`}
                 >
-                  <span className="text-xl transition-transform group-hover:scale-115">
+                  <span className="text-xl sm:text-2xl transition-transform group-hover:scale-115">
                     {emoji}
-                  </span>
-                  <span className="text-[9px] sm:text-[10px] text-appText-light group-hover:text-appText truncate w-full font-medium">
-                    {label}
                   </span>
                 </button>
               ))}
             </div>
+
+            <input
+              type="text"
+              value={reactionReplyText}
+              onChange={(e) => setReactionReplyText(e.target.value)}
+              placeholder="Tambah pesan (opsional)..."
+              className="w-full bg-surface-muted/60 border border-border/80 rounded-xl px-3 py-1.5 text-xs text-appText focus:outline-hidden focus:ring-1 focus:ring-primary placeholder:text-appText-light/60"
+            />
+
+            <Button
+              type="button"
+              size="sm"
+              variant="primary"
+              onClick={handleSendReaction}
+              isLoading={isReacting}
+              disabled={!selectedReactionEmoji && !reactionReplyText.trim()}
+              className="w-full text-xs h-8"
+            >
+              Kirim
+            </Button>
           </div>
         )}
 
@@ -335,9 +348,9 @@ export const MoodMeter: React.FC = () => {
                 <div className="relative py-1">
                   <input
                     type="range"
-                    min="5"
+                    min="1"
                     max={maxBoost}
-                    step="5"
+                    step="1"
                     value={effectiveBoost}
                     onChange={(e) => setBoostAmount(Number(e.target.value))}
                     style={{

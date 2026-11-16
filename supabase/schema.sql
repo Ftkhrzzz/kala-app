@@ -156,6 +156,7 @@ CREATE TABLE IF NOT EXISTS public.partner_threads (
     receiver_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     reply_text TEXT NOT NULL,
     reaction TEXT,
+    reaction_text TEXT,
     status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'in_progress', 'passed', 'completed')),
     boost_amount INTEGER,
     created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
@@ -526,5 +527,136 @@ USING (
     bucket_id = 'hidden_vault' AND
     public.is_couple_member((storage.foldername(name))[1]::uuid)
 );
+
+-- ==============================================================================
+-- 13. COUPLE STORIES & POSTS (FEED)
+-- ==============================================================================
+
+CREATE TABLE IF NOT EXISTS public.couple_stories (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    media_url TEXT NOT NULL,
+    media_type TEXT NOT NULL DEFAULT 'image' CHECK (media_type IN ('image', 'video')),
+    caption TEXT,
+    reactions JSONB DEFAULT '[]'::jsonb,
+    created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
+    expires_at TIMESTAMPTZ DEFAULT (timezone('utc'::text, now()) + interval '24 hours') NOT NULL
+);
+
+ALTER TABLE public.couple_stories ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Couple members can access stories"
+ON public.couple_stories FOR ALL
+TO authenticated
+USING (public.is_couple_member(couple_id))
+WITH CHECK (public.is_couple_member(couple_id));
+
+CREATE TABLE IF NOT EXISTS public.couple_posts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
+    author_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    caption TEXT NOT NULL,
+    media_url TEXT,
+    likes JSONB DEFAULT '[]'::jsonb,
+    comments JSONB DEFAULT '[]'::jsonb,
+    moment_date DATE DEFAULT CURRENT_DATE,
+    created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE public.couple_posts ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Couple members can access posts"
+ON public.couple_posts FOR ALL
+TO authenticated
+USING (public.is_couple_member(couple_id))
+WITH CHECK (public.is_couple_member(couple_id));
+
+-- 15. COUPLE PLEDGES TABLE (Janji & Batasan)
+CREATE TABLE IF NOT EXISTS public.couple_pledges (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
+    created_by_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    pledge_text TEXT NOT NULL,
+    penalty_description TEXT NOT NULL,
+    penalty_amount NUMERIC,
+    is_active BOOLEAN DEFAULT TRUE NOT NULL,
+    delete_requested_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    delete_requested_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE public.couple_pledges ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Couple members can access pledges"
+ON public.couple_pledges FOR ALL
+TO authenticated
+USING (public.is_couple_member(couple_id))
+WITH CHECK (public.is_couple_member(couple_id));
+
+-- 16. PLEDGE INVOICES TABLE (Tagihan Denda Pelanggaran)
+CREATE TABLE IF NOT EXISTS public.pledge_invoices (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
+    pledge_id UUID NOT NULL REFERENCES public.couple_pledges(id) ON DELETE CASCADE,
+    pledge_text TEXT NOT NULL,
+    issuer_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    target_user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    amount NUMERIC NOT NULL,
+    note TEXT,
+    status TEXT NOT NULL DEFAULT 'unpaid' CHECK (status IN ('unpaid', 'claimed', 'paid')),
+    created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
+    paid_at TIMESTAMPTZ
+);
+
+ALTER TABLE public.pledge_invoices ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Couple members can access pledge invoices"
+ON public.pledge_invoices FOR ALL
+TO authenticated
+USING (public.is_couple_member(couple_id))
+WITH CHECK (public.is_couple_member(couple_id));
+
+-- 17. COUPLE PREFERENCES TABLE (Catatan Sikap & Harapan Berdua)
+CREATE TABLE IF NOT EXISTS public.couple_preferences (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    category TEXT NOT NULL DEFAULT 'personal' CHECK (category IN ('personal', 'partner')),
+    type TEXT NOT NULL CHECK (type IN ('like', 'dislike')),
+    text TEXT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE public.couple_preferences ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Couple members can access preferences"
+ON public.couple_preferences FOR ALL
+TO authenticated
+USING (public.is_couple_member(couple_id))
+WITH CHECK (public.is_couple_member(couple_id));
+
+-- 18. PARTNER NOTES TABLE (Catatan Bebas / Notepad tentang Pasangan)
+CREATE TABLE IF NOT EXISTS public.partner_notes (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    content TEXT NOT NULL DEFAULT '',
+    updated_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
+    CONSTRAINT unique_user_partner_note UNIQUE (couple_id, user_id)
+);
+
+ALTER TABLE public.partner_notes ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can access their own partner note"
+ON public.partner_notes FOR ALL
+TO authenticated
+USING (auth.uid() = user_id)
+WITH CHECK (auth.uid() = user_id);
+
+
+
+
 
 

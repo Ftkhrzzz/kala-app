@@ -1,6 +1,27 @@
 import { createClient } from "@/lib/supabase/client";
-import { CoolDownSession, ReconciliationLog } from "@/types/database";
+import { CoolDownSession, ReconciliationLog, StructuredCoolDownData } from "@/types/database";
 import { isMockMode, getMockStore, saveMockStore, getCurrentMockProfile } from "@/lib/mockData";
+
+export function parseCoolDownData(notes: string | null): StructuredCoolDownData {
+  if (!notes) {
+    return { perspectives: {}, acknowledgments: {}, solutions: {}, compromises: {}, signatures: {} };
+  }
+  try {
+    const parsed = JSON.parse(notes);
+    if (parsed && typeof parsed === "object") {
+      return {
+        perspectives: parsed.perspectives || {},
+        acknowledgments: parsed.acknowledgments || {},
+        solutions: parsed.solutions || {},
+        compromises: parsed.compromises || {},
+        signatures: parsed.signatures || {},
+      };
+    }
+  } catch {
+    // legacy fallback
+  }
+  return { perspectives: {}, acknowledgments: {}, solutions: {}, compromises: {}, signatures: {} };
+}
 
 export async function getActiveSession(coupleId: string): Promise<CoolDownSession | null> {
   if (isMockMode()) {
@@ -92,6 +113,32 @@ export async function updateSharedNotes(
     .eq("id", sessionId);
 
   if (error) throw new Error(error.message);
+}
+
+export async function updateStructuredData(
+  sessionId: string,
+  data: StructuredCoolDownData
+): Promise<void> {
+  const serialized = JSON.stringify(data);
+  await updateSharedNotes(sessionId, serialized);
+}
+
+export async function cancelCoolDownSession(sessionId: string, coupleId: string): Promise<void> {
+  if (isMockMode()) {
+    const store = getMockStore();
+    store.cooldownSessions = store.cooldownSessions.filter((s) => s.id !== sessionId);
+    saveMockStore(store);
+    return;
+  }
+  const supabase = createClient();
+  await supabase
+    .from("cool_down_sessions")
+    .update({ status: "cancelled", end_time: new Date().toISOString() })
+    .eq("id", sessionId);
+  await supabase
+    .from("couples")
+    .update({ active_cooldown_session_id: null })
+    .eq("id", coupleId);
 }
 
 export async function resolveCoolDownSession(

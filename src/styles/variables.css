@@ -1,11 +1,19 @@
 :root {
   --color-primary: #6B46C1;
+  --color-primary-hover: #553C9A;
+  --color-primary-light: #E9D8FD;
+  --color-primary-dark: #44337A;
   --color-secondary: #D4C9EC;
+  --color-secondary-hover: #B794F4;
+  --color-secondary-light: #FAF5FF;
   --color-accent: #FF7B9C;
-  --color-text: #2D3748;
-  --color-text-light: #718096;
-  --color-background: #F7FAFC;
+  --color-accent-hover: #F65B82;
+  --color-accent-light: #FFE3EC;
+  --color-text: #1E293B;
+  --color-text-light: #64748B;
+  --color-background: #F8FAFC;
   --color-surface: #FFFFFF;
+  --color-surface-muted: #F1F5F9;
   --color-border: #E2E8F0;
   --color-success: #48BB78;
   --color-warning: #ECC94B;
@@ -37,3 +45,11 @@
   --font-button: 16px;
 }
 
+.dark {
+  --color-text: #F8FAFC;
+  --color-text-light: #94A3B8;
+  --color-background: #0F172A;
+  --color-surface: #1E293B;
+  --color-surface-muted: #334155;
+  --color-border: #334155;
+}

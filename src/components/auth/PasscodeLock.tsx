@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/context/AuthContext";
+import { useCustomization } from "@/context/CustomizationContext";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Lock, Delete, KeyRound, Heart } from "lucide-react";
@@ -9,6 +10,7 @@ import { useToast } from "@/components/ui/Toast";
 
 export const PasscodeLock: React.FC<{ onSuccess?: () => void }> = ({ onSuccess }) => {
   const { profile, unlockWithPasscode, unlockWithTextKey, signOut } = useAuth();
+  const { customization } = useCustomization();
   const [digits, setDigits] = useState<string[]>([]);
   const [isVerifying, setIsVerifying] = useState(false);
   const [isShaking, setIsShaking] = useState(false);
@@ -91,7 +93,7 @@ export const PasscodeLock: React.FC<{ onSuccess?: () => void }> = ({ onSuccess }
         <div className="h-16 w-16 rounded-full bg-primary/10 flex items-center justify-center text-primary mb-4 shadow-sm">
           <Lock className="h-8 w-8" />
         </div>
-        <h1 className="text-xl font-semibold text-appText">Ruang Privat Kala</h1>
+        <h1 className="text-xl font-semibold text-appText">Ruang Privat {customization.appName || "Kala"}</h1>
         <p className="text-sm text-appText-light mt-1">
           {profile?.username ? `Hai, ${profile.username}. Masukkan 6-digit Passcode:` : "Masukkan 6-digit Passcode Anda:"}
         </p>
@@ -200,7 +202,7 @@ export const PasscodeLock: React.FC<{ onSuccess?: () => void }> = ({ onSuccess }
           Keluar Akun
         </button>
         <span className="flex items-center gap-1">
-          <Heart className="h-3.5 w-3.5 text-accent fill-accent" /> Kala Safe Space
+          <Heart className="h-3.5 w-3.5 text-accent fill-accent" /> {customization.appName || "Kala"} Safe Space
         </span>
       </div>
     </div>

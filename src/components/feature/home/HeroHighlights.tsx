@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { VaultItem, MoodEntry, LoveTankEntry, PartnerThread } from "@/types/database";
+import { VaultItem, MoodEntry, LoveTankEntry, PartnerThread, CoupleStory } from "@/types/database";
 import {
   getHighlightVaultItems,
   getVaultItems,
@@ -11,9 +11,11 @@ import {
   getPublicMediaUrl,
 } from "@/services/vault";
 import { getTodayPartnerThread, createPartnerThread } from "@/services/mood";
+import { getActiveStories } from "@/services/feed";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { HeartFillIcon } from "@/components/ui/HeartFillIcon";
+import { StoryViewerModal } from "@/components/feature/feed/StoryViewerModal";
 import {
   Sparkles,
   ChevronLeft,
@@ -49,10 +51,31 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const toast = useToast();
 
+  // Story state (Cerita Pasangan)
+  const [partnerStories, setPartnerStories] = useState<CoupleStory[]>([]);
+  const [storyViewerOpen, setStoryViewerOpen] = useState(false);
+
   const [thread, setThread] = useState<PartnerThread | null>(null);
   const [isReplying, setIsReplying] = useState(false);
   const [replyText, setReplyText] = useState("");
   const [isSubmittingReply, setIsSubmittingReply] = useState(false);
+
+  const loadPartnerStories = useCallback(async () => {
+    if (!couple?.id || !partner?.id) return;
+    try {
+      const all = await getActiveStories(couple.id);
+      setPartnerStories(all.filter((s) => s.user_id === partner.id));
+    } catch {
+      // silent
+    }
+  }, [couple?.id, partner?.id]);
+
+  useEffect(() => {
+    loadPartnerStories();
+    const handler = () => loadPartnerStories();
+    window.addEventListener("kala_feed_updated", handler);
+    return () => window.removeEventListener("kala_feed_updated", handler);
+  }, [loadPartnerStories]);
 
   const loadThread = useCallback(async () => {
     if (!couple?.id) return;
@@ -334,19 +357,24 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
           <div className="flex items-center justify-between gap-3">
             {/* Left: Avatar & Name */}
             <div className="flex items-center gap-2.5 min-w-0">
+              {/* Avatar pasangan dengan story ring */}
               <div className="relative shrink-0">
-                <div className="h-10 w-10 rounded-full overflow-hidden bg-primary/10 border border-border flex items-center justify-center font-bold text-sm text-primary">
-                  {partner.avatar_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={partner.avatar_url}
-                      alt={partnerDisplayName}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <span>{partner.username?.charAt(0).toUpperCase()}</span>
-                  )}
-                </div>
+                <button
+                  onClick={() => partnerStories.length > 0 && setStoryViewerOpen(true)}
+                  disabled={partnerStories.length === 0}
+                  className={`block rounded-full transition-transform active:scale-95 ${partnerStories.length > 0 ? "cursor-pointer" : "cursor-default"}`}
+                >
+                  <div className={`rounded-full p-0.5 ${partnerStories.length > 0 ? "bg-gradient-to-br from-primary to-accent" : "bg-transparent"}`}>
+                    <div className={`h-10 w-10 rounded-full overflow-hidden flex items-center justify-center font-bold text-sm text-primary ${partnerStories.length > 0 ? "bg-surface border-0" : "bg-primary/10 border border-border"}`}>
+                      {partner.avatar_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={partner.avatar_url} alt={partnerDisplayName} className="h-full w-full object-cover" />
+                      ) : (
+                        <span>{partner.username?.charAt(0).toUpperCase()}</span>
+                      )}
+                    </div>
+                  </div>
+                </button>
                 <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-status-success border-2 border-surface"></span>
               </div>
 
@@ -419,15 +447,22 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
               </p>
 
               {thread.reaction && (
-                <div className="pt-0.5 flex items-center justify-between text-[11px]">
-                  <span className="text-appText-light">
-                    Reaksi {partnerDisplayName}:{" "}
-                    <span className="text-sm font-normal">{thread.reaction}</span>
-                  </span>
-                  {thread.status === "in_progress" && (
-                    <span className="text-[10px] text-accent font-medium">
-                      Lakukan aksi lalu tunggu konfirmasi ✨
+                <div className="pt-0.5 space-y-1 text-[11px]">
+                  <div className="flex items-center justify-between">
+                    <span className="text-appText-light">
+                      Reaksi {partnerDisplayName}:{" "}
+                      <span className="text-sm font-normal">{thread.reaction}</span>
                     </span>
+                    {thread.status === "in_progress" && (
+                      <span className="text-[10px] text-accent font-medium">
+                        Lakukan aksi ✨
+                      </span>
+                    )}
+                  </div>
+                  {thread.reaction_text && (
+                    <p className="italic text-appText/80 bg-surface/80 p-1.5 rounded-lg border border-border/50 break-words">
+                      &ldquo;{thread.reaction_text}&rdquo;
+                    </p>
                   )}
                 </div>
               )}
@@ -626,6 +661,18 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Story Viewer — terbuka saat avatar pasangan diklik */}
+      {storyViewerOpen && partnerStories.length > 0 && (
+        <StoryViewerModal
+          isOpen={storyViewerOpen}
+          stories={partnerStories}
+          initialIndex={0}
+          onClose={() => setStoryViewerOpen(false)}
+          authorName={partnerDisplayName || partner?.username || "Pasangan"}
+          authorAvatar={partner?.avatar_url ?? null}
+        />
       )}
     </div>
   );

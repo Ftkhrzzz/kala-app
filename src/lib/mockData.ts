@@ -1,4 +1,4 @@
-import { Profile, Couple, MoodEntry, LoveTankEntry, PartnerThread, HugRequest, CoolDownSession, ReconciliationLog, DateWheelOption, TimeCapsule, BucketListItem, VaultFolder, VaultItem } from "@/types/database";
+import { Profile, Couple, MoodEntry, LoveTankEntry, PartnerThread, HugRequest, CoolDownSession, ReconciliationLog, DateWheelOption, TimeCapsule, BucketListItem, VaultFolder, VaultItem, CoupleStory, CouplePost, CouplePledge, PledgeInvoice, CouplePreference } from "@/types/database";
 
 export const MOCK_USER: Profile = {
   id: "mock-user-1",
@@ -120,6 +120,12 @@ interface MockStore {
   bucketList: BucketListItem[];
   vaultFolders: VaultFolder[];
   vaultItems: VaultItem[];
+  stories?: CoupleStory[];
+  posts?: CouplePost[];
+  pledges?: CouplePledge[];
+  pledgeInvoices?: PledgeInvoice[];
+  preferences?: CouplePreference[];
+  partnerNotes?: { [userId: string]: string };
 }
 
 export function initMockStorage(): void {
@@ -200,6 +206,42 @@ export function initMockStorage(): void {
         agreement_text: "Sepakat untuk selalu meluangkan waktu 15 menit sebelum tidur untuk deep talk tanpa membuka gadget.",
         resolved_by_id: MOCK_USER.id,
         created_at: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+    ],
+    pledges: [
+      {
+        id: "pledge-1",
+        couple_id: MOCK_COUPLE.id,
+        created_by_id: MOCK_USER.id,
+        pledge_text: "Tidak akan selingkuh dalam bentuk apapun",
+        penalty_description: "Denda Rp 500.000 ke yang disakiti",
+        penalty_amount: 500000,
+        is_active: true,
+        created_at: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+      {
+        id: "pledge-2",
+        couple_id: MOCK_COUPLE.id,
+        created_by_id: MOCK_PARTNER.id,
+        pledge_text: "Tidak bohong soal lokasi atau keberadaan",
+        penalty_description: "Denda Rp 100.000 + wajib cerita jujur",
+        penalty_amount: 100000,
+        is_active: true,
+        created_at: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+    ],
+    pledgeInvoices: [
+      {
+        id: "inv-1",
+        couple_id: MOCK_COUPLE.id,
+        pledge_id: "pledge-1",
+        pledge_text: "Tidak akan selingkuh dalam bentuk apapun",
+        issuer_id: MOCK_USER.id,
+        target_user_id: MOCK_PARTNER.id,
+        amount: 500000,
+        note: "Pelanggaran chat rahasia",
+        status: "unpaid",
+        created_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
       },
     ],
     dateWheelOptions: [
@@ -296,6 +338,202 @@ export function initMockStorage(): void {
         created_at: now.toISOString(),
       },
     ],
+    stories: [
+      {
+        id: "story-1",
+        couple_id: MOCK_COUPLE.id,
+        user_id: MOCK_PARTNER.id,
+        media_url: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=800&q=80",
+        media_type: "image",
+        caption: "Kangen banget sama kamu hari ini ✨",
+        reactions: [
+          {
+            id: "sr-1",
+            user_id: MOCK_USER.id,
+            reaction: "🥰",
+            text: "Kangen juga sayangg!",
+            created_at: now.toISOString(),
+          },
+        ],
+        created_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(), // 2 jam lalu
+        expires_at: new Date(Date.now() + 22 * 60 * 60 * 1000).toISOString(),
+      },
+    ],
+    posts: [
+      {
+        id: "post-1",
+        couple_id: MOCK_COUPLE.id,
+        author_id: MOCK_PARTNER.id,
+        caption: "Terima kasih udah selalu ada buat aku, nemenin di hari-hari yang capek. Happy with you selalu ❤️",
+        media_url: "https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=800&q=80",
+        likes: [MOCK_USER.id],
+        comments: [
+          {
+            id: "cmt-1",
+            post_id: "post-1",
+            user_id: MOCK_USER.id,
+            content: "Sama-sama sayangg, apapun buat kamu ❤️",
+            created_at: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
+          },
+        ],
+        moment_date: new Date().toISOString().split("T")[0],
+        created_at: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
+        updated_at: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
+      },
+    ],
+    preferences: [
+      // Kamu - Pribadi & Alergi
+      {
+        id: "pref-1",
+        couple_id: MOCK_COUPLE.id,
+        user_id: MOCK_USER.id,
+        category: "personal",
+        type: "like",
+        text: "Kopi susu gula aren dingin pas sore-sore",
+        created_at: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+      {
+        id: "pref-2",
+        couple_id: MOCK_COUPLE.id,
+        user_id: MOCK_USER.id,
+        category: "personal",
+        type: "like",
+        text: "Mie ayam kuah kental banyak bawang goreng",
+        created_at: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+      {
+        id: "pref-3",
+        couple_id: MOCK_COUPLE.id,
+        user_id: MOCK_USER.id,
+        category: "personal",
+        type: "dislike",
+        text: "Alergi udang & seafood tertentu (bikin gatal-gatal)",
+        created_at: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+      {
+        id: "pref-4",
+        couple_id: MOCK_COUPLE.id,
+        user_id: MOCK_USER.id,
+        category: "personal",
+        type: "dislike",
+        text: "Gasuka sayur pare dan makanan yang pahit",
+        created_at: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+      // Kamu - Sikap & Perlakuan
+      {
+        id: "pref-5",
+        couple_id: MOCK_COUPLE.id,
+        user_id: MOCK_USER.id,
+        category: "partner",
+        type: "like",
+        text: "Dielus kepalanya pas lagi capek atau ngantuk",
+        created_at: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+      {
+        id: "pref-6",
+        couple_id: MOCK_COUPLE.id,
+        user_id: MOCK_USER.id,
+        category: "partner",
+        type: "dislike",
+        text: "Dibalas chat cuma huruf 'Y' doang",
+        created_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+      {
+        id: "pref-7",
+        couple_id: MOCK_COUPLE.id,
+        user_id: MOCK_USER.id,
+        category: "partner",
+        type: "dislike",
+        text: "Ditinggal tidur pas lagi ngobrolin hal penting",
+        created_at: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+      // Aisha (Partner) - Pribadi & Alergi
+      {
+        id: "pref-8",
+        couple_id: MOCK_COUPLE.id,
+        user_id: MOCK_PARTNER.id,
+        category: "personal",
+        type: "like",
+        text: "Matcha latte less sugar & es krim dark chocolate",
+        created_at: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+      {
+        id: "pref-9",
+        couple_id: MOCK_COUPLE.id,
+        user_id: MOCK_PARTNER.id,
+        category: "personal",
+        type: "dislike",
+        text: "Alergi debu & bulu kucing tertentu",
+        created_at: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+      {
+        id: "pref-10",
+        couple_id: MOCK_COUPLE.id,
+        user_id: MOCK_PARTNER.id,
+        category: "personal",
+        type: "dislike",
+        text: "Gasuka makanan terlalu pedas (asam lambung sensitif)",
+        created_at: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+      // Aisha (Partner) - Sikap & Perlakuan
+      {
+        id: "pref-11",
+        couple_id: MOCK_COUPLE.id,
+        user_id: MOCK_PARTNER.id,
+        category: "partner",
+        type: "like",
+        text: "Dipeluk erat pas lagi bad mood atau pms",
+        created_at: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+      {
+        id: "pref-12",
+        couple_id: MOCK_COUPLE.id,
+        user_id: MOCK_PARTNER.id,
+        category: "partner",
+        type: "like",
+        text: "Dikasih kabar singkat sebelum pergi nongkrong",
+        created_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+      {
+        id: "pref-13",
+        couple_id: MOCK_COUPLE.id,
+        user_id: MOCK_PARTNER.id,
+        category: "partner",
+        type: "dislike",
+        text: "Dibanding-bandingkan dengan orang lain",
+        created_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+    ],
+    partnerNotes: {
+      [MOCK_USER.id]: `Ukuran sepatu: 37-38
+Ukuran baju: S - M
+Warna favorit: Sage green & baby blue
+
+Makanan & Minuman:
+- Suka matcha latte less sugar & dark chocolate
+- Suka mie ayam kuah kental banyak bawang goreng
+- Pantangan: gasuka seledri & sayur pare
+
+Alergi & Sensitivitas:
+- Alergi debu & bulu kucing tertentu
+- Lambung sensitif: gabisa makanan yang kelewat pedas
+
+Catatan kecil:
+- Kalau lagi capek atau bad mood, suka dibeliin es krim cokelat`,
+      [MOCK_PARTNER.id]: `Ukuran kemeja: L
+Ukuran sepatu: 42
+
+Favorit:
+- Kopi susu gula aren dingin pas sore-sore
+- Nasi goreng pedas sedang pake telur ceplok
+
+Alergi & Pantangan:
+- Alergi udang & seafood tertentu (bikin gatal)
+- Gasuka makanan yang terlalu manis bikin enek
+
+Catatan:
+- Kalau lagi pusing atau ngantuk suka dielus kepalanya`,
+    },
   };
 
   localStorage.setItem("kala_mock_data", JSON.stringify(initialStore));
@@ -315,6 +553,12 @@ export function getMockStore(): MockStore {
       bucketList: [],
       vaultFolders: [],
       vaultItems: [],
+      stories: [],
+      posts: [],
+      pledges: [],
+      pledgeInvoices: [],
+      preferences: [],
+      partnerNotes: {},
     };
   }
   const raw = localStorage.getItem("kala_mock_data");
@@ -322,11 +566,35 @@ export function getMockStore(): MockStore {
     initMockStorage();
     const stored = JSON.parse(localStorage.getItem("kala_mock_data")!);
     if (!stored.threads) stored.threads = [];
+    if (!stored.stories) stored.stories = [];
+    if (!stored.posts) stored.posts = [];
+    if (!stored.pledges) stored.pledges = [];
+    if (!stored.pledgeInvoices) stored.pledgeInvoices = [];
+    if (!stored.preferences) stored.preferences = [];
+    if (!stored.partnerNotes) stored.partnerNotes = {};
     return stored;
   }
   const parsed = JSON.parse(raw);
   if (!parsed.threads) {
     parsed.threads = [];
+  }
+  if (!parsed.stories) {
+    parsed.stories = [];
+  }
+  if (!parsed.posts) {
+    parsed.posts = [];
+  }
+  if (!parsed.pledges) {
+    parsed.pledges = [];
+  }
+  if (!parsed.pledgeInvoices) {
+    parsed.pledgeInvoices = [];
+  }
+  if (!parsed.preferences) {
+    parsed.preferences = [];
+  }
+  if (!parsed.partnerNotes) {
+    parsed.partnerNotes = {};
   }
   return parsed;
 }
