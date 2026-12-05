@@ -33,6 +33,7 @@ const config: Config = {
         },
         surface: {
           DEFAULT: "var(--color-surface, #FFFFFF)",
+          solid: "var(--color-surface-solid, #FFFFFF)",
           muted: "var(--color-surface-muted, #F1F5F9)",
         },
         background: "var(--color-background, #F7FAFC)",

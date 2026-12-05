@@ -74,6 +74,7 @@ export function applyCustomizationToDOM(c: AppCustomization) {
     case "dark":
       root.style.setProperty("--color-background", "#0F172A");
       root.style.setProperty("--color-surface", "#1E293B");
+      root.style.setProperty("--color-surface-solid", "#1E293B");
       root.style.setProperty("--color-surface-muted", "#334155");
       root.style.setProperty("--color-text", "#F8FAFC");
       root.style.setProperty("--color-text-light", "#94A3B8");
@@ -83,6 +84,7 @@ export function applyCustomizationToDOM(c: AppCustomization) {
       if (c.isWallpaperDark) {
         root.style.setProperty("--color-background", "transparent");
         root.style.setProperty("--color-surface", "rgba(15, 23, 42, 0.75)");
+        root.style.setProperty("--color-surface-solid", "#1E293B");
         root.style.setProperty("--color-surface-muted", "rgba(30, 41, 59, 0.65)");
         root.style.setProperty("--color-text", "#F8FAFC");
         root.style.setProperty("--color-text-light", "#94A3B8");
@@ -90,6 +92,7 @@ export function applyCustomizationToDOM(c: AppCustomization) {
       } else {
         root.style.setProperty("--color-background", "transparent");
         root.style.setProperty("--color-surface", "rgba(255, 255, 255, 0.78)");
+        root.style.setProperty("--color-surface-solid", "#FFFFFF");
         root.style.setProperty("--color-surface-muted", "rgba(241, 245, 249, 0.72)");
         root.style.setProperty("--color-text", "#0F172A");
         root.style.setProperty("--color-text-light", "#475569");
@@ -103,6 +106,7 @@ export function applyCustomizationToDOM(c: AppCustomization) {
     default:
       root.style.setProperty("--color-background", "#F8FAFC");
       root.style.setProperty("--color-surface", "#FFFFFF");
+      root.style.setProperty("--color-surface-solid", "#FFFFFF");
       root.style.setProperty("--color-surface-muted", "#F1F5F9");
       root.style.setProperty("--color-text", "#1E293B");
       root.style.setProperty("--color-text-light", "#64748B");

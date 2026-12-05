@@ -145,7 +145,10 @@ export const BottomNav: React.FC = () => {
   };
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 bg-surface/95 backdrop-blur-md border-t border-border shadow-card pb-safe">
+    <nav
+      className="relative shrink-0 z-40 w-full border-t border-slate-200 dark:border-slate-700 shadow-card pb-safe transition-colors"
+      style={{ backgroundColor: "var(--color-surface-solid, #FFFFFF)" }}
+    >
       <div className="max-w-md mx-auto flex items-center justify-around px-3 py-1 relative">
         {/* 1. Beranda */}
         <Link
@@ -188,13 +191,14 @@ export const BottomNav: React.FC = () => {
           {/* Main Solid Floating Button with crisp surface cutout border */}
           <div
             className={cn(
-              "w-full h-full rounded-full flex items-center justify-center border-[3px] border-surface shadow-lg transition-all duration-300",
+              "w-full h-full rounded-full flex items-center justify-center border-[3px] shadow-lg transition-all duration-300",
               hugSentAnim
                 ? "bg-gradient-to-tr from-accent to-pink-600 scale-105 shadow-accent/40"
                 : isHugPulsing
                 ? "bg-gradient-to-tr from-rose-500 via-pink-500 to-accent shadow-rose-500/40"
                 : "bg-gradient-to-tr from-primary via-primary/95 to-accent shadow-primary/30 hover:scale-105"
             )}
+            style={{ borderColor: "var(--color-surface-solid, #FFFFFF)" }}
           >
             <Heart className="w-[22px] h-[22px] fill-white text-white stroke-white stroke-[1.5] shrink-0 drop-shadow-xs" />
           </div>

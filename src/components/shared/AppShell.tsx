@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useRef, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useCustomization } from "@/context/CustomizationContext";
 import { PasscodeLock } from "@/components/auth/PasscodeLock";
@@ -14,6 +14,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const { customization } = useCustomization();
   const router = useRouter();
   const pathname = usePathname();
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+    }
+  }, [pathname]);
 
   const isAuthRoute = pathname === "/login" || pathname === "/register";
 
@@ -48,18 +55,20 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const isWallpaper = customization.bgMode === "image" && Boolean(customization.customBgImage);
 
   return (
-    <div className={`min-h-screen flex flex-col relative ${isWallpaper ? "bg-transparent" : "bg-background"}`}>
+    <div className={`h-[100dvh] w-full overflow-hidden flex flex-col relative ${isWallpaper ? "bg-transparent" : "bg-background"}`}>
       {isWallpaper && (
         <div
           className="fixed inset-0 pointer-events-none z-0 bg-cover bg-center bg-no-repeat transition-all duration-300"
           style={{ backgroundImage: `url("${customization.customBgImage}")` }}
         />
       )}
-      <div className="relative z-10 flex flex-col min-h-screen">
+      <div className="relative z-10 flex flex-col h-full w-full overflow-hidden">
         <TopBar />
-        <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-6 pb-24 sm:pb-20">
-          {children}
-        </main>
+        <div ref={scrollContainerRef} className="flex-1 overflow-y-auto overscroll-none">
+          <main className="max-w-4xl w-full mx-auto px-4 py-6 pb-10">
+            {children}
+          </main>
+        </div>
         <BottomNav />
       </div>
     </div>

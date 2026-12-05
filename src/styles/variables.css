@@ -13,6 +13,7 @@
   --color-text-light: #64748B;
   --color-background: #F8FAFC;
   --color-surface: #FFFFFF;
+  --color-surface-solid: #FFFFFF;
   --color-surface-muted: #F1F5F9;
   --color-border: #E2E8F0;
   --color-success: #48BB78;
@@ -50,6 +51,7 @@
   --color-text-light: #94A3B8;
   --color-background: #0F172A;
   --color-surface: #1E293B;
+  --color-surface-solid: #1E293B;
   --color-surface-muted: #334155;
   --color-border: #334155;
 }

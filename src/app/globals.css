@@ -9,6 +9,11 @@
     border-color: var(--color-border);
   }
 
+  html {
+    overscroll-behavior: none;
+    overscroll-behavior-y: none;
+  }
+
   html.dark {
     color-scheme: dark;
   }
@@ -20,7 +25,9 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     min-height: 100vh;
-    padding-bottom: env(safe-area-inset-bottom);
+    overscroll-behavior: none;
+    overscroll-behavior-y: none;
+    overflow-x: hidden;
   }
 
   body.has-wallpaper {

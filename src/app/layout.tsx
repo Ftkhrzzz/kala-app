@@ -50,6 +50,7 @@ export default function RootLayout({
                   document.documentElement.classList.add('dark');
                   document.documentElement.style.setProperty('--color-background', '#0F172A');
                   document.documentElement.style.setProperty('--color-surface', '#1E293B');
+                  document.documentElement.style.setProperty('--color-surface-solid', '#1E293B');
                   document.documentElement.style.setProperty('--color-surface-muted', '#334155');
                   document.documentElement.style.setProperty('--color-text', '#F8FAFC');
                   document.documentElement.style.setProperty('--color-text-light', '#94A3B8');
@@ -59,6 +60,7 @@ export default function RootLayout({
                   if (c.isWallpaperDark) {
                     document.documentElement.classList.add('dark');
                     document.documentElement.style.setProperty('--color-surface', 'rgba(15, 23, 42, 0.75)');
+                    document.documentElement.style.setProperty('--color-surface-solid', '#1E293B');
                     document.documentElement.style.setProperty('--color-surface-muted', 'rgba(30, 41, 59, 0.65)');
                     document.documentElement.style.setProperty('--color-text', '#F8FAFC');
                     document.documentElement.style.setProperty('--color-text-light', '#94A3B8');
@@ -66,6 +68,7 @@ export default function RootLayout({
                   } else {
                     document.documentElement.classList.remove('dark');
                     document.documentElement.style.setProperty('--color-surface', 'rgba(255, 255, 255, 0.78)');
+                    document.documentElement.style.setProperty('--color-surface-solid', '#FFFFFF');
                     document.documentElement.style.setProperty('--color-surface-muted', 'rgba(241, 245, 249, 0.72)');
                     document.documentElement.style.setProperty('--color-text', '#0F172A');
                     document.documentElement.style.setProperty('--color-text-light', '#475569');
