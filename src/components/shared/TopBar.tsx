@@ -5,15 +5,14 @@ import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { useCustomization } from "@/context/CustomizationContext";
 import { AppBrandIcon } from "@/components/shared/AppBrandIcon";
-import { User, ArrowLeftRight, Plus } from "lucide-react";
-import { isMockMode } from "@/lib/mockData";
+import { User, Plus } from "lucide-react";
 import { getActiveStories } from "@/services/feed";
 import { CoupleStory } from "@/types/database";
 import { StoryViewerModal } from "@/components/feature/feed/StoryViewerModal";
 import { CreateStoryModal } from "@/components/feature/feed/CreateStoryModal";
 
 export const TopBar: React.FC = () => {
-  const { profile, partner, couple, switchRole } = useAuth();
+  const { profile, couple } = useAuth();
   const { customization } = useCustomization();
 
   // Cerita User (Story) State
@@ -38,11 +37,6 @@ export const TopBar: React.FC = () => {
     return () => window.removeEventListener("kala_feed_updated", handler);
   }, [loadMyStories]);
 
-  const handleRoleSwitch = () => {
-    switchRole?.();
-    window.location.reload();
-  };
-
   const hasStory = myStories.length > 0;
 
   return (
@@ -64,19 +58,8 @@ export const TopBar: React.FC = () => {
             </span>
           </Link>
 
-          {/* Right Section: Switch Akun & Profil Story (Ceritamu) */}
+          {/* Right Section: Profil Story (Ceritamu) */}
           <div className="flex items-center gap-2.5">
-            {typeof window !== "undefined" && isMockMode() && partner && (
-              <button
-                onClick={handleRoleSwitch}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary/30 hover:bg-secondary/50 border border-primary/20 text-xs font-semibold text-primary transition-all active:scale-95 shadow-2xs"
-                title="Klik untuk berganti akun simulasi"
-              >
-                <ArrowLeftRight className="h-3 w-3 text-accent" />
-                <span>Tukar: {profile?.username}</span>
-              </button>
-            )}
-
             {/* Profile Avatar — Cerita User & Buat Cerita */}
             <div className="relative">
               <button

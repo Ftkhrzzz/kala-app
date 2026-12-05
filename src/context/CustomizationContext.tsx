@@ -12,7 +12,6 @@ import {
   PRESET_THEMES,
 } from "@/lib/customizationDefaults";
 import { createClient } from "@/lib/supabase/client";
-import { isMockMode } from "@/lib/mockData";
 
 interface CustomizationContextType {
   customization: AppCustomization;
@@ -207,7 +206,6 @@ export const CustomizationProvider: React.FC<{ children: React.ReactNode }> = ({
   const [customization, setCustomization] = useState<AppCustomization>(DEFAULT_CUSTOMIZATION);
 
   const persistToSupabase = useCallback(async (next: AppCustomization) => {
-    if (isMockMode()) return;
     try {
       const supabase = createClient();
       const {
@@ -250,8 +248,6 @@ export const CustomizationProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch {
       applyCustomizationToDOM(DEFAULT_CUSTOMIZATION);
     }
-
-    if (isMockMode()) return;
 
     const supabase = createClient();
 

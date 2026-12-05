@@ -17,7 +17,6 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
 import { createClient } from "@/lib/supabase/client";
-import { isMockMode } from "@/lib/mockData";
 import {
   Edit3,
   ChevronDown,
@@ -159,7 +158,7 @@ export const MoodMeter: React.FC = () => {
   useEffect(() => {
     loadData();
 
-    if (!couple?.id || isMockMode()) return;
+    if (!couple?.id) return;
 
     const channel = supabase
       .channel(`heart-battery-${couple.id}`)

@@ -8,8 +8,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useCustomization } from "@/context/CustomizationContext";
 import { AppBrandIcon } from "@/components/shared/AppBrandIcon";
 import { useToast } from "@/components/ui/Toast";
-import { enableMockMode, disableMockMode } from "@/lib/mockData";
-import { Loader2, Sparkles, ShieldCheck } from "lucide-react";
+import { Loader2, ShieldCheck } from "lucide-react";
 
 interface GoogleAuthScreenProps {
   mode: "login" | "register";
@@ -67,12 +66,10 @@ export const GoogleAuthScreen: React.FC<GoogleAuthScreenProps> = ({ mode }) => {
   const handleGoogleAuth = async () => {
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
     if (!supabaseUrl || supabaseUrl.includes("placeholder")) {
-      toast.error("Supabase belum dikonfigurasi. Gunakan Mode Demo Lokal di bawah untuk mencoba.");
+      toast.error("Konfigurasi Supabase belum terpasang.");
       return;
     }
 
-    // Pastikan mode demo lokal dimatikan sebelum login akun asli
-    disableMockMode();
     setIsGoogleLoading(true);
     try {
       const { error } = await supabase.auth.signInWithOAuth({
@@ -94,12 +91,6 @@ export const GoogleAuthScreen: React.FC<GoogleAuthScreenProps> = ({ mode }) => {
       toast.error(msg);
       setIsGoogleLoading(false);
     }
-  };
-
-  const handleEnableDemo = () => {
-    enableMockMode();
-    toast.success("Mode Demo Lokal aktif! Passcode: 123456");
-    window.location.href = "/";
   };
 
   return (
@@ -173,26 +164,6 @@ export const GoogleAuthScreen: React.FC<GoogleAuthScreenProps> = ({ mode }) => {
               <span className="font-medium text-appText">Pengaturan</span>.
             </p>
           )}
-
-          {/* Subtle Divider */}
-          <div className="relative py-0.5">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-border/70" />
-            </div>
-            <div className="relative flex justify-center text-[11px]">
-              <span className="bg-surface px-2.5 text-appText-light">atau</span>
-            </div>
-          </div>
-
-          {/* Demo Mode Shortcut */}
-          <button
-            type="button"
-            onClick={handleEnableDemo}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-2xl border border-dashed border-primary/40 text-primary hover:bg-primary/5 text-xs font-medium transition-all active:scale-[0.98] cursor-pointer"
-          >
-            <Sparkles className="h-3.5 w-3.5 text-accent" />
-            <span>Coba Mode Demo Lokal</span>
-          </button>
 
           {/* Switch between Login & Register */}
           <p className="text-center text-xs text-appText-light pt-1">

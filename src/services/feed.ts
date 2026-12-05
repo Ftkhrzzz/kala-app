@@ -1,6 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
 import { CoupleStory, CouplePost, StoryReaction, PostComment } from "@/types/database";
-import { isMockMode, getMockStore, saveMockStore, getCurrentMockProfile } from "@/lib/mockData";
 import { uploadPublicMedia, isCloudinaryUrl, deleteFromCloudinary } from "@/lib/cloudinary";
 
 // Helper event to notify listeners of feed updates
@@ -15,14 +14,6 @@ export function notifyFeedUpdated(): void {
 // ==============================================================================
 
 export async function getActiveStories(coupleId: string): Promise<CoupleStory[]> {
-  if (isMockMode()) {
-    const store = getMockStore();
-    const now = new Date().toISOString();
-    return (store.stories || []).filter(
-      (s) => s.couple_id === coupleId && s.expires_at > now
-    );
-  }
-
   const supabase = createClient();
   const now = new Date().toISOString();
   const { data, error } = await supabase
@@ -46,34 +37,6 @@ export async function createStory(
   const isVideo = file.type.startsWith("video");
   const storyDuration = isVideo ? Math.min(30, duration || 30) : undefined;
   const storyStartTime = isVideo ? (startTime || 0) : undefined;
-
-  if (isMockMode()) {
-    const store = getMockStore();
-    const { profile: me } = getCurrentMockProfile();
-    const previewUrl = URL.createObjectURL(file);
-    const now = new Date();
-    const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
-
-    const newStory: CoupleStory = {
-      id: `story-${Date.now()}`,
-      couple_id: coupleId,
-      user_id: me.id,
-      media_url: previewUrl,
-      media_type: isVideo ? "video" : "image",
-      caption: caption?.trim() || null,
-      reactions: [],
-      created_at: now.toISOString(),
-      expires_at: expiresAt,
-      duration: storyDuration,
-      start_time: storyStartTime,
-    };
-
-    if (!store.stories) store.stories = [];
-    store.stories.push(newStory);
-    saveMockStore(store);
-    notifyFeedUpdated();
-    return newStory;
-  }
 
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -112,26 +75,6 @@ export async function reactToStory(
   reaction: string,
   text?: string
 ): Promise<CoupleStory> {
-  if (isMockMode()) {
-    const store = getMockStore();
-    const { profile: me } = getCurrentMockProfile();
-    const story = (store.stories || []).find((s) => s.id === storyId);
-    if (!story) throw new Error("Cerita tidak ditemukan");
-
-    if (!story.reactions) story.reactions = [];
-    const newReaction: StoryReaction = {
-      id: `sr-${Date.now()}`,
-      user_id: me.id,
-      reaction,
-      text: text?.trim() || null,
-      created_at: new Date().toISOString(),
-    };
-    story.reactions.push(newReaction);
-    saveMockStore(store);
-    notifyFeedUpdated();
-    return story;
-  }
-
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Pengguna belum login");
@@ -166,14 +109,6 @@ export async function reactToStory(
 }
 
 export async function deleteStory(storyId: string): Promise<void> {
-  if (isMockMode()) {
-    const store = getMockStore();
-    store.stories = (store.stories || []).filter((s) => s.id !== storyId);
-    saveMockStore(store);
-    notifyFeedUpdated();
-    return;
-  }
-
   const supabase = createClient();
   const { error } = await supabase.from("couple_stories").delete().eq("id", storyId);
   if (error) throw new Error(error.message);
@@ -185,13 +120,6 @@ export async function deleteStory(storyId: string): Promise<void> {
 // ==============================================================================
 
 export async function getCouplePosts(coupleId: string): Promise<CouplePost[]> {
-  if (isMockMode()) {
-    const store = getMockStore();
-    return (store.posts || []).sort(
-      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    );
-  }
-
   const supabase = createClient();
   const { data, error } = await supabase
     .from("couple_posts")
@@ -210,34 +138,6 @@ export async function createPost(
   momentDate?: string
 ): Promise<CouplePost> {
   let mediaUrl: string | null = null;
-
-  if (isMockMode()) {
-    const store = getMockStore();
-    const { profile: me } = getCurrentMockProfile();
-    if (file) {
-      mediaUrl = URL.createObjectURL(file);
-    }
-    const now = new Date().toISOString();
-
-    const newPost: CouplePost = {
-      id: `post-${Date.now()}`,
-      couple_id: coupleId,
-      author_id: me.id,
-      caption: caption.trim(),
-      media_url: mediaUrl,
-      likes: [],
-      comments: [],
-      moment_date: momentDate || now.split("T")[0],
-      created_at: now,
-      updated_at: now,
-    };
-
-    if (!store.posts) store.posts = [];
-    store.posts.unshift(newPost);
-    saveMockStore(store);
-    notifyFeedUpdated();
-    return newPost;
-  }
 
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -270,24 +170,6 @@ export async function createPost(
 }
 
 export async function toggleLikePost(postId: string): Promise<CouplePost> {
-  if (isMockMode()) {
-    const store = getMockStore();
-    const { profile: me } = getCurrentMockProfile();
-    const post = (store.posts || []).find((p) => p.id === postId);
-    if (!post) throw new Error("Postingan tidak ditemukan");
-
-    if (!post.likes) post.likes = [];
-    const idx = post.likes.indexOf(me.id);
-    if (idx > -1) {
-      post.likes.splice(idx, 1);
-    } else {
-      post.likes.push(me.id);
-    }
-    saveMockStore(store);
-    notifyFeedUpdated();
-    return post;
-  }
-
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Pengguna belum login");
@@ -323,26 +205,6 @@ export async function toggleLikePost(postId: string): Promise<CouplePost> {
 export async function addCommentToPost(postId: string, content: string): Promise<CouplePost> {
   if (!content.trim()) throw new Error("Komentar tidak boleh kosong");
 
-  if (isMockMode()) {
-    const store = getMockStore();
-    const { profile: me } = getCurrentMockProfile();
-    const post = (store.posts || []).find((p) => p.id === postId);
-    if (!post) throw new Error("Postingan tidak ditemukan");
-
-    if (!post.comments) post.comments = [];
-    const newComment: PostComment = {
-      id: `cmt-${Date.now()}`,
-      post_id: postId,
-      user_id: me.id,
-      content: content.trim(),
-      created_at: new Date().toISOString(),
-    };
-    post.comments.push(newComment);
-    saveMockStore(store);
-    notifyFeedUpdated();
-    return post;
-  }
-
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Pengguna belum login");
@@ -377,14 +239,6 @@ export async function addCommentToPost(postId: string, content: string): Promise
 }
 
 export async function deletePost(postId: string): Promise<void> {
-  if (isMockMode()) {
-    const store = getMockStore();
-    store.posts = (store.posts || []).filter((p) => p.id !== postId);
-    saveMockStore(store);
-    notifyFeedUpdated();
-    return;
-  }
-
   const supabase = createClient();
   const { data: post } = await supabase
     .from("couple_posts")

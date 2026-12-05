@@ -1,6 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
 import { MoodEntry, LoveTankEntry, PartnerThread } from "@/types/database";
-import { isMockMode, getMockStore, saveMockStore, getCurrentMockProfile } from "@/lib/mockData";
 
 export async function getTodayMoodAndLoveTank(coupleId: string): Promise<{
   myMood: MoodEntry | null;
@@ -8,17 +7,6 @@ export async function getTodayMoodAndLoveTank(coupleId: string): Promise<{
   myLoveTank: LoveTankEntry | null;
   partnerLoveTank: LoveTankEntry | null;
 }> {
-  if (isMockMode()) {
-    const store = getMockStore();
-    const { profile: me, partner: part } = getCurrentMockProfile();
-    const todayStr = new Date().toISOString().split("T")[0];
-    const myMood = store.moods.find((m) => m.user_id === me.id && m.created_at.startsWith(todayStr)) || null;
-    const partnerMood = part ? store.moods.find((m) => m.user_id === part.id && m.created_at.startsWith(todayStr)) || null : null;
-    const myLoveTank = store.tanks.find((t) => t.user_id === me.id && t.created_at.startsWith(todayStr)) || null;
-    const partnerLoveTank = part ? store.tanks.find((t) => t.user_id === part.id && t.created_at.startsWith(todayStr)) || null : null;
-    return { myMood, partnerMood, myLoveTank, partnerLoveTank };
-  }
-
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
@@ -59,22 +47,6 @@ export async function saveMood(
   value: number,
   note?: string
 ): Promise<MoodEntry> {
-  if (isMockMode()) {
-    const store = getMockStore();
-    const { profile: me } = getCurrentMockProfile();
-    const entry: MoodEntry = {
-      id: `mood-${Date.now()}`,
-      couple_id: coupleId,
-      user_id: me.id,
-      value,
-      note: note || null,
-      created_at: new Date().toISOString(),
-    };
-    store.moods.unshift(entry);
-    saveMockStore(store);
-    return entry;
-  }
-
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Pengguna belum login");
@@ -99,22 +71,6 @@ export async function saveLoveTank(
   value: number,
   note?: string
 ): Promise<LoveTankEntry> {
-  if (isMockMode()) {
-    const store = getMockStore();
-    const { profile: me } = getCurrentMockProfile();
-    const entry: LoveTankEntry = {
-      id: `tank-${Date.now()}`,
-      couple_id: coupleId,
-      user_id: me.id,
-      value,
-      note: note || null,
-      created_at: new Date().toISOString(),
-    };
-    store.tanks.unshift(entry);
-    saveMockStore(store);
-    return entry;
-  }
-
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Pengguna belum login");
@@ -138,11 +94,6 @@ export async function getMoodHistory(
   coupleId: string,
   limit: number = 7
 ): Promise<MoodEntry[]> {
-  if (isMockMode()) {
-    const store = getMockStore();
-    return store.moods.slice(0, limit);
-  }
-
   const supabase = createClient();
   const { data, error } = await supabase
     .from("mood_entries")
@@ -159,11 +110,6 @@ export async function getLoveTankHistory(
   coupleId: string,
   limit: number = 7
 ): Promise<LoveTankEntry[]> {
-  if (isMockMode()) {
-    const store = getMockStore();
-    return store.tanks.slice(0, limit);
-  }
-
   const supabase = createClient();
   const { data, error } = await supabase
     .from("love_tank_entries")
@@ -185,16 +131,6 @@ function notifyThreadUpdated() {
 export async function getTodayPartnerThread(
   coupleId: string
 ): Promise<PartnerThread | null> {
-  if (isMockMode()) {
-    const store = getMockStore();
-    const threads = store.threads || [];
-    const todayStr = new Date().toISOString().split("T")[0];
-    const todayThread = threads.find(
-      (t) => t.couple_id === coupleId && t.created_at.startsWith(todayStr)
-    );
-    return todayThread || null;
-  }
-
   const supabase = createClient();
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -218,28 +154,6 @@ export async function createPartnerThread(
   coupleId: string,
   replyText: string
 ): Promise<PartnerThread> {
-  if (isMockMode()) {
-    const store = getMockStore();
-    const { profile: me, partner } = getCurrentMockProfile();
-    if (!partner) throw new Error("Pasangan belum terhubung");
-    const thread: PartnerThread = {
-      id: `thread-${Date.now()}`,
-      couple_id: coupleId,
-      initiator_id: me.id,
-      receiver_id: partner.id,
-      reply_text: replyText.trim(),
-      reaction: null,
-      status: "open",
-      boost_amount: null,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    };
-    store.threads = [thread, ...(store.threads || [])];
-    saveMockStore(store);
-    notifyThreadUpdated();
-    return thread;
-  }
-
   const supabase = createClient();
   const {
     data: { user },
@@ -280,19 +194,6 @@ export async function reactToPartnerThread(
 ): Promise<PartnerThread> {
   const newStatus = reaction === "🙅" ? "passed" : "in_progress";
 
-  if (isMockMode()) {
-    const store = getMockStore();
-    const thread = (store.threads || []).find((t) => t.id === threadId);
-    if (!thread) throw new Error("Thread tidak ditemukan");
-    thread.reaction = reaction || null;
-    thread.reaction_text = reactionText?.trim() || null;
-    thread.status = newStatus;
-    thread.updated_at = new Date().toISOString();
-    saveMockStore(store);
-    notifyThreadUpdated();
-    return thread;
-  }
-
   const supabase = createClient();
   const updatePayload: Record<string, unknown> = {
     reaction: reaction || null,
@@ -317,42 +218,6 @@ export async function completePartnerThread(
   threadId: string,
   boostAmount: number
 ): Promise<{ thread: PartnerThread; newTankValue: number }> {
-  if (isMockMode()) {
-    const store = getMockStore();
-    const thread = (store.threads || []).find((t) => t.id === threadId);
-    if (!thread) throw new Error("Thread tidak ditemukan");
-
-    thread.status = "completed";
-    thread.boost_amount = boostAmount;
-    thread.updated_at = new Date().toISOString();
-
-    const todayStr = new Date().toISOString().split("T")[0];
-    let receiverTank = store.tanks.find(
-      (t) => t.user_id === thread.receiver_id && t.created_at.startsWith(todayStr)
-    );
-
-    let newTankValue = 0;
-    if (receiverTank) {
-      newTankValue = Math.min(100, receiverTank.value + boostAmount);
-      receiverTank.value = newTankValue;
-    } else {
-      newTankValue = Math.min(100, 50 + boostAmount);
-      receiverTank = {
-        id: `tank-${Date.now()}`,
-        couple_id: thread.couple_id,
-        user_id: thread.receiver_id,
-        value: newTankValue,
-        note: null,
-        created_at: new Date().toISOString(),
-      };
-      store.tanks.unshift(receiverTank);
-    }
-
-    saveMockStore(store);
-    notifyThreadUpdated();
-    return { thread, newTankValue };
-  }
-
   const supabase = createClient();
   const { data: updatedThread, error: threadErr } = await supabase
     .from("partner_threads")

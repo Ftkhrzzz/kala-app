@@ -1,7 +1,6 @@
 import { createClient } from "@/lib/supabase/client";
 import { Profile, Couple } from "@/types/database";
 import { hashString } from "@/lib/utils";
-import { isMockMode, MOCK_USER, MOCK_PARTNER, MOCK_COUPLE, getCurrentMockProfile, setMockPaired, getActiveMockRole } from "@/lib/mockData";
 import { uploadPublicMedia } from "@/lib/cloudinary";
 
 export async function getCurrentUserProfile(): Promise<{
@@ -104,18 +103,6 @@ export async function getCurrentUserProfile(): Promise<{
 }
 
 export async function updateProfile(data: { username?: string; avatar_url?: string }): Promise<Profile> {
-  if (isMockMode()) {
-    const role = getActiveMockRole();
-    const storageKey = role === "partner" ? "kala_mock_partner_profile" : "kala_mock_user_profile";
-    const { profile: me } = getCurrentMockProfile();
-    if (data.username !== undefined) me.username = data.username.trim();
-    if (data.avatar_url !== undefined) me.avatar_url = data.avatar_url;
-    if (typeof window !== "undefined") {
-      localStorage.setItem(storageKey, JSON.stringify(me));
-    }
-    return me;
-  }
-
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Pengguna belum login");
@@ -137,22 +124,6 @@ export async function updateProfile(data: { username?: string; avatar_url?: stri
 }
 
 export async function updatePartnerNickname(nickname: string): Promise<void> {
-  if (isMockMode()) {
-    const { profile: me, couple } = getCurrentMockProfile();
-    if (couple) {
-      const cleanNick = nickname.trim() || null;
-      if (me.id === couple.user1_id) {
-        couple.user1_nickname_for_user2 = cleanNick;
-      } else {
-        couple.user2_nickname_for_user1 = cleanNick;
-      }
-      if (typeof window !== "undefined") {
-        localStorage.setItem("kala_mock_couple_profile", JSON.stringify(couple));
-      }
-    }
-    return;
-  }
-
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Pengguna belum login");
@@ -179,23 +150,6 @@ export async function updatePartnerNickname(nickname: string): Promise<void> {
 }
 
 export async function uploadAvatarFile(file: File): Promise<string> {
-  if (isMockMode()) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = async () => {
-        try {
-          const dataUrl = reader.result as string;
-          await updateProfile({ avatar_url: dataUrl });
-          resolve(dataUrl);
-        } catch (err) {
-          reject(err);
-        }
-      };
-      reader.onerror = () => reject(new Error("Gagal membaca file foto"));
-      reader.readAsDataURL(file);
-    });
-  }
-
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Pengguna belum login");
@@ -209,15 +163,6 @@ export async function uploadAvatarFile(file: File): Promise<string> {
 }
 
 export async function pairWithInviteCode(inviteCode: string): Promise<string> {
-  if (isMockMode()) {
-    const cleanCode = inviteCode.trim().toUpperCase();
-    if (cleanCode.length < 3) {
-      throw new Error("Format kode undangan tidak valid.");
-    }
-    setMockPaired(true);
-    return MOCK_COUPLE.id;
-  }
-
   const supabase = createClient();
   const { data, error } = await supabase.rpc("pair_with_partner", {
     target_invite_code: inviteCode.trim().toUpperCase(),
@@ -231,11 +176,6 @@ export async function pairWithInviteCode(inviteCode: string): Promise<string> {
 }
 
 export async function unlinkPartner(): Promise<void> {
-  if (isMockMode()) {
-    setMockPaired(false);
-    return;
-  }
-
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Pengguna belum login");
@@ -247,14 +187,6 @@ export async function updateSecurityCredentials(
   passcode: string,
   textKey?: string
 ): Promise<void> {
-  if (isMockMode()) {
-    MOCK_USER.passcode_hash = await hashString(passcode);
-    if (textKey) {
-      MOCK_USER.text_key_hash = await hashString(textKey);
-    }
-    return;
-  }
-
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Pengguna belum login");

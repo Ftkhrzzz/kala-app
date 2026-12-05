@@ -1,15 +1,9 @@
 import { createClient } from "@/lib/supabase/client";
 import { VaultFolder, VaultItem } from "@/types/database";
 import { APP_CONFIG } from "@/lib/constants";
-import { isMockMode, getMockStore, saveMockStore, getCurrentMockProfile } from "@/lib/mockData";
 import { uploadPublicMedia, isCloudinaryUrl, deleteFromCloudinary } from "@/lib/cloudinary";
 
 export async function getVaultFolders(coupleId: string): Promise<VaultFolder[]> {
-  if (isMockMode()) {
-    const store = getMockStore();
-    return store.vaultFolders;
-  }
-
   const supabase = createClient();
   const { data, error } = await supabase
     .from("vault_folders")
@@ -26,20 +20,6 @@ export async function createVaultFolder(
   name: string,
   isHidden: boolean = false
 ): Promise<VaultFolder> {
-  if (isMockMode()) {
-    const store = getMockStore();
-    const folder: VaultFolder = {
-      id: `vf-${Date.now()}`,
-      couple_id: coupleId,
-      name: name.trim(),
-      is_hidden: isHidden,
-      created_at: new Date().toISOString(),
-    };
-    store.vaultFolders.push(folder);
-    saveMockStore(store);
-    return folder;
-  }
-
   const supabase = createClient();
   const { data, error } = await supabase
     .from("vault_folders")
@@ -60,15 +40,6 @@ export async function getVaultItems(
   folderId?: string | null,
   isHidden: boolean = false
 ): Promise<VaultItem[]> {
-  if (isMockMode()) {
-    const store = getMockStore();
-    return store.vaultItems.filter((i) => {
-      const matchHidden = i.is_hidden === isHidden;
-      const matchFolder = folderId ? i.folder_id === folderId : true;
-      return matchHidden && matchFolder;
-    });
-  }
-
   const supabase = createClient();
   let query = supabase
     .from("vault_items")
@@ -93,27 +64,6 @@ export async function uploadVaultFile(
   isHidden: boolean = false,
   caption?: string
 ): Promise<VaultItem> {
-  if (isMockMode()) {
-    const store = getMockStore();
-    const { profile: me } = getCurrentMockProfile();
-    // Convert file to object URL for demo mode
-    const previewUrl = URL.createObjectURL(file);
-    const item: VaultItem = {
-      id: `vi-${Date.now()}`,
-      couple_id: coupleId,
-      folder_id: folderId || null,
-      uploader_id: me.id,
-      file_path: previewUrl,
-      file_type: file.type.startsWith("video") ? "video" : "image",
-      caption: caption || null,
-      is_hidden: isHidden,
-      created_at: new Date().toISOString(),
-    };
-    store.vaultItems.unshift(item);
-    saveMockStore(store);
-    return item;
-  }
-
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Pengguna belum login");
@@ -170,7 +120,7 @@ export async function getVaultMediaUrl(
   filePath: string,
   isHidden: boolean = false
 ): Promise<string> {
-  if (isMockMode() || filePath.startsWith("http") || filePath.startsWith("blob:") || filePath.startsWith("data:")) {
+  if (filePath.startsWith("http") || filePath.startsWith("blob:") || filePath.startsWith("data:")) {
     return filePath;
   }
 
@@ -198,13 +148,6 @@ export async function deleteVaultItem(
   filePath: string,
   isHidden: boolean = false
 ): Promise<void> {
-  if (isMockMode()) {
-    const store = getMockStore();
-    store.vaultItems = store.vaultItems.filter((i) => i.id !== itemId);
-    saveMockStore(store);
-    return;
-  }
-
   const supabase = createClient();
   // Delete from storage (Cloudinary untuk Vault Umum, Supabase untuk Hidden Vault/legacy)
   if (!isHidden && isCloudinaryUrl(filePath)) {
@@ -230,11 +173,6 @@ export async function deleteVaultItem(
 }
 
 export async function getHighlightVaultItems(coupleId: string): Promise<VaultItem[]> {
-  if (isMockMode()) {
-    const store = getMockStore();
-    return store.vaultItems.filter((i) => !i.is_hidden && i.is_highlight);
-  }
-
   const supabase = createClient();
   const { data, error } = await supabase
     .from("vault_items")
@@ -252,16 +190,6 @@ export async function toggleHighlightVaultItem(
   itemId: string,
   isHighlight: boolean
 ): Promise<void> {
-  if (isMockMode()) {
-    const store = getMockStore();
-    const item = store.vaultItems.find((i) => i.id === itemId);
-    if (item) {
-      item.is_highlight = isHighlight;
-      saveMockStore(store);
-    }
-    return;
-  }
-
   const supabase = createClient();
   const { error } = await supabase
     .from("vault_items")

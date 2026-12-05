@@ -23,7 +23,6 @@ import {
   LogOut,
   Copy,
   Check,
-  Sparkles,
   Camera,
   Heart,
   Trash2,
@@ -36,7 +35,6 @@ import {
   Sliders,
   ChevronDown,
 } from "lucide-react";
-import { isMockMode, initMockStorage } from "@/lib/mockData";
 import { ThemeCustomizationCard } from "@/components/feature/settings/ThemeCustomizationCard";
 import confetti from "canvas-confetti";
 
@@ -513,22 +511,6 @@ export default function SettingsPage() {
     }
   };
 
-  const handleQuickConnectDemo = async () => {
-    setIsPairing(true);
-    try {
-      await pairWithInviteCode("KALA-AISHA");
-      await refreshUserData();
-      confetti({
-        particleCount: 90,
-        spread: 60,
-        origin: { y: 0.6 },
-      });
-      toast.success("Berhasil terhubung dengan Aisha!");
-    } finally {
-      setIsPairing(false);
-    }
-  };
-
   const handleUpdateSecurity = async (e: React.FormEvent) => {
     e.preventDefault();
     if (passcode.length !== 6 || !/^\d{6}$/.test(passcode)) {
@@ -560,19 +542,6 @@ export default function SettingsPage() {
     if (confirm("Apakah Anda yakin ingin keluar dari akun?")) {
       await signOut();
       router.push("/login");
-    }
-  };
-
-  const handleResetDemo = () => {
-    if (typeof window !== "undefined") {
-      localStorage.removeItem("kala_mock_data");
-      localStorage.removeItem("kala_mock_paired");
-      localStorage.removeItem("kala_mock_user_profile");
-      localStorage.removeItem("kala_mock_partner_profile");
-      localStorage.removeItem("kala_mock_couple_profile");
-      initMockStorage();
-      toast.success("Data demo berhasil direset ke kondisi awal!");
-      window.location.reload();
     }
   };
 
@@ -830,18 +799,10 @@ export default function SettingsPage() {
                       className="w-full bg-surface-muted/60 border border-border/80 rounded-xl px-3 py-2 text-sm text-appText focus:outline-hidden focus:ring-1 focus:ring-primary placeholder:text-appText-light/60 font-mono"
                       required
                     />
-                    <div className="flex gap-2">
-                      <Button type="submit" variant="primary" size="sm" isLoading={isPairing} className="flex-1 text-xs gap-1.5">
-                        <HeartHandshake className="h-3.5 w-3.5" />
-                        Hubungkan
-                      </Button>
-                      {typeof window !== "undefined" && isMockMode() && (
-                        <Button type="button" variant="secondary" size="sm" onClick={handleQuickConnectDemo} className="flex-1 text-xs gap-1 border-dashed border-primary/40 text-primary">
-                          <Sparkles className="h-3.5 w-3.5 text-accent" />
-                          Demo
-                        </Button>
-                      )}
-                    </div>
+                    <Button type="submit" variant="primary" size="sm" isLoading={isPairing} className="w-full text-xs gap-1.5">
+                      <HeartHandshake className="h-3.5 w-3.5" />
+                      Hubungkan
+                    </Button>
                   </form>
                 )}
               </div>
@@ -955,7 +916,7 @@ export default function SettingsPage() {
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm font-bold text-appText truncate">Akun & Sesi</h3>
-                  <p className="text-[11px] text-appText-light truncate">Kunci aplikasi, keluar, & mode demo</p>
+                  <p className="text-[11px] text-appText-light truncate">Kunci aplikasi & keluar dari akun</p>
                 </div>
               </div>
               <ChevronDown
@@ -968,21 +929,6 @@ export default function SettingsPage() {
 
             {activeMenu === "account" && (
               <div className="px-4 pb-4 pt-2 border-t border-border/50 space-y-3 animate-in fade-in duration-200">
-                {/* Demo Mode Box if in mock mode */}
-                {typeof window !== "undefined" && isMockMode() && (
-                  <div className="p-3 rounded-2xl border border-accent/30 bg-accent/5 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2">
-                      <Sparkles className="h-4 w-4 text-accent shrink-0" />
-                      <p className="text-xs text-appText-light">
-                        Mode Demo — Passcode: <strong className="text-appText">123456</strong>
-                      </p>
-                    </div>
-                    <Button variant="secondary" size="sm" onClick={handleResetDemo} className="text-xs shrink-0">
-                      Reset Data
-                    </Button>
-                  </div>
-                )}
-
                 <div className="space-y-2 pt-1">
                   {profile?.passcode_hash && (
                     <Button variant="secondary" onClick={lockApp} className="w-full gap-2 text-xs py-2.5">

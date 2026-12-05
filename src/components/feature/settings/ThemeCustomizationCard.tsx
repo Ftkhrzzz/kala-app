@@ -28,7 +28,6 @@ import {
   analyzeImageDataUrl,
 } from "@/lib/colorExtractor";
 import { uploadToCloudinary } from "@/lib/cloudinary";
-import { isMockMode } from "@/lib/mockData";
 
 const CANVAS_SIZE = 280;
 const CIRCLE_RADIUS = 100;
@@ -361,15 +360,13 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
     setIsSavingLogo(true);
     try {
       let finalLogoValue = dataUrl;
-      if (!isMockMode()) {
-        try {
-          const uploaded = await uploadToCloudinary(file, "kala/app-logos");
-          if (uploaded.configured && uploaded.url) {
-            finalLogoValue = uploaded.url;
-          }
-        } catch {
-          // Fallback ke dataUrl lokal jika upload gagal
+      try {
+        const uploaded = await uploadToCloudinary(file, "kala/app-logos");
+        if (uploaded.configured && uploaded.url) {
+          finalLogoValue = uploaded.url;
         }
+      } catch {
+        // Fallback ke dataUrl lokal jika upload gagal
       }
       setAppLogo({ type: "image", value: finalLogoValue });
       handleCancelLogoCrop();
@@ -425,23 +422,21 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
 
         // Upload wallpaper ke Cloudinary agar ringan dan tersinkron di semua perangkat
         let finalBgUrl = dataUrl;
-        if (!isMockMode()) {
-          try {
-            const blob = await new Promise<Blob | null>((resolve) =>
-              canvas.toBlob(resolve, "image/webp", 0.85)
-            );
-            if (blob) {
-              const wallFile = new File([blob], `wallpaper-${Date.now()}.webp`, {
-                type: "image/webp",
-              });
-              const uploaded = await uploadToCloudinary(wallFile, "kala/wallpapers");
-              if (uploaded.configured && uploaded.url) {
-                finalBgUrl = uploaded.url;
-              }
+        try {
+          const blob = await new Promise<Blob | null>((resolve) =>
+            canvas.toBlob(resolve, "image/webp", 0.85)
+          );
+          if (blob) {
+            const wallFile = new File([blob], `wallpaper-${Date.now()}.webp`, {
+              type: "image/webp",
+            });
+            const uploaded = await uploadToCloudinary(wallFile, "kala/wallpapers");
+            if (uploaded.configured && uploaded.url) {
+              finalBgUrl = uploaded.url;
             }
-          } catch {
-            // Fallback ke dataUrl lokal jika upload gagal
           }
+        } catch {
+          // Fallback ke dataUrl lokal jika upload gagal
         }
 
         updateCustomization({

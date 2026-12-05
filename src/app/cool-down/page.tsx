@@ -37,7 +37,6 @@ import {
   PledgeInvoice,
 } from "@/types/database";
 import { createClient } from "@/lib/supabase/client";
-import { isMockMode } from "@/lib/mockData";
 import { formatDateIndo } from "@/lib/utils";
 import {
   HeartHandshake,
@@ -49,7 +48,6 @@ import {
   Trash2,
   Check,
   CheckCheck,
-  Sparkles,
   ScrollText,
   Plus,
   Coins,
@@ -199,7 +197,7 @@ export default function CoolDownPage() {
 
   useEffect(() => {
     loadData();
-    if (!couple?.id || isMockMode()) return;
+    if (!couple?.id) return;
     const channel = supabase
       .channel(`cooldown-${couple.id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "cool_down_sessions", filter: `couple_id=eq.${couple.id}` }, () => loadData())
@@ -251,20 +249,6 @@ export default function CoolDownPage() {
     finally { setIsSavingFeelings(false); }
   };
 
-  const handleSimulatePartnerFeelings = async () => {
-    if (!activeSession || !partner?.id) return;
-    const sim = "Aku serius mau berubah dan sudah berusaha keras setiap harinya. Tapi aku juga butuh kamu pelan-pelan memberi kepercayaan lagi, bukan terus mencurigai setiap langkahku — itu melelahkan dan membuatku hampir menyerah.";
-    try {
-      const updated: StructuredCoolDownData = {
-        ...structuredData,
-        perspectives: { ...structuredData.perspectives, [partner.id]: { feelings: sim, updated_at: new Date().toISOString() } },
-      };
-      await updateStructuredData(activeSession.id, updated);
-      setStructuredData(updated);
-      toast.success(`Curhat disimulasikan (${partnerDisplayName}).`);
-    } catch { toast.error("Gagal."); }
-  };
-
   const handleSaveAck = async () => {
     if (!activeSession || !profile?.id) return;
     if (!myAck.trim()) { toast.error("Tuliskan tanggapanmu."); return; }
@@ -282,20 +266,6 @@ export default function CoolDownPage() {
     finally { setIsSavingAck(false); }
   };
 
-  const handleSimulatePartnerAck = async () => {
-    if (!activeSession || !partner?.id) return;
-    const sim = "Aku mendengarmu. Aku mengerti kamu masih terluka dan butuh waktu untuk percaya lagi — dan itu wajar. Aku tidak akan memaksamu.";
-    try {
-      const updated: StructuredCoolDownData = {
-        ...structuredData,
-        acknowledgments: { ...structuredData.acknowledgments, [partner.id]: { text: sim, updated_at: new Date().toISOString() } },
-      };
-      await updateStructuredData(activeSession.id, updated);
-      setStructuredData(updated);
-      toast.success(`Tanggapan disimulasikan (${partnerDisplayName}).`);
-    } catch { toast.error("Gagal."); }
-  };
-
   const handleSaveSolution = async () => {
     if (!activeSession || !profile?.id) return;
     if (!mySolution.trim()) { toast.error("Tuliskan solusimu."); return; }
@@ -311,20 +281,6 @@ export default function CoolDownPage() {
       toast.success("Tersimpan.");
     } catch { toast.error("Gagal menyimpan."); }
     finally { setIsSavingSolution(false); }
-  };
-
-  const handleSimulatePartnerSolution = async () => {
-    if (!activeSession || !partner?.id) return;
-    const sim = "Aku akan lebih rajin kasih kabar dan transparan soal aktivitasku. Aku harap kita bisa buat aturan bersama yang membuat kamu lebih tenang — dan aku siap mengikutinya.";
-    try {
-      const updated: StructuredCoolDownData = {
-        ...structuredData,
-        solutions: { ...structuredData.solutions, [partner.id]: { text: sim, updated_at: new Date().toISOString() } },
-      };
-      await updateStructuredData(activeSession.id, updated);
-      setStructuredData(updated);
-      toast.success(`Solusi disimulasikan (${partnerDisplayName}).`);
-    } catch { toast.error("Gagal."); }
   };
 
   const handleSign = async (asUserId?: string) => {
@@ -622,15 +578,9 @@ export default function CoolDownPage() {
     </div>
   );
 
-  const WaitingBox = ({ name, onSimulate }: { name: string; onSimulate?: () => void }) => (
-    <div className="text-center py-4 rounded-xl border border-dashed border-border space-y-2">
+  const WaitingBox = ({ name }: { name: string }) => (
+    <div className="text-center py-4 rounded-xl border border-dashed border-border">
       <p className="text-xs text-appText-light">Menunggu {name}...</p>
-      {isMockMode() && onSimulate && (
-        <Button variant="secondary" size="sm" onClick={onSimulate} className="text-xs rounded-xl h-7 px-2.5 gap-1">
-          <Sparkles className="h-3 w-3 text-accent" />
-          <span>Isi Otomatis ({name})</span>
-        </Button>
-      )}
     </div>
   );
 
@@ -761,7 +711,7 @@ export default function CoolDownPage() {
                     <CardLabel name={partnerDisplayName || "Pasangan"} done={!!partnerPerspective} />
                     {partnerPerspective
                       ? <SavedBubble text={partnerPerspective.feelings} color="secondary" />
-                      : <WaitingBox name={partnerDisplayName || "Pasangan"} onSimulate={handleSimulatePartnerFeelings} />}
+                      : <WaitingBox name={partnerDisplayName || "Pasangan"} />}
                   </MyCard>
 
                   <Button variant="primary" size="md" onClick={() => setCurrentStep(2)} className="w-full gap-1.5 rounded-2xl text-xs font-bold">
@@ -805,7 +755,7 @@ export default function CoolDownPage() {
                     <CardLabel name={`Tanggapan ${partnerDisplayName || "Pasangan"}`} done={!!partnerAckData} />
                     {partnerAckData
                       ? <SavedBubble text={partnerAckData.text} color="secondary" />
-                      : <WaitingBox name={partnerDisplayName || "Pasangan"} onSimulate={handleSimulatePartnerAck} />}
+                      : <WaitingBox name={partnerDisplayName || "Pasangan"} />}
                   </MyCard>
 
                   <div className="flex gap-2">
@@ -839,7 +789,7 @@ export default function CoolDownPage() {
                     <CardLabel name={`Solusi ${partnerDisplayName || "Pasangan"}`} done={!!partnerSolutionData} />
                     {partnerSolutionData
                       ? <SavedBubble text={partnerSolutionData.text} color="secondary" />
-                      : <WaitingBox name={partnerDisplayName || "Pasangan"} onSimulate={handleSimulatePartnerSolution} />}
+                      : <WaitingBox name={partnerDisplayName || "Pasangan"} />}
                   </MyCard>
 
                   <div className="flex gap-2">
@@ -900,14 +850,7 @@ export default function CoolDownPage() {
                           <CheckCircle2 className="h-3 w-3" /><span>Setuju</span>
                         </div>
                       ) : (
-                        <div>
-                          <p className="text-[10px] text-appText-light mt-1">Menunggu...</p>
-                          {isMockMode() && partner?.id && (
-                            <Button variant="secondary" size="sm" onClick={() => handleSign(partner.id)} className="w-full text-[11px] rounded-xl mt-1.5 h-7">
-                              Setuju (Simulasi)
-                            </Button>
-                          )}
-                        </div>
+                        <p className="text-[10px] text-appText-light mt-1">Menunggu...</p>
                       )}
                     </div>
                   </div>
@@ -1250,15 +1193,6 @@ export default function CoolDownPage() {
                             <span>Menunggu persetujuan {partnerDisplayName} untuk menghapus</span>
                           </span>
                           <div className="flex items-center gap-1.5 shrink-0">
-                            {isMockMode() && (
-                              <button
-                                type="button"
-                                onClick={() => handleApproveDelete(pledge.id)}
-                                className="text-[10px] font-bold text-primary hover:underline"
-                              >
-                                (Setujui Simulasi)
-                              </button>
-                            )}
                             <button
                               type="button"
                               onClick={() => handleCancelDelete(pledge.id)}
