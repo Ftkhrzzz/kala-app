@@ -558,6 +558,8 @@ CREATE TABLE IF NOT EXISTS public.couple_stories (
     media_type TEXT NOT NULL DEFAULT 'image' CHECK (media_type IN ('image', 'video')),
     caption TEXT,
     reactions JSONB DEFAULT '[]'::jsonb,
+    duration INTEGER,
+    start_time NUMERIC,
     created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
     expires_at TIMESTAMPTZ DEFAULT (timezone('utc'::text, now()) + interval '24 hours') NOT NULL
 );
@@ -622,6 +624,7 @@ CREATE TABLE IF NOT EXISTS public.pledge_invoices (
     issuer_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     target_user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     amount NUMERIC NOT NULL,
+    paid_amount NUMERIC DEFAULT 0,
     note TEXT,
     status TEXT NOT NULL DEFAULT 'unpaid' CHECK (status IN ('unpaid', 'claimed', 'paid')),
     created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
