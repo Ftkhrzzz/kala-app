@@ -286,7 +286,6 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
     setAppLogo,
     setThemeColor,
     setBgMode,
-    setCustomBgImage,
     resetToDefault,
   } = useCustomization();
 
@@ -398,7 +397,7 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
     const reader = new FileReader();
     reader.onload = () => {
       const img = new Image();
-      img.onload = () => {
+      img.onload = async () => {
         // Resize wallpaper to max 1080px to keep localStorage light & fast
         const maxDim = 1080;
         let w = img.naturalWidth;
@@ -424,9 +423,34 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
         const { isDark, dominantHex } = analyzeCanvasTheme(canvas);
         const autoTheme = generateThemeFromHex(dominantHex, "Warna Foto Latar");
 
-        setThemeColor(autoTheme);
-        setCustomBgImage(dataUrl, isDark);
-        toast.success("✨ Wallpaper dipasang & desain otomatis diselaraskan!");
+        // Upload wallpaper ke Cloudinary agar ringan dan tersinkron di semua perangkat
+        let finalBgUrl = dataUrl;
+        if (!isMockMode()) {
+          try {
+            const blob = await new Promise<Blob | null>((resolve) =>
+              canvas.toBlob(resolve, "image/webp", 0.85)
+            );
+            if (blob) {
+              const wallFile = new File([blob], `wallpaper-${Date.now()}.webp`, {
+                type: "image/webp",
+              });
+              const uploaded = await uploadToCloudinary(wallFile, "kala/wallpapers");
+              if (uploaded.configured && uploaded.url) {
+                finalBgUrl = uploaded.url;
+              }
+            }
+          } catch {
+            // Fallback ke dataUrl lokal jika upload gagal
+          }
+        }
+
+        updateCustomization({
+          themeColor: autoTheme,
+          bgMode: "image",
+          customBgImage: finalBgUrl,
+          isWallpaperDark: isDark,
+        });
+        toast.success("✨ Wallpaper dipasang & tersinkron ke akun!");
         if (bgFileInputRef.current) bgFileInputRef.current.value = "";
       };
       img.src = reader.result as string;
@@ -439,7 +463,6 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
     try {
       const { isDark, dominantHex } = await analyzeImageDataUrl(customization.customBgImage);
       const autoTheme = generateThemeFromHex(dominantHex, "Warna Foto Latar");
-      setThemeColor(autoTheme);
       updateCustomization({
         isWallpaperDark: isDark,
         themeColor: autoTheme,

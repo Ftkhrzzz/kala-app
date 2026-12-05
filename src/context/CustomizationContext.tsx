@@ -11,6 +11,8 @@ import {
   DEFAULT_CUSTOMIZATION,
   PRESET_THEMES,
 } from "@/lib/customizationDefaults";
+import { createClient } from "@/lib/supabase/client";
+import { isMockMode } from "@/lib/mockData";
 
 interface CustomizationContextType {
   customization: AppCustomization;
@@ -181,47 +183,124 @@ export function applyCustomizationToDOM(c: AppCustomization) {
   manifestLink.href = `/api/manifest?${manifestParams.toString()}`;
 }
 
+function mergeWithDefaultCustomization(parsed?: Partial<AppCustomization> | null): AppCustomization {
+  if (!parsed) return DEFAULT_CUSTOMIZATION;
+  return {
+    ...DEFAULT_CUSTOMIZATION,
+    ...parsed,
+    logo: {
+      ...DEFAULT_CUSTOMIZATION.logo,
+      ...(parsed.logo || {}),
+    },
+    themeColor: {
+      ...DEFAULT_CUSTOMIZATION.themeColor,
+      ...(parsed.themeColor || {}),
+    },
+  };
+}
+
 export const CustomizationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [customization, setCustomization] = useState<AppCustomization>(DEFAULT_CUSTOMIZATION);
 
-  // Load from localStorage on mount
+  const persistToSupabase = useCallback(async (next: AppCustomization) => {
+    if (isMockMode()) return;
+    try {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+      await supabase
+        .from("profiles")
+        .update({ customization: next })
+        .eq("id", user.id);
+    } catch {
+      // silent - localStorage tetap tersimpan sebagai cache
+    }
+  }, []);
+
+  const applyLocalAndState = useCallback((merged: AppCustomization) => {
+    setCustomization(merged);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+    } catch {
+      // silent
+    }
+    applyCustomizationToDOM(merged);
+    window.dispatchEvent(new CustomEvent("kala_customization_updated", { detail: merged }));
+  }, []);
+
+  // Load from localStorage first (instant), then sync with Supabase profile
   useEffect(() => {
+    let localMerged: AppCustomization | null = null;
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
         const parsed = JSON.parse(stored) as Partial<AppCustomization>;
-        const merged: AppCustomization = {
-          ...DEFAULT_CUSTOMIZATION,
-          ...parsed,
-          logo: {
-            ...DEFAULT_CUSTOMIZATION.logo,
-            ...(parsed.logo || {}),
-          },
-          themeColor: {
-            ...DEFAULT_CUSTOMIZATION.themeColor,
-            ...(parsed.themeColor || {}),
-          },
-        };
-        setCustomization(merged);
-        applyCustomizationToDOM(merged);
+        localMerged = mergeWithDefaultCustomization(parsed);
+        setCustomization(localMerged);
+        applyCustomizationToDOM(localMerged);
       } else {
         applyCustomizationToDOM(DEFAULT_CUSTOMIZATION);
       }
     } catch {
       applyCustomizationToDOM(DEFAULT_CUSTOMIZATION);
     }
-  }, []);
 
-  const saveCustomization = useCallback((next: AppCustomization) => {
-    setCustomization(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // silent
-    }
-    applyCustomizationToDOM(next);
-    window.dispatchEvent(new CustomEvent("kala_customization_updated", { detail: next }));
-  }, []);
+    if (isMockMode()) return;
+
+    const supabase = createClient();
+
+    const syncFromSupabase = async () => {
+      try {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user) return;
+
+        const { data: row, error } = await supabase
+          .from("profiles")
+          .select("customization")
+          .eq("id", user.id)
+          .maybeSingle();
+
+        if (error) return;
+
+        const remoteRaw = row?.customization as Partial<AppCustomization> | null | undefined;
+        if (remoteRaw && typeof remoteRaw === "object") {
+          const remoteMerged = mergeWithDefaultCustomization(remoteRaw);
+          applyLocalAndState(remoteMerged);
+        } else if (localMerged) {
+          // Jika di database masih kosong tapi di HP/browser ini sudah ada kustomisasi, simpan ke DB
+          await persistToSupabase(localMerged);
+        }
+      } catch {
+        // silent
+      }
+    };
+
+    syncFromSupabase();
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_IN") {
+        syncFromSupabase();
+      }
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [applyLocalAndState, persistToSupabase]);
+
+  const saveCustomization = useCallback(
+    (next: AppCustomization) => {
+      applyLocalAndState(next);
+      persistToSupabase(next);
+    },
+    [applyLocalAndState, persistToSupabase]
+  );
 
   const updateCustomization = useCallback(
     (partial: Partial<AppCustomization>) => {

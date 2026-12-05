@@ -1,3 +1,5 @@
+import { AppCustomization } from "./customization";
+
 export type Json =
   | string
   | number
@@ -14,6 +16,7 @@ export interface Profile {
   text_key_hash: string | null;
   invite_code: string | null;
   avatar_url: string | null;
+  customization?: AppCustomization | null;
   created_at: string;
   updated_at: string;
 }

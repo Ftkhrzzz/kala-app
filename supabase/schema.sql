@@ -14,9 +14,13 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     text_key_hash TEXT,
     invite_code TEXT UNIQUE,
     avatar_url TEXT,
+    customization JSONB DEFAULT NULL,
     created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
 );
+
+ALTER TABLE public.profiles
+    ADD COLUMN IF NOT EXISTS customization JSONB DEFAULT NULL;
 
 -- 2. COUPLES TABLE
 CREATE TABLE IF NOT EXISTS public.couples (
