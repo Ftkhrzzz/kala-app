@@ -61,6 +61,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const hasOAuthParams =
+        window.location.search.includes("error=") ||
+        window.location.hash.includes("error=") ||
+        window.location.search.includes("code=");
+      if (hasOAuthParams && isMockMode()) {
+        disableMockMode();
+      }
+    }
+
     if (isMockMode()) {
       const { profile: p, partner: part, couple: c } = getCurrentMockProfile();
       setUser({

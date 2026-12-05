@@ -8,7 +8,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useCustomization } from "@/context/CustomizationContext";
 import { AppBrandIcon } from "@/components/shared/AppBrandIcon";
 import { useToast } from "@/components/ui/Toast";
-import { enableMockMode } from "@/lib/mockData";
+import { enableMockMode, disableMockMode } from "@/lib/mockData";
 import { Loader2, Sparkles, ShieldCheck } from "lucide-react";
 
 interface GoogleAuthScreenProps {
@@ -56,8 +56,10 @@ export const GoogleAuthScreen: React.FC<GoogleAuthScreenProps> = ({ mode }) => {
   useEffect(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
-      if (params.get("error") === "auth") {
-        toast.error("Gagal masuk dengan Google. Silakan coba lagi.");
+      const err = params.get("error");
+      if (err) {
+        const desc = params.get("error_description");
+        toast.error(desc ? `Gagal masuk: ${desc}` : "Gagal masuk dengan Google. Silakan coba lagi.");
       }
     }
   }, [toast]);
@@ -69,6 +71,8 @@ export const GoogleAuthScreen: React.FC<GoogleAuthScreenProps> = ({ mode }) => {
       return;
     }
 
+    // Pastikan mode demo lokal dimatikan sebelum login akun asli
+    disableMockMode();
     setIsGoogleLoading(true);
     try {
       const { error } = await supabase.auth.signInWithOAuth({

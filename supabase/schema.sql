@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 
 -- 2. COUPLES TABLE
 CREATE TABLE IF NOT EXISTS public.couples (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user1_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     user2_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     user1_nickname_for_user2 TEXT,
@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS public.couples (
 
 -- 3. VAULT FOLDERS
 CREATE TABLE IF NOT EXISTS public.vault_folders (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
     is_hidden BOOLEAN DEFAULT FALSE NOT NULL,
@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS public.vault_folders (
 
 -- 4. VAULT ITEMS
 CREATE TABLE IF NOT EXISTS public.vault_items (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
     folder_id UUID REFERENCES public.vault_folders(id) ON DELETE SET NULL,
     uploader_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -57,7 +57,7 @@ CREATE TABLE IF NOT EXISTS public.vault_items (
 
 -- 5. MOOD ENTRIES
 CREATE TABLE IF NOT EXISTS public.mood_entries (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
     user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     value INTEGER NOT NULL CHECK (value >= 1 AND value <= 5),
@@ -67,7 +67,7 @@ CREATE TABLE IF NOT EXISTS public.mood_entries (
 
 -- 6. LOVE TANK ENTRIES
 CREATE TABLE IF NOT EXISTS public.love_tank_entries (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
     user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     value INTEGER NOT NULL CHECK (value >= 1 AND value <= 100),
@@ -77,7 +77,7 @@ CREATE TABLE IF NOT EXISTS public.love_tank_entries (
 
 -- 7. EMERGENCY HUG REQUESTS
 CREATE TABLE IF NOT EXISTS public.hug_requests (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
     requester_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'acknowledged', 'completed')),
@@ -88,7 +88,7 @@ CREATE TABLE IF NOT EXISTS public.hug_requests (
 
 -- 8. COOL-DOWN SESSIONS
 CREATE TABLE IF NOT EXISTS public.cool_down_sessions (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
     started_by_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'resolved', 'cancelled')),
@@ -107,7 +107,7 @@ ALTER TABLE public.couples
 
 -- 9. RECONCILIATION LOGS
 CREATE TABLE IF NOT EXISTS public.reconciliation_logs (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     session_id UUID NOT NULL REFERENCES public.cool_down_sessions(id) ON DELETE CASCADE,
     couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
     agreement_text TEXT NOT NULL,
@@ -117,7 +117,7 @@ CREATE TABLE IF NOT EXISTS public.reconciliation_logs (
 
 -- 10. DATE WHEEL OPTIONS
 CREATE TABLE IF NOT EXISTS public.date_wheel_options (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
     option_text TEXT NOT NULL,
     is_active BOOLEAN DEFAULT TRUE NOT NULL,
@@ -126,7 +126,7 @@ CREATE TABLE IF NOT EXISTS public.date_wheel_options (
 
 -- 11. TIME CAPSULES
 CREATE TABLE IF NOT EXISTS public.time_capsules (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
     creator_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     title TEXT NOT NULL,
@@ -138,7 +138,7 @@ CREATE TABLE IF NOT EXISTS public.time_capsules (
 
 -- 12. BUCKET LIST ITEMS
 CREATE TABLE IF NOT EXISTS public.bucket_list_items (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
     creator_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     item_text TEXT NOT NULL,
@@ -150,7 +150,7 @@ CREATE TABLE IF NOT EXISTS public.bucket_list_items (
 
 -- 13. PARTNER INTERACTION THREADS (Status Replies & Battery Boosts)
 CREATE TABLE IF NOT EXISTS public.partner_threads (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
     initiator_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
     receiver_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
@@ -369,18 +369,22 @@ USING (public.is_couple_member(couple_id));
 -- AUTOMATIC PROFILE TRIGGER ON SIGNUP
 -- ==============================================================================
 CREATE OR REPLACE FUNCTION public.handle_new_user()
-RETURNS TRIGGER AS $$
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
 DECLARE
     gen_invite TEXT;
     base_name TEXT;
     final_username TEXT;
 BEGIN
-    gen_invite := upper(substring(replace(uuid_generate_v4()::text, '-', '') from 1 for 8));
+    gen_invite := upper(substring(replace(gen_random_uuid()::text, '-', '') from 1 for 8));
     base_name := COALESCE(
         NULLIF(trim(NEW.raw_user_meta_data->>'username'), ''),
         NULLIF(trim(NEW.raw_user_meta_data->>'full_name'), ''),
         NULLIF(trim(NEW.raw_user_meta_data->>'name'), ''),
-        split_part(NEW.email, '@', 1),
+        NULLIF(split_part(COALESCE(NEW.email, ''), '@', 1), ''),
         'pengguna'
     );
 
@@ -397,10 +401,12 @@ BEGIN
         final_username,
         gen_invite,
         COALESCE(NEW.raw_user_meta_data->>'avatar_url', NEW.raw_user_meta_data->>'picture')
-    );
+    )
+    ON CONFLICT (id) DO NOTHING;
+
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$;
 
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
