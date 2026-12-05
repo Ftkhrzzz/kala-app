@@ -150,7 +150,7 @@ export function CreateStoryModal({ onClose, onCreated }: CreateStoryModalProps) 
     const video = videoPreviewRef.current;
     if (!video) return;
     if (video.paused) {
-      video.play().catch(() => {});
+      video.play().catch(() => { });
       setIsPlaying(true);
     } else {
       video.pause();
@@ -204,7 +204,7 @@ export function CreateStoryModal({ onClose, onCreated }: CreateStoryModalProps) 
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       if (videoPreviewRef.current) {
-        videoPreviewRef.current.play().catch(() => {});
+        videoPreviewRef.current.play().catch(() => { });
       }
     };
 
@@ -374,9 +374,8 @@ export function CreateStoryModal({ onClose, onCreated }: CreateStoryModalProps) 
 
                     {/* The Active Draggable 30-Second Window */}
                     <div
-                      className={`absolute inset-y-0 z-20 border-[2.5px] border-primary rounded-lg transition-shadow ${
-                        isTrimmed ? "shadow-lg cursor-grab active:cursor-grabbing hover:border-primary-hover" : ""
-                      }`}
+                      className={`absolute inset-y-0 z-20 border-[2.5px] border-primary rounded-lg transition-shadow ${isTrimmed ? "shadow-lg cursor-grab active:cursor-grabbing hover:border-primary-hover" : ""
+                        }`}
                       style={{
                         left: `${leftPercent}%`,
                         width: `${windowWidthPercent}%`,

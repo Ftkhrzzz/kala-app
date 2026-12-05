@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/client";
 import { VaultFolder, VaultItem } from "@/types/database";
 import { APP_CONFIG } from "@/lib/constants";
 import { isMockMode, getMockStore, saveMockStore, getCurrentMockProfile } from "@/lib/mockData";
+import { uploadPublicMedia, isCloudinaryUrl, deleteFromCloudinary } from "@/lib/cloudinary";
 
 export async function getVaultFolders(coupleId: string): Promise<VaultFolder[]> {
   if (isMockMode()) {
@@ -117,23 +118,26 @@ export async function uploadVaultFile(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Pengguna belum login");
 
-  const bucket = isHidden
-    ? APP_CONFIG.storage.hiddenVaultBucket
-    : APP_CONFIG.storage.publicVaultBucket;
-
   const fileExt = file.name.split(".").pop();
   const fileName = `${coupleId}/${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
   const fileType: "image" | "video" = file.type.startsWith("video") ? "video" : "image";
 
-  // Upload to Supabase Storage
-  const { error: uploadError } = await supabase.storage
-    .from(bucket)
-    .upload(fileName, file, {
-      cacheControl: "3600",
-      upsert: false,
-    });
+  let storedPath: string;
+  if (isHidden) {
+    // Hidden Vault tetap menggunakan bucket privat Supabase + Signed URL
+    const { error: uploadError } = await supabase.storage
+      .from(APP_CONFIG.storage.hiddenVaultBucket)
+      .upload(fileName, file, {
+        cacheControl: "3600",
+        upsert: false,
+      });
 
-  if (uploadError) throw new Error(`Upload file gagal: ${uploadError.message}`);
+    if (uploadError) throw new Error(`Upload file gagal: ${uploadError.message}`);
+    storedPath = fileName;
+  } else {
+    // Vault Umum menggunakan Cloudinary (dengan fallback ke Supabase public_vault)
+    storedPath = await uploadPublicMedia(file, `kala/vault/${coupleId}`, fileName);
+  }
 
   // Insert database record
   const { data, error: dbError } = await supabase
@@ -142,7 +146,7 @@ export async function uploadVaultFile(
       couple_id: coupleId,
       folder_id: folderId || null,
       uploader_id: user.id,
-      file_path: fileName,
+      file_path: storedPath,
       file_type: fileType,
       caption: caption || null,
       is_hidden: isHidden,
@@ -202,12 +206,19 @@ export async function deleteVaultItem(
   }
 
   const supabase = createClient();
-  const bucket = isHidden
-    ? APP_CONFIG.storage.hiddenVaultBucket
-    : APP_CONFIG.storage.publicVaultBucket;
-
-  // Delete from storage
-  await supabase.storage.from(bucket).remove([filePath]);
+  // Delete from storage (Cloudinary untuk Vault Umum, Supabase untuk Hidden Vault/legacy)
+  if (!isHidden && isCloudinaryUrl(filePath)) {
+    await deleteFromCloudinary(filePath);
+  } else {
+    const bucket = isHidden
+      ? APP_CONFIG.storage.hiddenVaultBucket
+      : APP_CONFIG.storage.publicVaultBucket;
+    const publicPrefix = `/storage/v1/object/public/${bucket}/`;
+    const storageKey = filePath.includes(publicPrefix)
+      ? filePath.split(publicPrefix)[1]
+      : filePath;
+    await supabase.storage.from(bucket).remove([storageKey]);
+  }
 
   // Delete record
   const { error } = await supabase

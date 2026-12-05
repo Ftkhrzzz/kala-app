@@ -372,13 +372,31 @@ CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
 DECLARE
     gen_invite TEXT;
+    base_name TEXT;
+    final_username TEXT;
 BEGIN
     gen_invite := upper(substring(replace(uuid_generate_v4()::text, '-', '') from 1 for 8));
-    INSERT INTO public.profiles (id, username, invite_code)
+    base_name := COALESCE(
+        NULLIF(trim(NEW.raw_user_meta_data->>'username'), ''),
+        NULLIF(trim(NEW.raw_user_meta_data->>'full_name'), ''),
+        NULLIF(trim(NEW.raw_user_meta_data->>'name'), ''),
+        split_part(NEW.email, '@', 1),
+        'pengguna'
+    );
+
+    -- Pastikan username unik jika ada nama Google yang sama
+    IF EXISTS (SELECT 1 FROM public.profiles WHERE username = base_name) THEN
+        final_username := base_name || '_' || lower(substring(gen_invite from 1 for 4));
+    ELSE
+        final_username := base_name;
+    END IF;
+
+    INSERT INTO public.profiles (id, username, invite_code, avatar_url)
     VALUES (
         NEW.id,
-        COALESCE(NEW.raw_user_meta_data->>'username', split_part(NEW.email, '@', 1)),
-        gen_invite
+        final_username,
+        gen_invite,
+        COALESCE(NEW.raw_user_meta_data->>'avatar_url', NEW.raw_user_meta_data->>'picture')
     );
     RETURN NEW;
 END;

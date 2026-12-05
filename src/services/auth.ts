@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Profile, Couple } from "@/types/database";
 import { hashString } from "@/lib/utils";
 import { isMockMode, MOCK_USER, MOCK_PARTNER, MOCK_COUPLE, getCurrentMockProfile, setMockPaired, getActiveMockRole } from "@/lib/mockData";
+import { uploadPublicMedia } from "@/lib/cloudinary";
 
 export async function getCurrentUserProfile(): Promise<{
   profile: Profile | null;
@@ -147,16 +148,10 @@ export async function uploadAvatarFile(file: File): Promise<string> {
 
   const fileExt = file.name.split(".").pop();
   const filePath = `avatars/${user.id}-${Date.now()}.${fileExt}`;
+  const publicUrl = await uploadPublicMedia(file, "kala/avatars", filePath);
 
-  const { error: uploadError } = await supabase.storage
-    .from("public_vault")
-    .upload(filePath, file, { cacheControl: "3600", upsert: true });
-
-  if (uploadError) throw new Error(uploadError.message);
-
-  const { data: urlData } = supabase.storage.from("public_vault").getPublicUrl(filePath);
-  await updateProfile({ avatar_url: urlData.publicUrl });
-  return urlData.publicUrl;
+  await updateProfile({ avatar_url: publicUrl });
+  return publicUrl;
 }
 
 export async function pairWithInviteCode(inviteCode: string): Promise<string> {

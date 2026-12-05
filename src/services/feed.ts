@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/client";
 import { CoupleStory, CouplePost, StoryReaction, PostComment } from "@/types/database";
 import { isMockMode, getMockStore, saveMockStore, getCurrentMockProfile } from "@/lib/mockData";
+import { uploadPublicMedia, isCloudinaryUrl, deleteFromCloudinary } from "@/lib/cloudinary";
 
 // Helper event to notify listeners of feed updates
 export function notifyFeedUpdated(): void {
@@ -80,14 +81,8 @@ export async function createStory(
 
   const ext = file.name.split(".").pop();
   const filePath = `stories/${coupleId}/${Date.now()}.${ext}`;
+  const mediaUrl = await uploadPublicMedia(file, `kala/stories/${coupleId}`, filePath);
 
-  const { error: uploadError } = await supabase.storage
-    .from("public_vault")
-    .upload(filePath, file, { cacheControl: "3600", upsert: true });
-
-  if (uploadError) throw new Error(uploadError.message);
-
-  const { data: urlData } = supabase.storage.from("public_vault").getPublicUrl(filePath);
   const now = new Date();
   const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000).toISOString();
 
@@ -96,7 +91,7 @@ export async function createStory(
     .insert({
       couple_id: coupleId,
       user_id: user.id,
-      media_url: urlData.publicUrl,
+      media_url: mediaUrl,
       media_type: isVideo ? "video" : "image",
       caption: caption?.trim() || null,
       created_at: now.toISOString(),
@@ -251,14 +246,7 @@ export async function createPost(
   if (file) {
     const ext = file.name.split(".").pop();
     const filePath = `posts/${coupleId}/${Date.now()}.${ext}`;
-
-    const { error: uploadError } = await supabase.storage
-      .from("public_vault")
-      .upload(filePath, file, { cacheControl: "3600", upsert: true });
-
-    if (uploadError) throw new Error(uploadError.message);
-    const { data: urlData } = supabase.storage.from("public_vault").getPublicUrl(filePath);
-    mediaUrl = urlData.publicUrl;
+    mediaUrl = await uploadPublicMedia(file, `kala/posts/${coupleId}`, filePath);
   }
 
   const now = new Date().toISOString();
@@ -398,6 +386,16 @@ export async function deletePost(postId: string): Promise<void> {
   }
 
   const supabase = createClient();
+  const { data: post } = await supabase
+    .from("couple_posts")
+    .select("media_url")
+    .eq("id", postId)
+    .maybeSingle();
+
+  if (post?.media_url && isCloudinaryUrl(post.media_url)) {
+    await deleteFromCloudinary(post.media_url);
+  }
+
   const { error } = await supabase.from("couple_posts").delete().eq("id", postId);
   if (error) throw new Error(error.message);
   notifyFeedUpdated();
