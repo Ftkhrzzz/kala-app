@@ -191,7 +191,10 @@ export const MoodMeter: React.FC = () => {
   }, [couple?.id, loadData, supabase]);
 
   const handleSave = async () => {
-    if (!couple?.id) return;
+    if (!couple?.id) {
+      toast.error("Hubungkan akun dengan pasangan terlebih dahulu.");
+      return;
+    }
     setIsSaving(true);
     const status = getHeartBatteryStatus(tankLevel);
     const noteToSave = moodNote.trim();

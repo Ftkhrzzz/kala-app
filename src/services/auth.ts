@@ -17,13 +17,62 @@ export async function getCurrentUserProfile(): Promise<{
   }
 
   // Fetch user profile — cast explicitly to avoid Supabase inferred-never narrowing
-  const { data: rawProfile } = await supabase
+  const { data: rawProfile, error: profileError } = await supabase
     .from("profiles")
     .select("*")
     .eq("id", user.id)
-    .single();
+    .maybeSingle();
 
-  const profile = rawProfile as Profile | null;
+  if (profileError) {
+    console.error("Failed to fetch profile:", profileError.message);
+    return { profile: null, partner: null, couple: null };
+  }
+
+  let profile = rawProfile as Profile | null;
+
+  // Fallback: jika baris profil belum sempat terbuat oleh trigger, buat otomatis
+  if (!profile) {
+    const rawName =
+      (user.user_metadata?.username as string | undefined) ||
+      (user.user_metadata?.full_name as string | undefined) ||
+      (user.user_metadata?.name as string | undefined) ||
+      user.email?.split("@")[0] ||
+      "Pengguna";
+    const suffix = user.id.replace(/-/g, "").slice(0, 4).toLowerCase();
+    const inviteCode = `${user.id.replace(/-/g, "").slice(0, 8)}`.toUpperCase();
+    const avatarUrl =
+      (user.user_metadata?.avatar_url as string | undefined) ||
+      (user.user_metadata?.picture as string | undefined) ||
+      null;
+
+    const { data: created, error: createErr } = await supabase
+      .from("profiles")
+      .insert({
+        id: user.id,
+        username: rawName.trim() || `pengguna_${suffix}`,
+        invite_code: inviteCode,
+        avatar_url: avatarUrl,
+      })
+      .select()
+      .maybeSingle();
+
+    if (createErr) {
+      // Coba lagi dengan akhiran unik jika username bentrok
+      const { data: retryCreated } = await supabase
+        .from("profiles")
+        .insert({
+          id: user.id,
+          username: `${rawName.trim() || "pengguna"}_${suffix}`,
+          invite_code: inviteCode,
+          avatar_url: avatarUrl,
+        })
+        .select()
+        .maybeSingle();
+      profile = (retryCreated as Profile | null) ?? null;
+    } else {
+      profile = (created as Profile | null) ?? null;
+    }
+  }
 
   if (!profile) {
     return { profile: null, partner: null, couple: null };
@@ -78,7 +127,12 @@ export async function updateProfile(data: { username?: string; avatar_url?: stri
     .select()
     .single();
 
-  if (error) throw new Error(error.message);
+  if (error) {
+    if (error.code === "23505") {
+      throw new Error("Nama profil ini sudah digunakan. Coba nama lain ya.");
+    }
+    throw new Error(error.message);
+  }
   return updated as Profile;
 }
 

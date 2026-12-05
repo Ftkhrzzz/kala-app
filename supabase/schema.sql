@@ -98,12 +98,19 @@ CREATE TABLE IF NOT EXISTS public.cool_down_sessions (
     shared_notes TEXT
 );
 
--- Add Foreign Key constraint to couples for active_cooldown_session_id
-ALTER TABLE public.couples 
-    ADD CONSTRAINT fk_active_cooldown_session 
-    FOREIGN KEY (active_cooldown_session_id) 
-    REFERENCES public.cool_down_sessions(id) 
-    ON DELETE SET NULL;
+-- Add Foreign Key constraint to couples for active_cooldown_session_id (idempotent)
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'fk_active_cooldown_session'
+    ) THEN
+        ALTER TABLE public.couples
+            ADD CONSTRAINT fk_active_cooldown_session
+            FOREIGN KEY (active_cooldown_session_id)
+            REFERENCES public.cool_down_sessions(id)
+            ON DELETE SET NULL;
+    END IF;
+END $$;
 
 -- 9. RECONCILIATION LOGS
 CREATE TABLE IF NOT EXISTS public.reconciliation_logs (
@@ -183,7 +190,11 @@ ALTER TABLE public.partner_threads ENABLE ROW LEVEL SECURITY;
 
 -- Helper function to check couple membership
 CREATE OR REPLACE FUNCTION public.is_couple_member(c_id UUID)
-RETURNS BOOLEAN AS $$
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
 BEGIN
     RETURN EXISTS (
         SELECT 1 FROM public.couples
@@ -191,59 +202,86 @@ BEGIN
           AND (user1_id = auth.uid() OR user2_id = auth.uid())
     );
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$;
 
 -- Helper function to get user's couple_id
 CREATE OR REPLACE FUNCTION public.get_user_couple_id(u_id UUID)
-RETURNS UUID AS $$
+RETURNS UUID
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
     SELECT id FROM public.couples
     WHERE user1_id = u_id OR user2_id = u_id
     LIMIT 1;
-$$ LANGUAGE sql STABLE SECURITY DEFINER;
+$$;
+
+-- Helper function to get current user's partner_id safely (avoids RLS recursion on profiles)
+CREATE OR REPLACE FUNCTION public.get_my_partner_id()
+RETURNS UUID
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT partner_id FROM public.profiles WHERE id = auth.uid() LIMIT 1;
+$$;
 
 -- Profiles Policies
+DROP POLICY IF EXISTS "Users can view own profile and partner profile" ON public.profiles;
 CREATE POLICY "Users can view own profile and partner profile"
 ON public.profiles FOR SELECT
 USING (
     id = auth.uid() OR
-    id = (SELECT partner_id FROM public.profiles WHERE id = auth.uid())
+    id = public.get_my_partner_id()
 );
 
+DROP POLICY IF EXISTS "Users can update own profile" ON public.profiles;
 CREATE POLICY "Users can update own profile"
 ON public.profiles FOR UPDATE
-USING (id = auth.uid());
+USING (id = auth.uid())
+WITH CHECK (id = auth.uid());
 
+DROP POLICY IF EXISTS "Users can insert own profile" ON public.profiles;
 CREATE POLICY "Users can insert own profile"
 ON public.profiles FOR INSERT
 WITH CHECK (id = auth.uid());
 
 -- Couples Policies
+DROP POLICY IF EXISTS "Couples can be viewed by members" ON public.couples;
 CREATE POLICY "Couples can be viewed by members"
 ON public.couples FOR SELECT
 USING (user1_id = auth.uid() OR user2_id = auth.uid());
 
+DROP POLICY IF EXISTS "Couples can be updated by members" ON public.couples;
 CREATE POLICY "Couples can be updated by members"
 ON public.couples FOR UPDATE
 USING (user1_id = auth.uid() OR user2_id = auth.uid());
 
+DROP POLICY IF EXISTS "Couples can be inserted by authenticated users" ON public.couples;
 CREATE POLICY "Couples can be inserted by authenticated users"
 ON public.couples FOR INSERT
 WITH CHECK (user1_id = auth.uid() OR user2_id = auth.uid());
 
 -- Vault Folders Policies
+DROP POLICY IF EXISTS "Vault folders viewable by couple members" ON public.vault_folders;
 CREATE POLICY "Vault folders viewable by couple members"
 ON public.vault_folders FOR SELECT
 USING (public.is_couple_member(couple_id));
 
+DROP POLICY IF EXISTS "Vault folders insertable by couple members" ON public.vault_folders;
 CREATE POLICY "Vault folders insertable by couple members"
 ON public.vault_folders FOR INSERT
 WITH CHECK (public.is_couple_member(couple_id));
 
+DROP POLICY IF EXISTS "Vault folders modifiable by couple members" ON public.vault_folders;
 CREATE POLICY "Vault folders modifiable by couple members"
 ON public.vault_folders FOR ALL
 USING (public.is_couple_member(couple_id));
 
 -- Vault Items Policies
+DROP POLICY IF EXISTS "Public vault items viewable by couple; hidden only by uploader" ON public.vault_items;
 CREATE POLICY "Public vault items viewable by couple; hidden only by uploader"
 ON public.vault_items FOR SELECT
 USING (
@@ -251,6 +289,7 @@ USING (
     (is_hidden = FALSE OR uploader_id = auth.uid())
 );
 
+DROP POLICY IF EXISTS "Vault items insertable by couple members" ON public.vault_items;
 CREATE POLICY "Vault items insertable by couple members"
 ON public.vault_items FOR INSERT
 WITH CHECK (
@@ -258,6 +297,7 @@ WITH CHECK (
     uploader_id = auth.uid()
 );
 
+DROP POLICY IF EXISTS "Vault items editable/deletable by uploader" ON public.vault_items;
 CREATE POLICY "Vault items editable/deletable by uploader"
 ON public.vault_items FOR ALL
 USING (
@@ -266,10 +306,12 @@ USING (
 );
 
 -- Mood Entries Policies
+DROP POLICY IF EXISTS "Mood entries viewable by couple members" ON public.mood_entries;
 CREATE POLICY "Mood entries viewable by couple members"
 ON public.mood_entries FOR SELECT
 USING (public.is_couple_member(couple_id));
 
+DROP POLICY IF EXISTS "Mood entries insertable by user" ON public.mood_entries;
 CREATE POLICY "Mood entries insertable by user"
 ON public.mood_entries FOR INSERT
 WITH CHECK (
@@ -278,10 +320,12 @@ WITH CHECK (
 );
 
 -- Love Tank Entries Policies
+DROP POLICY IF EXISTS "Love tank entries viewable by couple members" ON public.love_tank_entries;
 CREATE POLICY "Love tank entries viewable by couple members"
 ON public.love_tank_entries FOR SELECT
 USING (public.is_couple_member(couple_id));
 
+DROP POLICY IF EXISTS "Love tank entries insertable by user" ON public.love_tank_entries;
 CREATE POLICY "Love tank entries insertable by user"
 ON public.love_tank_entries FOR INSERT
 WITH CHECK (
@@ -290,10 +334,12 @@ WITH CHECK (
 );
 
 -- Hug Requests Policies
+DROP POLICY IF EXISTS "Hug requests viewable by couple members" ON public.hug_requests;
 CREATE POLICY "Hug requests viewable by couple members"
 ON public.hug_requests FOR SELECT
 USING (public.is_couple_member(couple_id));
 
+DROP POLICY IF EXISTS "Hug requests insertable by user" ON public.hug_requests;
 CREATE POLICY "Hug requests insertable by user"
 ON public.hug_requests FOR INSERT
 WITH CHECK (
@@ -301,34 +347,41 @@ WITH CHECK (
     requester_id = auth.uid()
 );
 
+DROP POLICY IF EXISTS "Hug requests updatable by couple members" ON public.hug_requests;
 CREATE POLICY "Hug requests updatable by couple members"
 ON public.hug_requests FOR UPDATE
 USING (public.is_couple_member(couple_id));
 
 -- Cool-down Sessions Policies
+DROP POLICY IF EXISTS "Cool-down sessions accessible by couple members" ON public.cool_down_sessions;
 CREATE POLICY "Cool-down sessions accessible by couple members"
 ON public.cool_down_sessions FOR ALL
 USING (public.is_couple_member(couple_id));
 
 -- Reconciliation Logs Policies
+DROP POLICY IF EXISTS "Reconciliation logs viewable by couple members" ON public.reconciliation_logs;
 CREATE POLICY "Reconciliation logs viewable by couple members"
 ON public.reconciliation_logs FOR SELECT
 USING (public.is_couple_member(couple_id));
 
+DROP POLICY IF EXISTS "Reconciliation logs insertable by couple members" ON public.reconciliation_logs;
 CREATE POLICY "Reconciliation logs insertable by couple members"
 ON public.reconciliation_logs FOR INSERT
 WITH CHECK (public.is_couple_member(couple_id));
 
 -- Date Wheel Policies
+DROP POLICY IF EXISTS "Date wheel options accessible by couple members" ON public.date_wheel_options;
 CREATE POLICY "Date wheel options accessible by couple members"
 ON public.date_wheel_options FOR ALL
 USING (public.is_couple_member(couple_id));
 
 -- Time Capsules Policies
+DROP POLICY IF EXISTS "Time capsules viewable by couple (content revealed if past reveal date or author)" ON public.time_capsules;
 CREATE POLICY "Time capsules viewable by couple (content revealed if past reveal date or author)"
 ON public.time_capsules FOR SELECT
 USING (public.is_couple_member(couple_id));
 
+DROP POLICY IF EXISTS "Time capsules insertable by couple members" ON public.time_capsules;
 CREATE POLICY "Time capsules insertable by couple members"
 ON public.time_capsules FOR INSERT
 WITH CHECK (
@@ -336,24 +389,29 @@ WITH CHECK (
     creator_id = auth.uid()
 );
 
+DROP POLICY IF EXISTS "Time capsules modifiable by creator" ON public.time_capsules;
 CREATE POLICY "Time capsules modifiable by creator"
 ON public.time_capsules FOR UPDATE
 USING (creator_id = auth.uid());
 
+DROP POLICY IF EXISTS "Time capsules deletable by creator" ON public.time_capsules;
 CREATE POLICY "Time capsules deletable by creator"
 ON public.time_capsules FOR DELETE
 USING (creator_id = auth.uid());
 
 -- Bucket List Policies
+DROP POLICY IF EXISTS "Bucket list items accessible by couple members" ON public.bucket_list_items;
 CREATE POLICY "Bucket list items accessible by couple members"
 ON public.bucket_list_items FOR ALL
 USING (public.is_couple_member(couple_id));
 
 -- Partner Threads Policies
+DROP POLICY IF EXISTS "Partner threads viewable by couple members" ON public.partner_threads;
 CREATE POLICY "Partner threads viewable by couple members"
 ON public.partner_threads FOR SELECT
 USING (public.is_couple_member(couple_id));
 
+DROP POLICY IF EXISTS "Partner threads insertable by couple members" ON public.partner_threads;
 CREATE POLICY "Partner threads insertable by couple members"
 ON public.partner_threads FOR INSERT
 WITH CHECK (
@@ -361,6 +419,7 @@ WITH CHECK (
     initiator_id = auth.uid()
 );
 
+DROP POLICY IF EXISTS "Partner threads updatable by couple members" ON public.partner_threads;
 CREATE POLICY "Partner threads updatable by couple members"
 ON public.partner_threads FOR UPDATE
 USING (public.is_couple_member(couple_id));
@@ -417,7 +476,11 @@ CREATE TRIGGER on_auth_user_created
 -- PAIRING FUNCTION
 -- ==============================================================================
 CREATE OR REPLACE FUNCTION public.pair_with_partner(target_invite_code TEXT)
-RETURNS UUID AS $$
+RETURNS UUID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
 DECLARE
     current_user_id UUID;
     target_partner_id UUID;
@@ -475,15 +538,26 @@ BEGIN
 
     RETURN new_couple_id;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$;
 
 -- ==============================================================================
--- ENABLE SUPABASE REALTIME REPLICATION
+-- ENABLE SUPABASE REALTIME REPLICATION (idempotent)
 -- ==============================================================================
-ALTER PUBLICATION supabase_realtime ADD TABLE public.mood_entries;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.love_tank_entries;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.hug_requests;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.cool_down_sessions;
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'mood_entries') THEN
+        ALTER PUBLICATION supabase_realtime ADD TABLE public.mood_entries;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'love_tank_entries') THEN
+        ALTER PUBLICATION supabase_realtime ADD TABLE public.love_tank_entries;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'hug_requests') THEN
+        ALTER PUBLICATION supabase_realtime ADD TABLE public.hug_requests;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'cool_down_sessions') THEN
+        ALTER PUBLICATION supabase_realtime ADD TABLE public.cool_down_sessions;
+    END IF;
+END $$;
 
 -- ==============================================================================
 -- STORAGE BUCKETS & STORAGE POLICIES
@@ -570,8 +644,13 @@ CREATE TABLE IF NOT EXISTS public.couple_stories (
     expires_at TIMESTAMPTZ DEFAULT (timezone('utc'::text, now()) + interval '24 hours') NOT NULL
 );
 
+ALTER TABLE public.couple_stories
+    ADD COLUMN IF NOT EXISTS duration INTEGER,
+    ADD COLUMN IF NOT EXISTS start_time NUMERIC;
+
 ALTER TABLE public.couple_stories ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Couple members can access stories" ON public.couple_stories;
 CREATE POLICY "Couple members can access stories"
 ON public.couple_stories FOR ALL
 TO authenticated
@@ -593,6 +672,7 @@ CREATE TABLE IF NOT EXISTS public.couple_posts (
 
 ALTER TABLE public.couple_posts ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Couple members can access posts" ON public.couple_posts;
 CREATE POLICY "Couple members can access posts"
 ON public.couple_posts FOR ALL
 TO authenticated
@@ -615,6 +695,7 @@ CREATE TABLE IF NOT EXISTS public.couple_pledges (
 
 ALTER TABLE public.couple_pledges ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Couple members can access pledges" ON public.couple_pledges;
 CREATE POLICY "Couple members can access pledges"
 ON public.couple_pledges FOR ALL
 TO authenticated
@@ -637,8 +718,12 @@ CREATE TABLE IF NOT EXISTS public.pledge_invoices (
     paid_at TIMESTAMPTZ
 );
 
+ALTER TABLE public.pledge_invoices
+    ADD COLUMN IF NOT EXISTS paid_amount NUMERIC DEFAULT 0;
+
 ALTER TABLE public.pledge_invoices ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Couple members can access pledge invoices" ON public.pledge_invoices;
 CREATE POLICY "Couple members can access pledge invoices"
 ON public.pledge_invoices FOR ALL
 TO authenticated
@@ -658,6 +743,7 @@ CREATE TABLE IF NOT EXISTS public.couple_preferences (
 
 ALTER TABLE public.couple_preferences ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Couple members can access preferences" ON public.couple_preferences;
 CREATE POLICY "Couple members can access preferences"
 ON public.couple_preferences FOR ALL
 TO authenticated
@@ -676,11 +762,30 @@ CREATE TABLE IF NOT EXISTS public.partner_notes (
 
 ALTER TABLE public.partner_notes ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users can access their own partner note" ON public.partner_notes;
 CREATE POLICY "Users can access their own partner note"
 ON public.partner_notes FOR ALL
 TO authenticated
 USING (auth.uid() = user_id)
 WITH CHECK (auth.uid() = user_id);
+
+-- ==============================================================================
+-- BACKFILL PROFILES UNTUK USER AUTH YANG SUDAH ADA
+-- ==============================================================================
+INSERT INTO public.profiles (id, username, invite_code, avatar_url)
+SELECT
+    u.id,
+    COALESCE(
+        NULLIF(trim(u.raw_user_meta_data->>'username'), ''),
+        NULLIF(trim(u.raw_user_meta_data->>'full_name'), ''),
+        NULLIF(trim(u.raw_user_meta_data->>'name'), ''),
+        NULLIF(split_part(COALESCE(u.email, ''), '@', 1), ''),
+        'pengguna'
+    ) || '_' || lower(substring(replace(u.id::text, '-', '') from 1 for 4)),
+    upper(substring(replace(u.id::text, '-', '') from 1 for 8)),
+    COALESCE(u.raw_user_meta_data->>'avatar_url', u.raw_user_meta_data->>'picture')
+FROM auth.users u
+ON CONFLICT (id) DO NOTHING;
 
 
 
