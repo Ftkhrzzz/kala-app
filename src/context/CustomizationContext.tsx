@@ -122,17 +122,63 @@ export function applyCustomizationToDOM(c: AppCustomization) {
   }
   metaTheme.setAttribute("content", c.themeColor?.primary || "#6B46C1");
 
-  // 5. Dynamic Favicon (if emoji)
-  if (c.logo?.type === "emoji" && c.logo.value) {
-    let faviconLink = document.querySelector("link[rel='icon']") as HTMLLinkElement | null;
-    if (!faviconLink) {
-      faviconLink = document.createElement("link");
-      faviconLink.rel = "icon";
-      document.head.appendChild(faviconLink);
-    }
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">${c.logo.value}</text></svg>`;
-    faviconLink.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  // 5. Dynamic Favicon, Apple Touch Icon, & Mobile PWA Manifest
+  let faviconLink = document.querySelector("link[rel='icon']") as HTMLLinkElement | null;
+  if (!faviconLink) {
+    faviconLink = document.createElement("link");
+    faviconLink.rel = "icon";
+    document.head.appendChild(faviconLink);
   }
+
+  let appleTouchLink = document.querySelector("link[rel='apple-touch-icon']") as HTMLLinkElement | null;
+  if (!appleTouchLink) {
+    appleTouchLink = document.createElement("link");
+    appleTouchLink.rel = "apple-touch-icon";
+    document.head.appendChild(appleTouchLink);
+  }
+
+  let appleTitleMeta = document.querySelector('meta[name="apple-mobile-web-app-title"]') as HTMLMetaElement | null;
+  if (!appleTitleMeta) {
+    appleTitleMeta = document.createElement("meta");
+    appleTitleMeta.name = "apple-mobile-web-app-title";
+    document.head.appendChild(appleTitleMeta);
+  }
+  appleTitleMeta.content = appName;
+
+  if (c.logo?.type === "image" && c.logo.value) {
+    const icon192Url =
+      c.logo.value.includes("cloudinary.com") && c.logo.value.includes("/image/upload/")
+        ? c.logo.value.replace("/image/upload/", "/image/upload/w_192,h_192,c_fill,f_png/")
+        : c.logo.value;
+    faviconLink.removeAttribute("type");
+    faviconLink.href = icon192Url;
+    appleTouchLink.href = icon192Url;
+  } else if (c.logo?.type === "emoji" && c.logo.value) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">${c.logo.value}</text></svg>`;
+    faviconLink.type = "image/svg+xml";
+    faviconLink.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+    appleTouchLink.href = "/icons/icon-192x192.png";
+  } else {
+    faviconLink.type = "image/svg+xml";
+    faviconLink.href = "/icons/icon.svg";
+    appleTouchLink.href = "/icons/icon-192x192.png";
+  }
+
+  let manifestLink = document.querySelector("link[rel='manifest']") as HTMLLinkElement | null;
+  if (!manifestLink) {
+    manifestLink = document.createElement("link");
+    manifestLink.rel = "manifest";
+    document.head.appendChild(manifestLink);
+  }
+  const manifestParams = new URLSearchParams();
+  manifestParams.set("name", appName);
+  if (c.themeColor?.primary) {
+    manifestParams.set("theme", c.themeColor.primary);
+  }
+  if (c.logo?.type === "image" && c.logo.value.startsWith("https://")) {
+    manifestParams.set("icon", c.logo.value);
+  }
+  manifestLink.href = `/api/manifest?${manifestParams.toString()}`;
 }
 
 export const CustomizationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {

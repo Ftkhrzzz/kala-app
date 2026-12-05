@@ -27,6 +27,8 @@ import {
   analyzeCanvasTheme,
   analyzeImageDataUrl,
 } from "@/lib/colorExtractor";
+import { uploadToCloudinary } from "@/lib/cloudinary";
+import { isMockMode } from "@/lib/mockData";
 
 const CANVAS_SIZE = 280;
 const CIRCLE_RADIUS = 100;
@@ -34,13 +36,15 @@ const CIRCLE_RADIUS = 100;
 interface LogoCropModalProps {
   isOpen: boolean;
   imageSrc: string | null;
+  isSaving?: boolean;
   onClose: () => void;
-  onSave: (dataUrl: string) => void;
+  onSave: (dataUrl: string, file: File) => void;
 }
 
 const LogoCropModal: React.FC<LogoCropModalProps> = ({
   isOpen,
   imageSrc,
+  isSaving = false,
   onClose,
   onSave,
 }) => {
@@ -169,8 +173,8 @@ const LogoCropModal: React.FC<LogoCropModalProps> = ({
     const sSize = (CIRCLE_RADIUS * 2) / scale;
 
     const exportCanvas = document.createElement("canvas");
-    exportCanvas.width = 256;
-    exportCanvas.height = 256;
+    exportCanvas.width = 512;
+    exportCanvas.height = 512;
     const expCtx = exportCanvas.getContext("2d");
     if (!expCtx) return;
 
@@ -182,12 +186,16 @@ const LogoCropModal: React.FC<LogoCropModalProps> = ({
       sSize,
       0,
       0,
-      256,
-      256
+      512,
+      512
     );
 
-    const dataUrl = exportCanvas.toDataURL("image/webp", 0.92);
-    onSave(dataUrl);
+    const dataUrl = exportCanvas.toDataURL("image/png");
+    exportCanvas.toBlob((blob) => {
+      if (!blob) return;
+      const file = new File([blob], `app-logo-${Date.now()}.png`, { type: "image/png" });
+      onSave(dataUrl, file);
+    }, "image/png");
   };
 
   return (
@@ -204,6 +212,7 @@ const LogoCropModal: React.FC<LogoCropModalProps> = ({
             variant="tertiary"
             size="sm"
             onClick={onClose}
+            disabled={isSaving}
             className="text-xs"
           >
             Batal
@@ -213,6 +222,7 @@ const LogoCropModal: React.FC<LogoCropModalProps> = ({
             variant="primary"
             size="sm"
             onClick={handleSave}
+            isLoading={isSaving}
             className="text-xs"
           >
             Simpan Logo
@@ -292,6 +302,7 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
   // Logo Crop Modal States
   const [isLogoCropOpen, setIsLogoCropOpen] = useState(false);
   const [logoCropImageSrc, setLogoCropImageSrc] = useState<string | null>(null);
+  const [isSavingLogo, setIsSavingLogo] = useState(false);
 
   useEffect(() => {
     setNameInput(customization.appName);
@@ -347,10 +358,26 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
     if (logoFileInputRef.current) logoFileInputRef.current.value = "";
   };
 
-  const handleSaveCroppedLogo = (dataUrl: string) => {
-    setAppLogo({ type: "image", value: dataUrl });
-    handleCancelLogoCrop();
-    toast.success("Logo aplikasi berhasil diperbarui!");
+  const handleSaveCroppedLogo = async (dataUrl: string, file: File) => {
+    setIsSavingLogo(true);
+    try {
+      let finalLogoValue = dataUrl;
+      if (!isMockMode()) {
+        try {
+          const uploaded = await uploadToCloudinary(file, "kala/app-logos");
+          if (uploaded.configured && uploaded.url) {
+            finalLogoValue = uploaded.url;
+          }
+        } catch {
+          // Fallback ke dataUrl lokal jika upload gagal
+        }
+      }
+      setAppLogo({ type: "image", value: finalLogoValue });
+      handleCancelLogoCrop();
+      toast.success("Logo aplikasi & ikon web diperbarui!");
+    } finally {
+      setIsSavingLogo(false);
+    }
   };
 
   // Background Wallpaper Upload
@@ -559,6 +586,9 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
             className="hidden"
           />
         </div>
+        <p className="text-[10px] text-appText-light px-1 leading-relaxed">
+          Ikon & nama app di layar HP ikut berubah saat dipasang (Install App). Jika sudah terpasang di HP, hapus lalu pasang ulang setelah ganti logo.
+        </p>
       </div>
 
       {/* 4. Latar (Light Mode, Dark Mode, & Foto Wallpaper) */}
@@ -683,6 +713,7 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
       <LogoCropModal
         isOpen={isLogoCropOpen}
         imageSrc={logoCropImageSrc}
+        isSaving={isSavingLogo}
         onClose={handleCancelLogoCrop}
         onSave={handleSaveCroppedLogo}
       />
