@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { AppShell } from "@/components/shared/AppShell";
@@ -12,7 +12,7 @@ import {
   getActiveSession,
   startCoolDownSession,
   parseCoolDownData,
-  updateStructuredData,
+  updateStructuredDataPatch,
   resolveCoolDownSession,
   cancelCoolDownSession,
   getReconciliationLogs,
@@ -61,6 +61,72 @@ import confetti from "canvas-confetti";
 
 type MainTab = "room" | "archive" | "pledges";
 type Step = 1 | 2 | 3 | 4;
+
+// ── Reusable Sub-components (hoisted outside CoolDownPage so textarea keeps focus) ──
+
+const MyCard = ({ children, accent = false }: { children: React.ReactNode; accent?: boolean }) => (
+  <div className={`p-3.5 rounded-2xl border bg-surface shadow-2xs space-y-2.5 ${accent ? "border-primary/25" : "border-secondary/40"}`}>
+    {children}
+  </div>
+);
+
+const CardLabel = ({ name, done, isPrimary }: { name: string; done?: boolean; isPrimary?: boolean }) => (
+  <div className="flex items-center justify-between gap-2">
+    <div className="flex items-center gap-2 min-w-0">
+      <span className={`h-2 w-2 rounded-full shrink-0 ${isPrimary ? "bg-primary" : "bg-accent"}`} />
+      <span className="text-xs font-bold text-appText truncate">{name}</span>
+    </div>
+    {done && (
+      <span className="text-[10px] text-status-success font-semibold flex items-center gap-1 shrink-0">
+        <CheckCheck className="h-3 w-3" /><span>Tersimpan</span>
+      </span>
+    )}
+  </div>
+);
+
+const SavedBubble = ({ text, color = "primary", className = "" }: { text: string; color?: "primary" | "secondary"; className?: string }) => (
+  <div className={`rounded-xl p-2.5 border ${color === "primary" ? "bg-primary/5 border-primary/15" : "bg-secondary/10 border-secondary/25"} ${className}`}>
+    <p className="text-xs text-appText leading-relaxed break-words">&ldquo;{text}&rdquo;</p>
+  </div>
+);
+
+const WaitingBox = ({ name }: { name: string }) => (
+  <div className="text-center py-4 rounded-xl border border-dashed border-border">
+    <p className="text-xs text-appText-light">Menunggu {name}...</p>
+  </div>
+);
+
+const EditableTextarea = ({
+  value, onChange, onSave, isSaving, placeholder, rows = 3, onEdit, isSaved,
+}: {
+  value: string; onChange: (v: string) => void; onSave: () => void;
+  isSaving: boolean; placeholder: string; rows?: number;
+  onEdit?: () => void; isSaved?: boolean;
+}) => (
+  isSaved && onEdit ? (
+    <div className="relative">
+      <SavedBubble text={value} className="pr-12" />
+      <button type="button" onClick={onEdit} className="absolute top-2 right-2.5 text-[10px] font-semibold text-primary hover:underline cursor-pointer">
+        Ubah
+      </button>
+    </div>
+  ) : (
+    <div className="space-y-2">
+      <textarea
+        rows={rows}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        className="w-full rounded-xl border border-border bg-surface p-2.5 text-xs text-appText focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none resize-none"
+      />
+      <div className="flex justify-end">
+        <Button type="button" variant="primary" size="sm" onClick={onSave} isLoading={isSaving} className="rounded-xl h-8 px-3.5 text-xs gap-1">
+          <Check className="h-3.5 w-3.5" /><span>Simpan</span>
+        </Button>
+      </div>
+    </div>
+  )
+);
 
 export default function CoolDownPage() {
   const { couple, partner, profile, partnerDisplayName } = useAuth();
@@ -141,6 +207,17 @@ export default function CoolDownPage() {
 
   const toast = useToast();
 
+  // Refs to prevent realtime reload from overwriting active typing drafts
+  const loadedSessionIdRef = useRef<string | null>(null);
+  const isEditingFeelingsRef = useRef(isEditingFeelings);
+  const isEditingAckRef = useRef(isEditingAck);
+  const isEditingSolutionRef = useRef(isEditingSolution);
+  const showCompromiseFormRef = useRef(showCompromiseForm);
+  isEditingFeelingsRef.current = isEditingFeelings;
+  isEditingAckRef.current = isEditingAck;
+  isEditingSolutionRef.current = isEditingSolution;
+  showCompromiseFormRef.current = showCompromiseForm;
+
   // Support URL param e.g. /cool-down?tab=pledges
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -159,24 +236,33 @@ export default function CoolDownPage() {
     try {
       const session = await getActiveSession(couple.id);
       setActiveSession(session);
-      if (session) {
+      if (!session) {
+        loadedSessionIdRef.current = null;
+      } else {
+        const isNewSession = loadedSessionIdRef.current !== session.id;
+        loadedSessionIdRef.current = session.id;
         const parsed = parseCoolDownData(session.shared_notes);
         setStructuredData(parsed);
+
         if (profile?.id) {
-          if (parsed.perspectives[profile.id]) {
-            setMyFeelings(parsed.perspectives[profile.id].feelings || "");
-            setIsEditingFeelings(!parsed.perspectives[profile.id].feelings);
-          }
-          if (parsed.acknowledgments?.[profile.id]) {
-            setMyAck(parsed.acknowledgments[profile.id].text || "");
-            setIsEditingAck(!parsed.acknowledgments[profile.id].text);
-          }
-          if (parsed.solutions[profile.id]) {
-            setMySolution(parsed.solutions[profile.id].text || "");
-            setIsEditingSolution(!parsed.solutions[profile.id].text);
-          }
-          if (parsed.compromises?.[profile.id]) {
-            setMyCompromise(parsed.compromises[profile.id].text || "");
+          const pText = parsed.perspectives[profile.id]?.feelings || "";
+          const aText = parsed.acknowledgments?.[profile.id]?.text || "";
+          const sText = parsed.solutions[profile.id]?.text || "";
+          const cText = parsed.compromises?.[profile.id]?.text || "";
+
+          if (isNewSession) {
+            setMyFeelings(pText);
+            setIsEditingFeelings(!pText);
+            setMyAck(aText);
+            setIsEditingAck(!aText);
+            setMySolution(sText);
+            setIsEditingSolution(!sText);
+            setMyCompromise(cText);
+          } else {
+            if (!isEditingFeelingsRef.current) setMyFeelings(pText);
+            if (!isEditingAckRef.current) setMyAck(aText);
+            if (!isEditingSolutionRef.current) setMySolution(sText);
+            if (!showCompromiseFormRef.current) setMyCompromise(cText);
           }
         }
       }
@@ -207,6 +293,7 @@ export default function CoolDownPage() {
     setIsStarting(true);
     try {
       const s = await startCoolDownSession(couple.id, issueTopic.trim());
+      loadedSessionIdRef.current = s.id;
       setActiveSession(s);
       setStructuredData({ perspectives: {}, acknowledgments: {}, solutions: {}, compromises: {}, signatures: {} });
       setMyFeelings(""); setIsEditingFeelings(true);
@@ -229,11 +316,13 @@ export default function CoolDownPage() {
     if (!myFeelings.trim()) { toast.error("Tuliskan apa yang kamu rasakan."); return; }
     setIsSavingFeelings(true);
     try {
-      const updated: StructuredCoolDownData = {
-        ...structuredData,
-        perspectives: { ...structuredData.perspectives, [profile.id]: { feelings: myFeelings.trim(), updated_at: new Date().toISOString() } },
-      };
-      await updateStructuredData(activeSession.id, updated);
+      const updated = await updateStructuredDataPatch(activeSession.id, (latest) => ({
+        ...latest,
+        perspectives: {
+          ...latest.perspectives,
+          [profile.id]: { feelings: myFeelings.trim(), updated_at: new Date().toISOString() },
+        },
+      }));
       setStructuredData(updated);
       setIsEditingFeelings(false);
       toast.success("Tersimpan.");
@@ -246,11 +335,13 @@ export default function CoolDownPage() {
     if (!myAck.trim()) { toast.error("Tuliskan tanggapanmu."); return; }
     setIsSavingAck(true);
     try {
-      const updated: StructuredCoolDownData = {
-        ...structuredData,
-        acknowledgments: { ...structuredData.acknowledgments, [profile.id]: { text: myAck.trim(), updated_at: new Date().toISOString() } },
-      };
-      await updateStructuredData(activeSession.id, updated);
+      const updated = await updateStructuredDataPatch(activeSession.id, (latest) => ({
+        ...latest,
+        acknowledgments: {
+          ...latest.acknowledgments,
+          [profile.id]: { text: myAck.trim(), updated_at: new Date().toISOString() },
+        },
+      }));
       setStructuredData(updated);
       setIsEditingAck(false);
       toast.success("Tersimpan.");
@@ -263,11 +354,13 @@ export default function CoolDownPage() {
     if (!mySolution.trim()) { toast.error("Tuliskan solusimu."); return; }
     setIsSavingSolution(true);
     try {
-      const updated: StructuredCoolDownData = {
-        ...structuredData,
-        solutions: { ...structuredData.solutions, [profile.id]: { text: mySolution.trim(), updated_at: new Date().toISOString() } },
-      };
-      await updateStructuredData(activeSession.id, updated);
+      const updated = await updateStructuredDataPatch(activeSession.id, (latest) => ({
+        ...latest,
+        solutions: {
+          ...latest.solutions,
+          [profile.id]: { text: mySolution.trim(), updated_at: new Date().toISOString() },
+        },
+      }));
       setStructuredData(updated);
       setIsEditingSolution(false);
       toast.success("Tersimpan.");
@@ -280,12 +373,17 @@ export default function CoolDownPage() {
     const targetId = asUserId || profile?.id;
     if (!targetId) return;
     try {
-      const updated: StructuredCoolDownData = {
-        ...structuredData,
-        compromises: { ...structuredData.compromises, [targetId]: { text: "", updated_at: new Date().toISOString() } },
-        signatures: { ...structuredData.signatures, [targetId]: { signed: true, signed_at: new Date().toISOString() } },
-      };
-      await updateStructuredData(activeSession.id, updated);
+      const updated = await updateStructuredDataPatch(activeSession.id, (latest) => ({
+        ...latest,
+        compromises: {
+          ...latest.compromises,
+          [targetId]: { text: "", updated_at: new Date().toISOString() },
+        },
+        signatures: {
+          ...latest.signatures,
+          [targetId]: { signed: true, signed_at: new Date().toISOString() },
+        },
+      }));
       setStructuredData(updated);
       if (targetId === profile?.id) setShowCompromiseForm(false);
       const myId = profile?.id;
@@ -305,12 +403,17 @@ export default function CoolDownPage() {
     if (!myCompromise.trim()) { toast.error("Tuliskan usulan kompromimu."); return; }
     setIsSavingCompromise(true);
     try {
-      const updated: StructuredCoolDownData = {
-        ...structuredData,
-        compromises: { ...structuredData.compromises, [profile.id]: { text: myCompromise.trim(), updated_at: new Date().toISOString() } },
-        signatures: { ...structuredData.signatures, [profile.id]: { signed: false } },
-      };
-      await updateStructuredData(activeSession.id, updated);
+      const updated = await updateStructuredDataPatch(activeSession.id, (latest) => ({
+        ...latest,
+        compromises: {
+          ...latest.compromises,
+          [profile.id]: { text: myCompromise.trim(), updated_at: new Date().toISOString() },
+        },
+        signatures: {
+          ...latest.signatures,
+          [profile.id]: { signed: false },
+        },
+      }));
       setStructuredData(updated);
       setShowCompromiseForm(false);
       toast.success("Usulan kompromi terkirim ke pasangan.");
@@ -541,70 +644,6 @@ export default function CoolDownPage() {
   const anyCompromise = myCompromiseData?.text || partnerCompromiseData?.text;
 
   const stepLabels = ["Curhat", "Dengarkan", "Solusi", "Sepakat"];
-
-  // ── Reusable Sub-components ────────────────────────────
-
-  const MyCard = ({ children, accent = false }: { children: React.ReactNode; accent?: boolean }) => (
-    <div className={`p-3.5 rounded-2xl border bg-surface shadow-2xs space-y-2.5 ${accent ? "border-primary/25" : "border-secondary/40"}`}>
-      {children}
-    </div>
-  );
-
-  const CardLabel = ({ name, done, isPrimary }: { name: string; done?: boolean; isPrimary?: boolean }) => (
-    <div className="flex items-center justify-between">
-      <div className="flex items-center gap-2">
-        <span className={`h-2 w-2 rounded-full ${isPrimary ? "bg-primary" : "bg-accent"}`} />
-        <span className="text-xs font-bold text-appText">{name}</span>
-      </div>
-      {done && (
-        <span className="text-[10px] text-status-success font-semibold flex items-center gap-1">
-          <CheckCheck className="h-3 w-3" /><span>Tersimpan</span>
-        </span>
-      )}
-    </div>
-  );
-
-  const SavedBubble = ({ text, color = "primary" }: { text: string; color?: "primary" | "secondary" }) => (
-    <div className={`rounded-xl p-2.5 border ${color === "primary" ? "bg-primary/5 border-primary/15" : "bg-secondary/10 border-secondary/25"}`}>
-      <p className="text-xs text-appText leading-relaxed">&ldquo;{text}&rdquo;</p>
-    </div>
-  );
-
-  const WaitingBox = ({ name }: { name: string }) => (
-    <div className="text-center py-4 rounded-xl border border-dashed border-border">
-      <p className="text-xs text-appText-light">Menunggu {name}...</p>
-    </div>
-  );
-
-  const EditableTextarea = ({
-    value, onChange, onSave, isSaving, placeholder, rows = 3, onEdit, isSaved,
-  }: {
-    value: string; onChange: (v: string) => void; onSave: () => void;
-    isSaving: boolean; placeholder: string; rows?: number;
-    onEdit?: () => void; isSaved?: boolean;
-  }) => (
-    isSaved && onEdit ? (
-      <div className="relative">
-        <SavedBubble text={value} />
-        <button onClick={onEdit} className="absolute top-2 right-2 text-[10px] font-semibold text-primary hover:underline">Ubah</button>
-      </div>
-    ) : (
-      <div className="space-y-2">
-        <textarea
-          rows={rows}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={placeholder}
-          className="w-full rounded-xl border border-border p-2.5 text-xs text-appText focus:border-primary focus:ring-1 focus:ring-primary/20 outline-none resize-none"
-        />
-        <div className="flex justify-end">
-          <Button variant="primary" size="sm" onClick={onSave} isLoading={isSaving} className="rounded-xl h-8 px-3.5 text-xs gap-1">
-            <Check className="h-3.5 w-3.5" /><span>Simpan</span>
-          </Button>
-        </div>
-      </div>
-    )
-  );
 
   return (
     <AppShell>
@@ -864,7 +903,7 @@ export default function CoolDownPage() {
                           value={myCompromise}
                           onChange={(e) => setMyCompromise(e.target.value)}
                           placeholder="Bagaimana jika kita coba jalan tengah ini..."
-                          className="w-full rounded-xl border border-amber-300 bg-white p-2.5 text-xs text-appText focus:border-amber-500 outline-none resize-none"
+                          className="w-full rounded-xl border border-amber-300 bg-surface p-2.5 text-xs text-appText focus:border-amber-500 outline-none resize-none"
                         />
                         <div className="flex gap-2">
                           <Button variant="secondary" size="sm" onClick={() => setShowCompromiseForm(false)} className="rounded-xl text-xs flex-1">Batal</Button>

@@ -89,6 +89,25 @@ export async function updateStructuredData(
   await updateSharedNotes(sessionId, serialized);
 }
 
+export async function updateStructuredDataPatch(
+  sessionId: string,
+  patcher: (current: StructuredCoolDownData) => StructuredCoolDownData
+): Promise<StructuredCoolDownData> {
+  const supabase = createClient();
+  const { data: row, error: fetchError } = await supabase
+    .from("cool_down_sessions")
+    .select("shared_notes")
+    .eq("id", sessionId)
+    .single();
+
+  if (fetchError) throw new Error(fetchError.message);
+
+  const latest = parseCoolDownData((row?.shared_notes as string | null) ?? null);
+  const merged = patcher(latest);
+  await updateSharedNotes(sessionId, JSON.stringify(merged));
+  return merged;
+}
+
 export async function cancelCoolDownSession(sessionId: string, coupleId: string): Promise<void> {
   const supabase = createClient();
   await supabase
