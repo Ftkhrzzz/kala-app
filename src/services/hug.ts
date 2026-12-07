@@ -1,6 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
 import { HugRequest } from "@/types/database";
-import { isLocalDemoActive } from "@/lib/localDemo";
 
 export async function sendHugRequest(coupleId: string, requesterId?: string): Promise<HugRequest> {
   const supabase = createClient();
@@ -26,7 +25,6 @@ export async function sendHugRequest(coupleId: string, requesterId?: string): Pr
 }
 
 export async function getActiveHugRequest(coupleId: string): Promise<HugRequest | null> {
-  if (isLocalDemoActive()) return null;
   const supabase = createClient();
   const { data, error } = await supabase
     .from("hug_requests")

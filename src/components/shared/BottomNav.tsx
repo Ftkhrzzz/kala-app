@@ -10,7 +10,7 @@ import { notifyPartnerPush } from "@/services/push";
 import { playSound } from "@/lib/sound";
 import { HugRequest } from "@/types/database";
 import { useToast } from "@/components/ui/Toast";
-import confetti from "canvas-confetti";
+import { triggerHugHearts } from "@/lib/hugEffects";
 import {
   Home,
   Image as ImageIcon,
@@ -106,12 +106,7 @@ export const BottomNav: React.FC = () => {
         if (typeof window !== "undefined") {
           localStorage.removeItem("kala_hug_remind_later");
         }
-        confetti({
-          particleCount: 110,
-          spread: 75,
-          origin: { y: 0.8 },
-          colors: ["#FF7B9C", "#E11D48", "#6B46C1", "#10B981"],
-        });
+        triggerHugHearts({ originY: 0.86, intensity: "reply" });
         if (typeof window !== "undefined" && "vibrate" in navigator) {
           navigator.vibrate([200, 100, 200]);
         }
@@ -128,18 +123,13 @@ export const BottomNav: React.FC = () => {
         });
         toast.success(`Pelukan terkirim balik ke ${partnerDisplayName}.`);
         window.dispatchEvent(new CustomEvent("kala_hug_resolved"));
-        setTimeout(() => setHugSentAnim(false), 2000);
+        setTimeout(() => setHugSentAnim(false), 1600);
         return;
       }
 
       // Normal one-click send hug: feedback langsung instan sebelum request selesai
       setHugSentAnim(true);
-      confetti({
-        particleCount: 90,
-        spread: 65,
-        origin: { y: 0.8 },
-        colors: ["#FF7B9C", "#6B46C1", "#E57373"],
-      });
+      triggerHugHearts({ originY: 0.86, intensity: "send" });
       if (typeof window !== "undefined" && "vibrate" in navigator) {
         navigator.vibrate([150, 80, 150]);
       }
@@ -153,7 +143,7 @@ export const BottomNav: React.FC = () => {
         tag: "kala-hug",
       });
       toast.success(`Pelukan terkirim ke ${partnerDisplayName}.`);
-      setTimeout(() => setHugSentAnim(false), 2000);
+      setTimeout(() => setHugSentAnim(false), 1600);
     } catch (err: unknown) {
       setHugSentAnim(false);
       const msg = err instanceof Error ? err.message : "Gagal mengirim pelukan";
@@ -207,10 +197,18 @@ export const BottomNav: React.FC = () => {
             <span className="absolute -inset-1.5 rounded-full animate-hug-pulse pointer-events-none" />
           )}
 
+          {/* Warm expanding ripples when hug is sent */}
+          {hugSentAnim && (
+            <>
+              <span className="absolute inset-0 rounded-full border-2 border-rose-400/80 bg-rose-400/20 animate-hug-ripple pointer-events-none" />
+              <span className="absolute inset-0 rounded-full border-2 border-pink-400/70 bg-pink-400/15 animate-hug-ripple-delayed pointer-events-none" />
+            </>
+          )}
+
           {/* Main Solid Floating Button with crisp surface cutout border */}
           <div
             className={cn(
-              "w-full h-full rounded-full flex items-center justify-center border-[3px] shadow-lg transition-all duration-300",
+              "relative z-10 w-full h-full rounded-full flex items-center justify-center border-[3px] shadow-lg transition-all duration-300",
               hugSentAnim
                 ? "bg-gradient-to-tr from-accent to-pink-600 scale-105 shadow-accent/40"
                 : isHugPulsing
@@ -219,7 +217,12 @@ export const BottomNav: React.FC = () => {
             )}
             style={{ borderColor: "var(--color-surface-solid, #FFFFFF)" }}
           >
-            <Heart className="w-[22px] h-[22px] fill-white text-white stroke-white stroke-[1.5] shrink-0 drop-shadow-xs" />
+            <Heart
+              className={cn(
+                "w-[22px] h-[22px] fill-white text-white stroke-white stroke-[1.5] shrink-0 drop-shadow-xs",
+                hugSentAnim && "animate-hug-heartbeat"
+              )}
+            />
           </div>
         </button>
 

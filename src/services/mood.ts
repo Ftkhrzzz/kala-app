@@ -1,6 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
 import { MoodEntry, LoveTankEntry, PartnerThread } from "@/types/database";
-import { isLocalDemoActive, LOCAL_DEMO_MOOD_DATA } from "@/lib/localDemo";
 
 export async function getTodayMoodAndLoveTank(coupleId: string): Promise<{
   myMood: MoodEntry | null;
@@ -8,9 +7,6 @@ export async function getTodayMoodAndLoveTank(coupleId: string): Promise<{
   myLoveTank: LoveTankEntry | null;
   partnerLoveTank: LoveTankEntry | null;
 }> {
-  if (isLocalDemoActive()) {
-    return LOCAL_DEMO_MOOD_DATA;
-  }
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
@@ -135,7 +131,6 @@ function notifyThreadUpdated() {
 export async function getTodayPartnerThread(
   coupleId: string
 ): Promise<PartnerThread | null> {
-  if (isLocalDemoActive()) return null;
   const supabase = createClient();
   const today = new Date();
   today.setHours(0, 0, 0, 0);

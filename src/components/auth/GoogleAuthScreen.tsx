@@ -9,7 +9,6 @@ import { useCustomization } from "@/context/CustomizationContext";
 import { AppBrandIcon } from "@/components/shared/AppBrandIcon";
 import { useToast } from "@/components/ui/Toast";
 import { Loader2 } from "lucide-react";
-import { isLocalDevHost, enableLocalDemo } from "@/lib/localDemo";
 
 interface GoogleAuthScreenProps {
   mode: "login" | "register";
@@ -37,23 +36,12 @@ const GoogleIcon: React.FC<{ className?: string }> = ({ className = "h-5 w-5" })
 );
 
 export const GoogleAuthScreen: React.FC<GoogleAuthScreenProps> = ({ mode }) => {
-  const { user, loading, refreshUserData } = useAuth();
+  const { user, loading } = useAuth();
   const { customization } = useCustomization();
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
-  const [showLocalDemo, setShowLocalDemo] = useState(false);
   const router = useRouter();
   const toast = useToast();
   const supabase = createClient();
-
-  useEffect(() => {
-    setShowLocalDemo(isLocalDevHost());
-  }, []);
-
-  const handleLocalDemoLogin = async () => {
-    enableLocalDemo();
-    await refreshUserData();
-    window.location.href = "/";
-  };
 
   const isRegister = mode === "register";
   const isWallpaper = customization.bgMode === "image" && Boolean(customization.customBgImage);
@@ -174,16 +162,6 @@ export const GoogleAuthScreen: React.FC<GoogleAuthScreenProps> = ({ mode }) => {
               </>
             )}
           </p>
-
-          {showLocalDemo && (
-            <button
-              type="button"
-              onClick={handleLocalDemoLogin}
-              className="w-full py-2.5 px-4 rounded-2xl border border-dashed border-primary/40 bg-primary/5 hover:bg-primary/10 text-primary font-semibold text-xs transition-all active:scale-[0.98] cursor-pointer"
-            >
-              Masuk Akun Demo (Localhost)
-            </button>
-          )}
         </div>
       </div>
     </div>

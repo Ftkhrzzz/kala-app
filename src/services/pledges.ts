@@ -1,9 +1,7 @@
 import { createClient } from "@/lib/supabase/client";
 import { CouplePledge, PledgeInvoice } from "@/types/database";
-import { isLocalDemoActive, LOCAL_DEMO_PLEDGES } from "@/lib/localDemo";
 
 export async function getPledges(coupleId: string): Promise<CouplePledge[]> {
-  if (isLocalDemoActive()) return LOCAL_DEMO_PLEDGES;
   const supabase = createClient();
   const { data, error } = await supabase
     .from("couple_pledges")
@@ -90,7 +88,6 @@ export async function togglePledgeActive(pledgeId: string, isActive: boolean): P
 // ── Invoices / Tagihan Denda ──────────────────────────────
 
 export async function getPledgeInvoices(coupleId: string): Promise<PledgeInvoice[]> {
-  if (isLocalDemoActive()) return [];
   const supabase = createClient();
   const { data, error } = await supabase
     .from("pledge_invoices")

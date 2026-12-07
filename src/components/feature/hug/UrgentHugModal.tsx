@@ -55,7 +55,7 @@ export const UrgentHugNotice: React.FC<UrgentHugNoticeProps> = ({
         </button>
 
         {/* Icon / Avatar Simpel */}
-        <div className="mx-auto mt-1 mb-2 h-14 w-14 rounded-full bg-rose-50 text-rose-500 border border-rose-100 flex items-center justify-center">
+        <div className="mx-auto mt-1 mb-2 h-14 w-14 rounded-full bg-rose-50 text-rose-500 border border-rose-200/80 flex items-center justify-center animate-hug-modal-glow">
           {partnerAvatarUrl ? (
             <div className="h-full w-full rounded-full overflow-hidden">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -66,7 +66,7 @@ export const UrgentHugNotice: React.FC<UrgentHugNoticeProps> = ({
               />
             </div>
           ) : (
-            <Heart className="h-7 w-7 fill-rose-500 text-rose-500" />
+            <Heart className="h-7 w-7 fill-rose-500 text-rose-500 animate-hug-heartbeat" />
           )}
         </div>
 

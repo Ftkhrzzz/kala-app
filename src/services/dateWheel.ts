@@ -1,9 +1,7 @@
 import { createClient } from "@/lib/supabase/client";
 import { DateWheelOption } from "@/types/database";
-import { isLocalDemoActive, LOCAL_DEMO_WHEEL_OPTIONS } from "@/lib/localDemo";
 
 export async function getDateWheelOptions(coupleId: string): Promise<DateWheelOption[]> {
-  if (isLocalDemoActive()) return LOCAL_DEMO_WHEEL_OPTIONS;
   const supabase = createClient();
   const { data, error } = await supabase
     .from("date_wheel_options")

@@ -29,7 +29,7 @@ import {
   Receipt,
   Coins,
 } from "lucide-react";
-import confetti from "canvas-confetti";
+import { triggerHugHearts } from "@/lib/hugEffects";
 
 export default function HomePage() {
   const { profile, partner, couple, partnerDisplayName } = useAuth();
@@ -97,12 +97,7 @@ export default function HomePage() {
         url: "/",
         tag: "kala-hug",
       });
-      confetti({
-        particleCount: 100,
-        spread: 70,
-        origin: { y: 0.6 },
-        colors: ["#FF7B9C", "#E11D48", "#6B46C1", "#10B981"],
-      });
+      triggerHugHearts({ originY: 0.62, intensity: "reply" });
       if (typeof window !== "undefined" && "vibrate" in navigator) {
         navigator.vibrate([200, 100, 200]);
       }
@@ -119,12 +114,7 @@ export default function HomePage() {
       await completeHugRequest(activeHug.id);
       setActiveHug(null);
       playSound("hug");
-      confetti({
-        particleCount: 110,
-        spread: 75,
-        origin: { y: 0.6 },
-        colors: ["#FF7B9C", "#E11D48", "#EC4899", "#8B5CF6"],
-      });
+      triggerHugHearts({ originY: 0.62, intensity: "reply" });
       if (typeof window !== "undefined" && "vibrate" in navigator) {
         navigator.vibrate([150, 80, 150]);
       }

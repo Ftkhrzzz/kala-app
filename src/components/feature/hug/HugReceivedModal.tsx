@@ -3,7 +3,7 @@
 import React, { useEffect } from "react";
 import { Heart } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import confetti from "canvas-confetti";
+import { triggerHugHearts } from "@/lib/hugEffects";
 
 interface HugReceivedModalProps {
   isOpen: boolean;
@@ -22,12 +22,7 @@ export const HugReceivedModal: React.FC<HugReceivedModalProps> = ({
 }) => {
   useEffect(() => {
     if (isOpen) {
-      confetti({
-        particleCount: 70,
-        spread: 60,
-        origin: { y: 0.6 },
-        colors: ["#FF7B9C", "#E11D48", "#EC4899"],
-      });
+      triggerHugHearts({ originY: 0.56, intensity: "reply" });
       if (typeof window !== "undefined" && "vibrate" in navigator) {
         navigator.vibrate([150, 80, 150]);
       }
@@ -40,7 +35,7 @@ export const HugReceivedModal: React.FC<HugReceivedModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs transition-all animate-in fade-in duration-200">
       <div className="relative w-full max-w-xs bg-surface rounded-3xl border border-border/80 shadow-xl p-5 text-center animate-in zoom-in-95 duration-150">
         {/* Icon / Avatar Simpel */}
-        <div className="mx-auto mt-1 mb-2 h-14 w-14 rounded-full bg-pink-50 text-pink-500 border border-pink-100 flex items-center justify-center">
+        <div className="mx-auto mt-1 mb-2 h-14 w-14 rounded-full bg-pink-50 text-pink-500 border border-pink-200/80 flex items-center justify-center animate-hug-modal-glow">
           {partnerAvatarUrl ? (
             <div className="h-full w-full rounded-full overflow-hidden">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -51,7 +46,7 @@ export const HugReceivedModal: React.FC<HugReceivedModalProps> = ({
               />
             </div>
           ) : (
-            <Heart className="h-7 w-7 fill-pink-500 text-pink-500" />
+            <Heart className="h-7 w-7 fill-pink-500 text-pink-500 animate-hug-heartbeat" />
           )}
         </div>
 
