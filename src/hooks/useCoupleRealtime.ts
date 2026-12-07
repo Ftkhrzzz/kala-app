@@ -56,6 +56,7 @@ export function useCoupleRealtime() {
 
           // Tampilkan notifikasi dalam aplikasi hanya untuk event penting dari pasangan
           const row = (payload.new || {}) as Record<string, unknown>;
+          const oldRow = (payload.old || {}) as Record<string, unknown>;
           const name = partnerNameRef.current;
           const currentPath = pathnameRef.current;
 
@@ -142,6 +143,19 @@ export function useCoupleRealtime() {
             toastRef.current.notify(`${name} mengunggah cerita baru`, {
               href: "/",
               type: "info",
+            });
+          } else if (
+            table === "vault_items" &&
+            payload.eventType === "UPDATE" &&
+            row.is_hidden === true &&
+            row.delete_requested_by &&
+            row.delete_requested_by !== user.id &&
+            oldRow.delete_requested_by !== row.delete_requested_by
+          ) {
+            playSound("notify");
+            toastRef.current.notify(`${name} mengajukan hapus item Hidden Vault`, {
+              href: "/vault",
+              type: "warning",
             });
           }
         }

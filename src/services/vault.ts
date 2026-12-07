@@ -386,3 +386,42 @@ export async function getHiddenVaultSignedUrls(
   return result;
 }
 
+export async function requestDeleteHiddenVaultItems(
+  itemIds: string[],
+  requesterId: string
+): Promise<void> {
+  if (itemIds.length === 0) return;
+  const supabase = createClient();
+  const { error } = await supabase
+    .from("vault_items")
+    .update({
+      delete_requested_by: requesterId,
+      delete_requested_at: new Date().toISOString(),
+    })
+    .in("id", itemIds)
+    .eq("is_hidden", true);
+
+  if (error) throw new Error(error.message);
+}
+
+export async function cancelDeleteHiddenVaultItems(itemIds: string[]): Promise<void> {
+  if (itemIds.length === 0) return;
+  const supabase = createClient();
+  const { error } = await supabase
+    .from("vault_items")
+    .update({
+      delete_requested_by: null,
+      delete_requested_at: null,
+    })
+    .in("id", itemIds)
+    .eq("is_hidden", true);
+
+  if (error) throw new Error(error.message);
+}
+
+export async function confirmDeleteHiddenVaultItems(items: VaultItem[]): Promise<void> {
+  const approvedItems = items.filter((i) => i.is_hidden && Boolean(i.delete_requested_by));
+  if (approvedItems.length === 0) return;
+  await deleteMultipleVaultItems(approvedItems);
+}
+

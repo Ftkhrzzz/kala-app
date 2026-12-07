@@ -51,6 +51,8 @@ export interface VaultItem {
   caption: string | null;
   is_hidden: boolean;
   is_highlight?: boolean;
+  delete_requested_by?: string | null;
+  delete_requested_at?: string | null;
   created_at: string;
 }
 

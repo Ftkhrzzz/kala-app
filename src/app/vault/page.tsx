@@ -25,12 +25,17 @@ import {
   setHiddenVaultPassword,
   verifyHiddenVaultPassword,
   validateStrongHiddenPassword,
+  requestDeleteHiddenVaultItems,
+  cancelDeleteHiddenVaultItems,
+  confirmDeleteHiddenVaultItems,
 } from "@/services/vault";
 import { getOptimizedMediaUrl, getVideoThumbnailUrl } from "@/lib/cloudinary";
 import {
   downloadSingleOriginalMedia,
   downloadMultipleOriginalMediaAsZip,
 } from "@/lib/mediaDownload";
+import { notifyPartnerPush } from "@/services/push";
+import { playSound } from "@/lib/sound";
 import { VaultFolder, VaultItem } from "@/types/database";
 import { formatDateIndo } from "@/lib/utils";
 import {
@@ -57,6 +62,7 @@ import {
   ShieldCheck,
   KeyRound,
   Play,
+  Clock,
 } from "lucide-react";
 
 type VaultTab = "all" | "favorites" | "videos" | "albums" | "hidden";
@@ -132,6 +138,7 @@ export default function VaultPage() {
   const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
   const [isBatchDownloading, setIsBatchDownloading] = useState(false);
   const [isBatchDeleting, setIsBatchDeleting] = useState(false);
+  const [isProcessingHiddenDelete, setIsProcessingHiddenDelete] = useState(false);
   const [batchMoveModalOpen, setBatchMoveModalOpen] = useState(false);
   const [isBatchMoving, setIsBatchMoving] = useState(false);
 
@@ -427,8 +434,116 @@ export default function VaultPage() {
     }
   };
 
-  // Delete item
+  // Keep open viewer synced when hiddenItems refresh via realtime
+  useEffect(() => {
+    setViewingItem((prev) => {
+      if (!prev || !prev.is_hidden) return prev;
+      const latest = hiddenItems.find((i) => i.id === prev.id);
+      return latest || null;
+    });
+  }, [hiddenItems]);
+
+  // Delete item (Hidden Vault requires mutual approval from both partners)
+  const handleApproveHiddenDelete = async (items: VaultItem[]) => {
+    if (items.length === 0) return;
+    const msg =
+      items.length === 1
+        ? "Setujui penghapusan permanen item ini di Hidden Vault? File tidak bisa dikembalikan."
+        : `Setujui penghapusan permanen ${items.length} item di Hidden Vault? File tidak bisa dikembalikan.`;
+    if (!confirm(msg)) return;
+
+    setIsProcessingHiddenDelete(true);
+    try {
+      await confirmDeleteHiddenVaultItems(items);
+      playSound("success");
+      const deletedIds = new Set(items.map((i) => i.id));
+      if (viewingItem && deletedIds.has(viewingItem.id)) {
+        setViewingItem(null);
+      }
+      setIsSelectMode(false);
+      setSelectedItemIds([]);
+      toast.success(
+        items.length === 1
+          ? "Item Hidden Vault dihapus."
+          : `${items.length} item Hidden Vault dihapus.`
+      );
+      await loadData();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal menghapus item Hidden Vault");
+    } finally {
+      setIsProcessingHiddenDelete(false);
+    }
+  };
+
+  const handleCancelHiddenDelete = async (itemIds: string[]) => {
+    if (itemIds.length === 0) return;
+    setIsProcessingHiddenDelete(true);
+    try {
+      await cancelDeleteHiddenVaultItems(itemIds);
+      const idSet = new Set(itemIds);
+      if (viewingItem && idSet.has(viewingItem.id)) {
+        setViewingItem({
+          ...viewingItem,
+          delete_requested_by: null,
+          delete_requested_at: null,
+        });
+      }
+      toast.success("Pengajuan hapus dibatalkan.");
+      await loadData();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal membatalkan pengajuan");
+    } finally {
+      setIsProcessingHiddenDelete(false);
+    }
+  };
+
   const handleDeleteItem = async (item: VaultItem) => {
+    if (item.is_hidden) {
+      if (!profile?.id) return;
+
+      if (!item.delete_requested_by) {
+        if (
+          !confirm(
+            `Ajukan penghapusan item ini? Item baru terhapus permanen setelah disetujui oleh ${
+              partnerDisplayName || "pasanganmu"
+            }.`
+          )
+        ) {
+          return;
+        }
+        setIsProcessingHiddenDelete(true);
+        try {
+          await requestDeleteHiddenVaultItems([item.id], profile.id);
+          const myName = profile.username || "Pasanganmu";
+          notifyPartnerPush({
+            title: "Hapus Hidden Vault",
+            body: `${myName} mengajukan hapus 1 item`,
+            url: "/vault",
+            tag: "kala-hidden-delete",
+          });
+          if (viewingItem && viewingItem.id === item.id) {
+            setViewingItem({
+              ...viewingItem,
+              delete_requested_by: profile.id,
+              delete_requested_at: new Date().toISOString(),
+            });
+          }
+          toast.success(`Pengajuan hapus dikirim ke ${partnerDisplayName || "pasangan"}.`);
+          await loadData();
+        } catch (err: unknown) {
+          toast.error(err instanceof Error ? err.message : "Gagal mengajukan penghapusan");
+        } finally {
+          setIsProcessingHiddenDelete(false);
+        }
+        return;
+      }
+
+      if (item.delete_requested_by !== profile.id) {
+        await handleApproveHiddenDelete([item]);
+      }
+      return;
+    }
+
     if (!confirm("Hapus foto ini dari Kenangan?")) return;
     try {
       await deleteVaultItem(item.id, item.file_path, item.is_hidden);
@@ -608,6 +723,69 @@ export default function VaultPage() {
   const handleBatchDelete = async () => {
     const selected = currentDisplayedItems.filter((i) => selectedItemIds.includes(i.id));
     if (selected.length === 0) return;
+
+    if (activeTab === "hidden") {
+      if (!profile?.id) return;
+      const fromPartner = selected.filter(
+        (i) => i.delete_requested_by && i.delete_requested_by !== profile.id
+      );
+      const notRequested = selected.filter((i) => !i.delete_requested_by);
+
+      if (fromPartner.length > 0 && notRequested.length === 0) {
+        await handleApproveHiddenDelete(fromPartner);
+        return;
+      }
+
+      if (notRequested.length === 0) {
+        toast.info(
+          `Item terpilih sedang menunggu persetujuan ${partnerDisplayName || "pasangan"}.`
+        );
+        return;
+      }
+
+      if (
+        !confirm(
+          `Ajukan hapus ${notRequested.length} item Hidden Vault? Item baru terhapus permanen setelah disetujui ${
+            partnerDisplayName || "pasanganmu"
+          }.`
+        )
+      ) {
+        return;
+      }
+
+      setIsBatchDeleting(true);
+      try {
+        await requestDeleteHiddenVaultItems(
+          notRequested.map((i) => i.id),
+          profile.id
+        );
+        if (fromPartner.length > 0) {
+          await confirmDeleteHiddenVaultItems(fromPartner);
+          playSound("success");
+        }
+        const myName = profile.username || "Pasanganmu";
+        notifyPartnerPush({
+          title: "Hapus Hidden Vault",
+          body: `${myName} mengajukan hapus ${notRequested.length} item`,
+          url: "/vault",
+          tag: "kala-hidden-delete",
+        });
+        toast.success(
+          `Pengajuan hapus ${notRequested.length} item dikirim ke ${
+            partnerDisplayName || "pasangan"
+          }.`
+        );
+        setIsSelectMode(false);
+        setSelectedItemIds([]);
+        await loadData();
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Gagal memproses penghapusan");
+      } finally {
+        setIsBatchDeleting(false);
+      }
+      return;
+    }
+
     if (!confirm(`Hapus ${selected.length} item terpilih secara permanen dari Kenangan?`)) {
       return;
     }
@@ -686,6 +864,22 @@ export default function VaultPage() {
   const isAllSelected =
     currentDisplayedItems.length > 0 &&
     selectedItemIds.length === currentDisplayedItems.length;
+
+  const partnerHiddenDeleteRequests = hiddenItems.filter(
+    (i) => Boolean(i.delete_requested_by) && i.delete_requested_by !== profile?.id
+  );
+  const myHiddenDeleteRequests = hiddenItems.filter(
+    (i) => i.delete_requested_by === profile?.id
+  );
+  const selectedHiddenItems =
+    activeTab === "hidden"
+      ? hiddenItems.filter((i) => selectedItemIds.includes(i.id))
+      : [];
+  const allSelectedArePartnerRequests =
+    selectedHiddenItems.length > 0 &&
+    selectedHiddenItems.every(
+      (i) => Boolean(i.delete_requested_by) && i.delete_requested_by !== profile?.id
+    );
 
   const setupStrength = validateStrongHiddenPassword(setupPassword);
   const changeStrength = validateStrongHiddenPassword(changeNewPassword);
@@ -888,13 +1082,24 @@ export default function VaultPage() {
                 type="button"
                 size="sm"
                 variant="danger"
-                disabled={selectedItemIds.length === 0 || isBatchDownloading || isBatchDeleting}
-                isLoading={isBatchDeleting}
+                disabled={
+                  selectedItemIds.length === 0 ||
+                  isBatchDownloading ||
+                  isBatchDeleting ||
+                  isProcessingHiddenDelete
+                }
+                isLoading={isBatchDeleting || isProcessingHiddenDelete}
                 onClick={handleBatchDelete}
                 className="text-xs h-8 px-2.5 gap-1 rounded-xl"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                <span>Hapus</span>
+                <span>
+                  {activeTab === "hidden"
+                    ? allSelectedArePartnerRequests
+                      ? "Setujui Hapus"
+                      : "Ajukan Hapus"
+                    : "Hapus"}
+                </span>
               </Button>
             </div>
           </div>
@@ -1337,10 +1542,80 @@ export default function VaultPage() {
                   </div>
                 ) : (
                   <div>
+                    {/* Banner Persetujuan Hapus dari Pasangan */}
+                    {partnerHiddenDeleteRequests.length > 0 && (
+                      <div className="mb-3 p-3 rounded-2xl bg-red-500/10 border border-red-500/30 space-y-2">
+                        <p className="text-xs font-medium text-appText leading-snug">
+                          <span className="font-bold">
+                            {partnerDisplayName || "Pasangan"}
+                          </span>{" "}
+                          mengajukan hapus {partnerHiddenDeleteRequests.length} item di Hidden
+                          Vault.
+                        </p>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            disabled={isProcessingHiddenDelete}
+                            onClick={() =>
+                              handleCancelHiddenDelete(
+                                partnerHiddenDeleteRequests.map((i) => i.id)
+                              )
+                            }
+                            className="text-xs h-7 px-3 rounded-xl"
+                          >
+                            Tolak Semua
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="danger"
+                            isLoading={isProcessingHiddenDelete}
+                            onClick={() =>
+                              handleApproveHiddenDelete(partnerHiddenDeleteRequests)
+                            }
+                            className="text-xs h-7 px-3 rounded-xl font-semibold"
+                          >
+                            Setujui Hapus ({partnerHiddenDeleteRequests.length})
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Bar Pengajuan Hapus dari Saya yang Menunggu Persetujuan */}
+                    {myHiddenDeleteRequests.length > 0 && (
+                      <div className="mb-3 px-3 py-2 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="flex items-center gap-1.5 text-appText min-w-0">
+                          <Clock className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                          <span>
+                            Menunggu persetujuan {partnerDisplayName || "pasangan"} (
+                            {myHiddenDeleteRequests.length} item)
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          disabled={isProcessingHiddenDelete}
+                          onClick={() =>
+                            handleCancelHiddenDelete(myHiddenDeleteRequests.map((i) => i.id))
+                          }
+                          className="text-xs font-semibold text-status-error hover:underline shrink-0 cursor-pointer"
+                        >
+                          Batalkan
+                        </button>
+                      </div>
+                    )}
+
                     <div className="grid grid-cols-3 gap-0.5 sm:gap-1">
                       {hiddenItems.map((item) => {
                         const isSelected = selectedItemIds.includes(item.id);
                         const signedSrc = hiddenSignedUrls[item.file_path];
+                        const isDeleteRequestedByPartner =
+                          Boolean(item.delete_requested_by) &&
+                          item.delete_requested_by !== profile?.id;
+                        const isDeleteRequestedByMe =
+                          Boolean(item.delete_requested_by) &&
+                          item.delete_requested_by === profile?.id;
                         return (
                           <div
                             key={item.id}
@@ -1365,6 +1640,18 @@ export default function VaultPage() {
                               <div className="w-full h-full flex items-center justify-center bg-surface-muted text-appText-light">
                                 <ImageIcon className="h-5 w-5 opacity-40" />
                               </div>
+                            )}
+
+                            {(isDeleteRequestedByPartner || isDeleteRequestedByMe) && (
+                              <span
+                                className={`absolute top-1 left-1 px-1.5 py-0.5 rounded text-[9px] font-semibold shadow-xs ${
+                                  isDeleteRequestedByPartner
+                                    ? "bg-red-600/90 text-white"
+                                    : "bg-amber-500/90 text-white"
+                                }`}
+                              >
+                                {isDeleteRequestedByPartner ? "Minta Hapus" : "Menunggu"}
+                              </span>
                             )}
 
                             {isSelectMode && (
@@ -1672,14 +1959,50 @@ export default function VaultPage() {
                     <span>Pindah Album</span>
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => handleDeleteItem(viewingItem)}
-                  className="p-2 text-white/60 hover:text-red-400 transition-colors flex items-center gap-1.5 text-xs cursor-pointer"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  <span>Hapus</span>
-                </button>
+                {viewingItem.is_hidden &&
+                viewingItem.delete_requested_by === profile?.id ? (
+                  <button
+                    type="button"
+                    disabled={isProcessingHiddenDelete}
+                    onClick={() => handleCancelHiddenDelete([viewingItem.id])}
+                    className="p-2 text-amber-300 hover:text-amber-200 transition-colors flex items-center gap-1.5 text-xs cursor-pointer disabled:opacity-50"
+                  >
+                    <Clock className="h-4 w-4" />
+                    <span>Batalkan Hapus</span>
+                  </button>
+                ) : viewingItem.is_hidden &&
+                  viewingItem.delete_requested_by &&
+                  viewingItem.delete_requested_by !== profile?.id ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={isProcessingHiddenDelete}
+                      onClick={() => handleCancelHiddenDelete([viewingItem.id])}
+                      className="p-2 text-white/75 hover:text-white transition-colors text-xs cursor-pointer disabled:opacity-50"
+                    >
+                      Tolak Hapus
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isProcessingHiddenDelete}
+                      onClick={() => handleApproveHiddenDelete([viewingItem])}
+                      className="px-3 py-1.5 rounded-full bg-red-600 hover:bg-red-700 text-white transition-colors flex items-center gap-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Setujui Hapus</span>
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isProcessingHiddenDelete}
+                    onClick={() => handleDeleteItem(viewingItem)}
+                    className="p-2 text-white/60 hover:text-red-400 transition-colors flex items-center gap-1.5 text-xs cursor-pointer disabled:opacity-50"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span>{viewingItem.is_hidden ? "Ajukan Hapus" : "Hapus"}</span>
+                  </button>
+                )}
               </div>
             </div>
           </div>

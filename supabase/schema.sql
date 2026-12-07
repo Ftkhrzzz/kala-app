@@ -60,8 +60,14 @@ CREATE TABLE IF NOT EXISTS public.vault_items (
     caption TEXT,
     is_hidden BOOLEAN DEFAULT FALSE NOT NULL,
     is_highlight BOOLEAN DEFAULT FALSE NOT NULL,
+    delete_requested_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    delete_requested_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
 );
+
+ALTER TABLE public.vault_items
+    ADD COLUMN IF NOT EXISTS delete_requested_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS delete_requested_at TIMESTAMPTZ;
 
 -- 5. MOOD ENTRIES
 CREATE TABLE IF NOT EXISTS public.mood_entries (
