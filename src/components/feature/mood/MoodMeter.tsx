@@ -16,18 +16,14 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useToast } from "@/components/ui/Toast";
-import { createClient } from "@/lib/supabase/client";
 import {
   Edit3,
   ChevronDown,
   ChevronUp,
-  TrendingUp,
   BatteryCharging,
   CheckCircle2,
-  X,
 } from "lucide-react";
 import { HeartFillIcon } from "@/components/ui/HeartFillIcon";
-import { MoodTrendChart } from "./MoodTrendChart";
 import confetti from "canvas-confetti";
 
 const REACTION_EMOJIS: ThreadReaction[] = ["😍", "🥹", "😳", "😤", "😡"];
@@ -38,7 +34,6 @@ export const MoodMeter: React.FC = () => {
   const [myLoveTank, setMyLoveTank] = useState<LoveTankEntry | null>(null);
 
   const [isExpanded, setIsExpanded] = useState(false);
-  const [showTrendChart, setShowTrendChart] = useState(false);
 
   const [tankLevel, setTankLevel] = useState<number>(85);
   const [moodNote, setMoodNote] = useState<string>("");
@@ -55,7 +50,6 @@ export const MoodMeter: React.FC = () => {
   const [isSavingBoost, setIsSavingBoost] = useState(false);
 
   const toast = useToast();
-  const supabase = createClient();
 
   const loadData = useCallback(async () => {
     if (!couple?.id) return;
@@ -157,37 +151,7 @@ export const MoodMeter: React.FC = () => {
 
   useEffect(() => {
     loadData();
-
-    if (!couple?.id) return;
-
-    const channel = supabase
-      .channel(`heart-battery-${couple.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "love_tank_entries",
-          filter: `couple_id=eq.${couple.id}`,
-        },
-        () => loadData()
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "mood_entries",
-          filter: `couple_id=eq.${couple.id}`,
-        },
-        () => loadData()
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [couple?.id, loadData, supabase]);
+  }, [loadData]);
 
   const handleSave = async () => {
     if (!couple?.id) {
@@ -576,16 +540,8 @@ export const MoodMeter: React.FC = () => {
             )}
           </div>
 
-          {/* Bottom Footer: 7-Day History Toggle & Simpan */}
-          <div className="pt-2 flex items-center justify-between border-t border-border/60 text-xs">
-            <button
-              type="button"
-              onClick={() => setShowTrendChart(!showTrendChart)}
-              className="inline-flex items-center gap-1.5 text-[11px] font-medium text-appText-light hover:text-primary transition-colors py-1"
-            >
-              <TrendingUp className="h-3.5 w-3.5" />
-              <span>{showTrendChart ? "Tutup Riwayat 7 Hari" : "Lihat Riwayat 7 Hari"}</span>
-            </button>
+          {/* Bottom Footer: Simpan */}
+          <div className="pt-2 flex items-center justify-end border-t border-border/60 text-xs">
             <Button
               size="sm"
               variant="secondary"
@@ -600,13 +556,6 @@ export const MoodMeter: React.FC = () => {
       </Card>
 
       {renderIncomingThreadCard()}
-
-      {/* 7-Day History Chart */}
-      {showTrendChart && (
-        <div className="animate-in fade-in duration-200">
-          <MoodTrendChart />
-        </div>
-      )}
     </div>
   );
 };

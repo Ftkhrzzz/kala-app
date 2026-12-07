@@ -47,6 +47,8 @@ export default function DateWheelPage() {
 
   useEffect(() => {
     loadOptions();
+    window.addEventListener("kala_wheel_updated", loadOptions);
+    return () => window.removeEventListener("kala_wheel_updated", loadOptions);
   }, [loadOptions]);
 
   const activeOptions = options.filter((o) => o.is_active);

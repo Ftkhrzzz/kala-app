@@ -122,16 +122,16 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
     try {
       const items = await getHighlightVaultItems(couple.id);
       setHighlights(items);
-      if (currentIndex >= items.length) {
-        setCurrentIndex(0);
-      }
+      setCurrentIndex((prev) => (prev >= items.length ? 0 : prev));
     } catch (err) {
       console.error("Error loading highlights:", err);
     }
-  }, [couple?.id, currentIndex]);
+  }, [couple?.id]);
 
   useEffect(() => {
     loadHighlights();
+    window.addEventListener("kala_vault_updated", loadHighlights);
+    return () => window.removeEventListener("kala_vault_updated", loadHighlights);
   }, [loadHighlights]);
 
   // Auto advance slide every 5 seconds if there are multiple slides
@@ -261,9 +261,9 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
       >
         {highlights.length > 0 ? (
           <>
-            {/* Horizontal Slide Track (Perpindahan Geser Mulus) */}
+            {/* Horizontal Slide Track (Perpindahan Geser Mulus, aman untuk iOS Safari) */}
             <div
-              className="flex h-full w-full transition-transform duration-500 ease-out will-change-transform"
+              className="absolute inset-0 flex transition-transform duration-500 ease-out will-change-transform"
               style={{
                 transform: `translateX(-${currentIndex * 100}%)`,
               }}
@@ -271,13 +271,13 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
               {highlights.map((photo) => (
                 <div
                   key={photo.id}
-                  className="min-w-full h-full relative shrink-0 overflow-hidden"
+                  className="w-full h-full flex-none relative overflow-hidden"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={getPublicMediaUrl(photo.file_path)}
                     alt="Foto Sorotan"
-                    className="w-full h-full object-cover pointer-events-none select-none"
+                    className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
                     draggable={false}
                   />
                 </div>

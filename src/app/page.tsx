@@ -60,18 +60,24 @@ export default function HomePage() {
   useEffect(() => {
     loadData();
 
-    const handleThreadUpdate = () => {
+    const handleRefresh = () => {
       loadData();
     };
 
-    window.addEventListener("kala_thread_updated", handleThreadUpdate);
     const handleHugResolved = () => {
       setActiveHug(null);
+      loadData();
     };
+
+    window.addEventListener("kala_thread_updated", handleRefresh);
+    window.addEventListener("kala_hug_updated", handleRefresh);
+    window.addEventListener("kala_cooldown_updated", handleRefresh);
     window.addEventListener("kala_hug_resolved", handleHugResolved);
 
     return () => {
-      window.removeEventListener("kala_thread_updated", handleThreadUpdate);
+      window.removeEventListener("kala_thread_updated", handleRefresh);
+      window.removeEventListener("kala_hug_updated", handleRefresh);
+      window.removeEventListener("kala_cooldown_updated", handleRefresh);
       window.removeEventListener("kala_hug_resolved", handleHugResolved);
     };
   }, [loadData]);

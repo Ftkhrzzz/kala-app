@@ -244,21 +244,16 @@ export async function completePartnerThread(
     .limit(1)
     .maybeSingle();
 
-  let newTankValue = 0;
-  if (existingTank) {
-    newTankValue = Math.min(100, existingTank.value + boostAmount);
-    await supabase
-      .from("love_tank_entries")
-      .update({ value: newTankValue })
-      .eq("id", existingTank.id);
-  } else {
-    newTankValue = Math.min(100, 50 + boostAmount);
-    await supabase.from("love_tank_entries").insert({
-      couple_id: updatedThread.couple_id,
-      user_id: updatedThread.receiver_id,
-      value: newTankValue,
-    });
-  }
+  const baseValue = existingTank ? existingTank.value : 50;
+  const newTankValue = Math.min(100, baseValue + boostAmount);
+
+  const { error: tankErr } = await supabase.from("love_tank_entries").insert({
+    couple_id: updatedThread.couple_id,
+    user_id: updatedThread.receiver_id,
+    value: newTankValue,
+  });
+
+  if (tankErr) throw new Error(tankErr.message);
 
   notifyThreadUpdated();
   return { thread: updatedThread as PartnerThread, newTankValue };

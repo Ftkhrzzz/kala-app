@@ -78,6 +78,16 @@ export default function NotesPage() {
     loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    if (!couple?.id) return;
+    const coupleId = couple.id;
+    const refreshPrefs = () => {
+      getPreferences(coupleId).then(setPreferences).catch(() => {});
+    };
+    window.addEventListener("kala_notes_updated", refreshPrefs);
+    return () => window.removeEventListener("kala_notes_updated", refreshPrefs);
+  }, [couple?.id]);
+
   // Handle Notepad Change with Debounced Auto-save
   const handleNotepadChange = (newVal: string) => {
     setNotepadContent(newVal);

@@ -96,6 +96,8 @@ export default function VaultPage() {
 
   useEffect(() => {
     loadData();
+    window.addEventListener("kala_vault_updated", loadData);
+    return () => window.removeEventListener("kala_vault_updated", loadData);
   }, [loadData]);
 
   // Tab switch

@@ -548,19 +548,39 @@ $$;
 -- ENABLE SUPABASE REALTIME REPLICATION (idempotent)
 -- ==============================================================================
 DO $$
+DECLARE
+    tbl TEXT;
+    realtime_tables TEXT[] := ARRAY[
+        'mood_entries',
+        'love_tank_entries',
+        'partner_threads',
+        'hug_requests',
+        'cool_down_sessions',
+        'reconciliation_logs',
+        'couple_stories',
+        'couple_posts',
+        'vault_items',
+        'vault_folders',
+        'couple_pledges',
+        'pledge_invoices',
+        'date_wheel_options',
+        'time_capsules',
+        'bucket_list_items',
+        'couple_preferences',
+        'profiles',
+        'couples'
+    ];
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'mood_entries') THEN
-        ALTER PUBLICATION supabase_realtime ADD TABLE public.mood_entries;
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'love_tank_entries') THEN
-        ALTER PUBLICATION supabase_realtime ADD TABLE public.love_tank_entries;
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'hug_requests') THEN
-        ALTER PUBLICATION supabase_realtime ADD TABLE public.hug_requests;
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'cool_down_sessions') THEN
-        ALTER PUBLICATION supabase_realtime ADD TABLE public.cool_down_sessions;
-    END IF;
+    FOREACH tbl IN ARRAY realtime_tables LOOP
+        IF NOT EXISTS (
+            SELECT 1 FROM pg_publication_tables
+            WHERE pubname = 'supabase_realtime'
+              AND schemaname = 'public'
+              AND tablename = tbl
+        ) THEN
+            EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE public.%I', tbl);
+        END IF;
+    END LOOP;
 END $$;
 
 -- ==============================================================================

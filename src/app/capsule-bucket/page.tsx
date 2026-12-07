@@ -41,6 +41,8 @@ export default function WishlistPage() {
 
   useEffect(() => {
     loadData();
+    window.addEventListener("kala_plans_updated", loadData);
+    return () => window.removeEventListener("kala_plans_updated", loadData);
   }, [loadData]);
 
   // Wishlist Handlers

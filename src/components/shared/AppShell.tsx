@@ -8,10 +8,12 @@ import { TopBar } from "./TopBar";
 import { BottomNav } from "./BottomNav";
 import { Spinner } from "@/components/ui/Spinner";
 import { useRouter, usePathname } from "next/navigation";
+import { useCoupleRealtime } from "@/hooks/useCoupleRealtime";
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, profile, loading, isUnlocked } = useAuth();
   const { customization } = useCustomization();
+  useCoupleRealtime();
   const router = useRouter();
   const pathname = usePathname();
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);

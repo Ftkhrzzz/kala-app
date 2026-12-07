@@ -36,7 +36,6 @@ import {
   CouplePledge,
   PledgeInvoice,
 } from "@/types/database";
-import { createClient } from "@/lib/supabase/client";
 import { formatDateIndo } from "@/lib/utils";
 import {
   HeartHandshake,
@@ -141,7 +140,6 @@ export default function CoolDownPage() {
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
   const toast = useToast();
-  const supabase = createClient();
 
   // Support URL param e.g. /cool-down?tab=pledges
   useEffect(() => {
@@ -197,15 +195,9 @@ export default function CoolDownPage() {
 
   useEffect(() => {
     loadData();
-    if (!couple?.id) return;
-    const channel = supabase
-      .channel(`cooldown-${couple.id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "cool_down_sessions", filter: `couple_id=eq.${couple.id}` }, () => loadData())
-      .on("postgres_changes", { event: "*", schema: "public", table: "couple_pledges", filter: `couple_id=eq.${couple.id}` }, () => loadData())
-      .on("postgres_changes", { event: "*", schema: "public", table: "pledge_invoices", filter: `couple_id=eq.${couple.id}` }, () => loadData())
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [couple?.id, loadData, supabase]);
+    window.addEventListener("kala_cooldown_updated", loadData);
+    return () => window.removeEventListener("kala_cooldown_updated", loadData);
+  }, [loadData]);
 
   // ── Cool Down Handlers ──────────────────────────────────
 
