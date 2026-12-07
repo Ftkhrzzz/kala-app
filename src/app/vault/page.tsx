@@ -1094,10 +1094,8 @@ export default function VaultPage() {
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 <span>
-                  {activeTab === "hidden"
-                    ? allSelectedArePartnerRequests
-                      ? "Setujui Hapus"
-                      : "Ajukan Hapus"
+                  {activeTab === "hidden" && allSelectedArePartnerRequests
+                    ? "Setujui Hapus"
                     : "Hapus"}
                 </span>
               </Button>
@@ -2000,7 +1998,7 @@ export default function VaultPage() {
                     className="p-2 text-white/60 hover:text-red-400 transition-colors flex items-center gap-1.5 text-xs cursor-pointer disabled:opacity-50"
                   >
                     <Trash2 className="h-4 w-4" />
-                    <span>{viewingItem.is_hidden ? "Ajukan Hapus" : "Hapus"}</span>
+                    <span>Hapus</span>
                   </button>
                 )}
               </div>
