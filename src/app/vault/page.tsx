@@ -171,27 +171,21 @@ export default function VaultPage() {
     return () => window.removeEventListener("kala_vault_updated", loadData);
   }, [loadData]);
 
-  const lockHiddenVault = useCallback(
-    (showToast: boolean = false) => {
-      setIsHiddenUnlocked(false);
-      setHiddenItems([]);
-      setHiddenSignedUrls({});
-      setHiddenPasswordInput("");
-      setViewingItem((prev) => (prev?.is_hidden ? null : prev));
-      setIsSelectMode(false);
-      setSelectedItemIds([]);
-      if (showToast) {
-        // Silent lock; UI immediately returns to locked state
-      }
-    },
-    [toast]
-  );
+  const lockHiddenVault = useCallback(() => {
+    setIsHiddenUnlocked(false);
+    setHiddenItems([]);
+    setHiddenSignedUrls({});
+    setHiddenPasswordInput("");
+    setViewingItem((prev) => (prev?.is_hidden ? null : prev));
+    setIsSelectMode(false);
+    setSelectedItemIds([]);
+  }, []);
 
   // Auto-lock Hidden Vault saat aplikasi/tab browser disembunyikan
   useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.visibilityState === "hidden" && isHiddenUnlocked) {
-        lockHiddenVault(false);
+        lockHiddenVault();
       }
     };
     document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -224,7 +218,7 @@ export default function VaultPage() {
   // Tab switch (auto-lock ketika keluar dari tab hidden)
   const handleTabSwitch = (tab: VaultTab) => {
     if (activeTab === "hidden" && tab !== "hidden" && isHiddenUnlocked) {
-      lockHiddenVault(false);
+      lockHiddenVault();
     }
     setActiveTab(tab);
     setSelectedFolder(null);
@@ -303,7 +297,7 @@ export default function VaultPage() {
   };
 
   const handleLockHidden = () => {
-    lockHiddenVault(true);
+    lockHiddenVault();
     setActiveTab("all");
   };
 

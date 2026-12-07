@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import webpush from "web-push";
+import { setVapidDetails, sendNotification } from "web-push";
 import { createClient } from "@/lib/supabase/server";
 
 export async function POST(request: Request) {
@@ -12,7 +12,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ sent: 0, reason: "not_configured" }, { status: 200 });
     }
 
-    webpush.setVapidDetails(subject, publicKey, privateKey);
+    setVapidDetails(subject, publicKey, privateKey);
 
     const supabase = createClient();
     const {
@@ -64,7 +64,7 @@ export async function POST(request: Request) {
 
     const results = await Promise.allSettled(
       subs.map((sub) =>
-        webpush.sendNotification(
+        sendNotification(
           {
             endpoint: sub.endpoint,
             keys: {

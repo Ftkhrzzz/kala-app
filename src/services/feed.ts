@@ -159,14 +159,6 @@ export async function reactToStory(
 
   if (error) throw new Error(error.message);
   notifyFeedUpdated();
-  notifyPartnerPush({
-    title: "Cerita Baru ✨",
-    body: caption?.trim()
-      ? `Cerita baru: "${caption.trim()}"`
-      : "Pasanganmu baru saja membagikan cerita baru",
-    url: "/",
-    tag: "kala-story",
-  });
   return data as CoupleStory;
 }
 
