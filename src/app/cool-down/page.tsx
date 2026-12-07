@@ -336,10 +336,9 @@ export default function CoolDownPage() {
       setStartModalOpen(false);
       const topicForPush = issueTopic.trim() || "Diskusi Bersama";
       setIssueTopic("");
-      const myName = profile?.username || "Pasanganmu";
       notifyPartnerPush({
         title: "Deep Talk",
-        body: `${myName} mengajak diskusi: ${topicForPush}`,
+        body: `{sender} mengajak diskusi: ${topicForPush}`,
         url: "/cool-down",
         tag: "kala-cooldown",
       });
@@ -424,10 +423,9 @@ export default function CoolDownPage() {
       setStructuredData(updated);
       if (targetId === profile?.id) {
         setShowCompromiseForm(false);
-        const myName = profile?.username || "Pasanganmu";
         notifyPartnerPush({
           title: "Deep Talk",
-          body: `${myName} menyetujui kesepakatan`,
+          body: "{sender} menyetujui kesepakatan",
           url: "/cool-down",
           tag: "kala-cooldown",
         });
@@ -463,10 +461,9 @@ export default function CoolDownPage() {
       }));
       setStructuredData(updated);
       setShowCompromiseForm(false);
-      const myName = profile?.username || "Pasanganmu";
       notifyPartnerPush({
         title: "Deep Talk",
-        body: `${myName} mengirim usulan kompromi`,
+        body: "{sender} mengirim usulan kompromi",
         url: "/cool-down",
         tag: "kala-cooldown",
       });
@@ -557,10 +554,9 @@ export default function CoolDownPage() {
       );
       setDeletePledgeModalOpen(false);
       setSelectedPledgeToDelete(null);
-      const myName = profile?.username || "Pasanganmu";
       notifyPartnerPush({
         title: "Hapus janji",
-        body: `${myName} mengajukan hapus janji`,
+        body: "{sender} mengajukan hapus janji",
         url: "/cool-down?tab=pledges",
         tag: "kala-pledge",
       });
@@ -624,10 +620,9 @@ export default function CoolDownPage() {
       setInvoiceModalOpen(false);
       setSelectedPledgeForInvoice(null);
       confetti({ particleCount: 70, spread: 50, origin: { y: 0.6 } });
-      const myName = profile?.username || "Pasanganmu";
       notifyPartnerPush({
         title: "Tagihan denda",
-        body: `${myName} menagih Rp ${amount.toLocaleString("id-ID")}`,
+        body: `{sender} menagih Rp ${amount.toLocaleString("id-ID")}`,
         url: "/cool-down?tab=pledges",
         tag: "kala-pledge",
       });
@@ -657,10 +652,9 @@ export default function CoolDownPage() {
     try {
       if (paymentRole === "debtor") {
         await payInstallment(couple.id, profile.id, amount, true);
-        const myName = profile?.username || "Pasanganmu";
         notifyPartnerPush({
           title: "Pembayaran denda",
-          body: `${myName} klaim bayar Rp ${amount.toLocaleString("id-ID")}`,
+          body: `{sender} klaim bayar Rp ${amount.toLocaleString("id-ID")}`,
           url: "/cool-down?tab=pledges",
           tag: "kala-pledge",
         });
@@ -982,7 +976,7 @@ export default function CoolDownPage() {
                           rows={3}
                           value={myCompromise}
                           onChange={(e) => setMyCompromise(e.target.value)}
-                          placeholder="Bagaimana jika kita coba jalan tengah ini..."
+                          placeholder="Tulis usulan kompromi..."
                           className="w-full rounded-xl border border-amber-300 bg-surface p-2.5 text-xs text-appText focus:border-amber-500 outline-none resize-none"
                         />
                         <div className="flex gap-2">
@@ -1210,15 +1204,15 @@ export default function CoolDownPage() {
                 <p className="text-xs font-bold text-appText">Janji Baru</p>
                 <div>
                   <label className="text-[11px] font-semibold text-appText-light mb-1 block">Isi Janji</label>
-                  <textarea rows={2} value={pledgeText} onChange={(e) => setPledgeText(e.target.value)} placeholder="Contoh: Tidak akan selingkuh dalam bentuk apapun" className="w-full rounded-xl border border-border p-2.5 text-xs text-appText focus:border-primary outline-none resize-none" />
+                  <textarea rows={2} value={pledgeText} onChange={(e) => setPledgeText(e.target.value)} placeholder="Tulis isi janji..." className="w-full rounded-xl border border-border p-2.5 text-xs text-appText focus:border-primary outline-none resize-none" />
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-appText-light mb-1 block">Konsekuensi / Denda</label>
-                  <textarea rows={2} value={penaltyDesc} onChange={(e) => setPenaltyDesc(e.target.value)} placeholder="Contoh: Denda Rp 500.000 ke yang disakiti + wajib jujur terbuka" className="w-full rounded-xl border border-border p-2.5 text-xs text-appText focus:border-primary outline-none resize-none" />
+                  <textarea rows={2} value={penaltyDesc} onChange={(e) => setPenaltyDesc(e.target.value)} placeholder="Tulis konsekuensi atau denda..." className="w-full rounded-xl border border-border p-2.5 text-xs text-appText focus:border-primary outline-none resize-none" />
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-appText-light mb-1 block">Nominal Denda (Rp)</label>
-                  <Input value={penaltyAmount} onChange={(e) => setPenaltyAmount(e.target.value)} placeholder="Contoh: 500000" type="number" className="rounded-xl text-xs h-9" />
+                  <Input value={penaltyAmount} onChange={(e) => setPenaltyAmount(e.target.value)} placeholder="Nominal (opsional)" type="number" className="rounded-xl text-xs h-9" />
                 </div>
                 <div className="flex gap-2 pt-0.5">
                   <Button variant="secondary" size="sm" onClick={() => { setShowPledgeForm(false); setPledgeText(""); setPenaltyDesc(""); setPenaltyAmount(""); }} className="rounded-xl text-xs flex-1">Batal</Button>
@@ -1371,7 +1365,7 @@ export default function CoolDownPage() {
                 <Input
                   value={invoiceAmountInput}
                   onChange={(e) => setInvoiceAmountInput(e.target.value)}
-                  placeholder="Contoh: 500000"
+                  placeholder="Masukkan nominal"
                   type="number"
                   className="rounded-xl text-xs h-9"
                 />
@@ -1385,7 +1379,7 @@ export default function CoolDownPage() {
                   rows={2}
                   value={invoiceNoteInput}
                   onChange={(e) => setInvoiceNoteInput(e.target.value)}
-                  placeholder="Contoh: Ketahuan berbohong kemarin malam..."
+                  placeholder="Catatan singkat (opsional)..."
                   className="w-full rounded-xl border border-border p-2 text-xs text-appText focus:border-primary outline-none resize-none"
                 />
               </div>
@@ -1474,7 +1468,7 @@ export default function CoolDownPage() {
               <Input
                 value={paymentAmountInput}
                 onChange={(e) => setPaymentAmountInput(e.target.value)}
-                placeholder="Contoh: 500000"
+                placeholder="Masukkan nominal"
                 type="number"
                 className="rounded-xl text-xs h-9"
               />
@@ -1524,7 +1518,7 @@ export default function CoolDownPage() {
         {/* ── MODALS LAINNYA ── */}
         <Modal isOpen={startModalOpen} onClose={() => setStartModalOpen(false)} title="Mulai Deep Talk" description="Apa topik yang ingin diselesaikan?">
           <form onSubmit={handleStartSession} className="space-y-3">
-            <Input value={issueTopic} onChange={(e) => setIssueTopic(e.target.value)} placeholder="Contoh: Rasa percaya, jadwal kabar..." required className="rounded-xl text-xs" />
+            <Input value={issueTopic} onChange={(e) => setIssueTopic(e.target.value)} placeholder="Tulis topik obrolan..." required className="rounded-xl text-xs" />
             <div className="flex justify-end gap-2">
               <Button type="button" variant="secondary" size="sm" onClick={() => setStartModalOpen(false)} className="rounded-xl text-xs">Batal</Button>
               <Button type="submit" variant="primary" size="sm" isLoading={isStarting} className="rounded-xl text-xs font-bold">Mulai</Button>

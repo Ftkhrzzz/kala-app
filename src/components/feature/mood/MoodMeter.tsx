@@ -131,10 +131,9 @@ export const MoodMeter: React.FC = () => {
       setSelectedReactionEmoji(null);
       setReactionReplyText("");
       playSound("notify");
-      const myName = profile?.username || "Pasanganmu";
       notifyPartnerPush({
         title: "Reaksi baru",
-        body: `${myName} membalas perhatianmu`,
+        body: "{sender} membalas perhatianmu",
         url: "/",
         tag: "kala-thread",
       });
@@ -171,10 +170,9 @@ export const MoodMeter: React.FC = () => {
       toast.success(
         `Heart Battery bertambah +${amountToBoost}% (sekarang ${res.newTankValue}%).`
       );
-      const myName = profile?.username || "Pasanganmu";
       notifyPartnerPush({
-        title: "Baterai pulih",
-        body: `Heart Battery ${myName} naik +${amountToBoost}%`,
+        title: "Heart Battery",
+        body: `Heart Battery {sender} naik +${amountToBoost}%`,
         url: "/",
         tag: "kala-thread",
       });
@@ -219,13 +217,12 @@ export const MoodMeter: React.FC = () => {
       }
       playSound("battery");
       if (tankLevel <= 40 || Boolean(noteToSave)) {
-        const myName = profile?.username || "Pasanganmu";
         notifyPartnerPush({
           title: "Heart Battery",
           body:
             tankLevel <= 40
-              ? `${myName} di ${tankLevel}%${noteToSave ? ` — ${noteToSave}` : ""}`
-              : `${myName} (${tankLevel}%) — ${noteToSave}`,
+              ? `{sender} di ${tankLevel}%${noteToSave ? ` — ${noteToSave}` : ""}`
+              : `{sender} (${tankLevel}%) — ${noteToSave}`,
           url: "/",
           tag: "kala-mood",
         });

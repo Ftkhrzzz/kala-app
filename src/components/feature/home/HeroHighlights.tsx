@@ -133,10 +133,9 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
       setIsReplying(false);
       setReplyText("");
       playSound("notify");
-      const myName = profile?.username || "Pasanganmu";
       notifyPartnerPush({
         title: "Balasan baru",
-        body: `${myName}: ${textToSend}`,
+        body: `{sender}: ${textToSend}`,
         url: "/",
         tag: "kala-thread",
       });

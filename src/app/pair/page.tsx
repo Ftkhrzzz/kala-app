@@ -137,7 +137,7 @@ export default function PairPage() {
               <CardContent>
                 <form onSubmit={handlePair} className="space-y-4">
                   <Input
-                    placeholder="Contoh: 8A4B29CD"
+                    placeholder="Masukkan kode pasangan"
                     value={partnerCode}
                     onChange={(e) => setPartnerCode(e.target.value.toUpperCase())}
                     className="font-mono uppercase text-center text-lg tracking-widest"

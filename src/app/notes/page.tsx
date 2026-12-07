@@ -266,7 +266,7 @@ export default function NotesPage() {
             }`}
           >
             <FileText className="h-4 w-4 shrink-0" />
-            <span className="truncate">Catatan {partnerName}</span>
+            <span className="truncate">Catatan</span>
           </button>
           <button
             type="button"
@@ -311,7 +311,7 @@ export default function NotesPage() {
               <textarea
                 value={notepadContent}
                 onChange={(e) => handleNotepadChange(e.target.value)}
-                placeholder={`Tulis bebas tentang ${partnerName} di sini...\n\nContoh:\n- Ukuran sepatu: 38\n- Ukuran baju: M\n- Alergi: udang / seafood\n- Minuman favorit: matcha latte less sugar\n- Makanan yang gasuka: seledri & pare\n- Kopi favorit: kopi aren`}
+                placeholder="Tulis catatan di sini..."
                 className="w-full min-h-[340px] resize-y bg-transparent text-xs sm:text-sm text-appText placeholder:text-appText-muted/60 leading-relaxed outline-none"
               />
 
@@ -485,7 +485,7 @@ export default function NotesPage() {
                       type="text"
                       value={likeInput}
                       onChange={(e) => setLikeInput(e.target.value)}
-                      placeholder="Misal: Dielus kepalanya pas lagi capek..."
+                      placeholder="Tulis hal yang kamu suka..."
                       className="flex-1 min-w-0 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-appText placeholder:text-appText-muted/70 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/30 transition-all"
                     />
                     <Button
@@ -558,7 +558,7 @@ export default function NotesPage() {
                       type="text"
                       value={dislikeInput}
                       onChange={(e) => setDislikeInput(e.target.value)}
-                      placeholder="Misal: Dibalas chat cuma 'Y', dicuekin..."
+                      placeholder="Tulis hal yang kurang kamu suka..."
                       className="flex-1 min-w-0 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-appText placeholder:text-appText-muted/70 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500/30 transition-all"
                     />
                     <Button

@@ -123,11 +123,11 @@
 @keyframes hugModalGlow {
   0%, 100% {
     transform: scale(1);
-    box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.28);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary, #6B46C1) 32%, transparent);
   }
   50% {
     transform: scale(1.05);
-    box-shadow: 0 0 0 10px rgba(244, 63, 94, 0);
+    box-shadow: 0 0 0 10px color-mix(in srgb, var(--color-primary, #6B46C1) 0%, transparent);
   }
 }
 

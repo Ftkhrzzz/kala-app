@@ -6,7 +6,7 @@ import { CustomizationProvider } from "@/context/CustomizationContext";
 import { AppShell } from "@/components/shared/AppShell";
 
 export const metadata: Metadata = {
-  title: "Kala — Your Private Space, Together",
+  title: "Kala",
   description: "Aplikasi web privat dan aman eksklusif untuk pasangan.",
   manifest: "/manifest.json",
   appleWebApp: {
@@ -76,7 +76,7 @@ export default function RootLayout({
                   }
                 }
                 if (c.appName) {
-                  document.title = c.appName + (c.tagline ? ' — ' + c.tagline : '');
+                  document.title = c.appName;
                 }
                 var tc = (c.themeColor && c.themeColor.primary) ? c.themeColor.primary : '#6B46C1';
                 var metas = document.querySelectorAll('meta[name="theme-color"]');

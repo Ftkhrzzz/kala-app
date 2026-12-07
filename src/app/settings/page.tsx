@@ -833,7 +833,7 @@ export default function SettingsPage() {
                         <input
                           value={partnerNicknameInput}
                           onChange={(e) => setPartnerNicknameInput(e.target.value)}
-                          placeholder={`Misal: Sayangku, ${partner.username}`}
+                          placeholder="Tulis panggilan sayang"
                           className="flex-1 min-w-0 bg-surface-muted/60 border border-border/80 rounded-xl px-3 py-1.5 text-sm text-appText focus:outline-hidden focus:ring-1 focus:ring-primary placeholder:text-appText-light/60"
                         />
                         <Button type="submit" variant="primary" size="sm" isLoading={isUpdatingNickname} className="text-xs shrink-0">
@@ -855,7 +855,7 @@ export default function SettingsPage() {
                   <form onSubmit={handleConnectPartner} className="space-y-2 pt-1">
                     <p className="text-xs font-medium text-appText">Hubungkan dengan Pasangan</p>
                     <input
-                      placeholder="Masukkan kode pasangan, misal: KALA-AISHA"
+                      placeholder="Masukkan kode pasangan"
                       value={partnerCodeInput}
                       onChange={(e) => setPartnerCodeInput(e.target.value.toUpperCase())}
                       className="w-full bg-surface-muted/60 border border-border/80 rounded-xl px-3 py-2 text-sm text-appText focus:outline-hidden focus:ring-1 focus:ring-primary placeholder:text-appText-light/60 font-mono"

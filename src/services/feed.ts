@@ -115,7 +115,7 @@ export async function createStory(
   notifyFeedUpdated();
   notifyPartnerPush({
     title: "Cerita baru",
-    body: caption?.trim() || "Pasanganmu mengunggah cerita baru",
+    body: caption?.trim() ? `{sender}: ${caption.trim()}` : "{sender} mengunggah cerita baru",
     url: "/",
     tag: "kala-story",
   });

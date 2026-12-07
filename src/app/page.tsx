@@ -112,10 +112,9 @@ export default function HomePage() {
         });
       }
       playSound("hug");
-      const myName = profile?.username || "Pasanganmu";
       notifyPartnerPush({
-        title: "Pelukan balik",
-        body: `${myName} memelukmu balik`,
+        title: "Pelukan",
+        body: "{sender} memelukmu balik",
         url: "/",
         tag: "kala-hug",
       });

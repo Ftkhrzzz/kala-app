@@ -59,7 +59,7 @@ export async function GET(request: Request) {
       ];
 
   const manifest = {
-    name: `${shortName} — Your Private Space, Together`,
+    name: shortName,
     short_name: shortName,
     description: "Ruang privat dan aman eksklusif untuk pasangan.",
     start_url: "/",

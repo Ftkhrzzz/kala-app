@@ -116,8 +116,7 @@ export function applyCustomizationToDOM(c: AppCustomization) {
 
   // 3. Document Title
   const appName = c.appName?.trim() || "Kala";
-  const tagline = c.tagline?.trim();
-  document.title = tagline ? `${appName} — ${tagline}` : appName;
+  document.title = appName;
 
   // 4. Meta Theme Color (for mobile browser frame / status bar)
   const targetThemeColor = c.themeColor?.primary || "#6B46C1";

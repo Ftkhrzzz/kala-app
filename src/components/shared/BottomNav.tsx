@@ -114,10 +114,9 @@ export const BottomNav: React.FC = () => {
         if (hugId) {
           await acknowledgeHugRequest(hugId);
         }
-        const myName = profile?.username || "Pasanganmu";
         notifyPartnerPush({
-          title: "Pelukan balik",
-          body: `${myName} memelukmu balik`,
+          title: "Pelukan",
+          body: "{sender} memelukmu balik",
           url: "/",
           tag: "kala-hug",
         });
@@ -135,10 +134,9 @@ export const BottomNav: React.FC = () => {
       }
       playSound("hug");
       await sendHugRequest(couple.id, profile?.id);
-      const myName = profile?.username || "Pasanganmu";
       notifyPartnerPush({
-        title: "Butuh pelukan",
-        body: `${myName} butuh pelukan darimu`,
+        title: "Pelukan",
+        body: "{sender} butuh pelukan darimu",
         url: "/",
         tag: "kala-hug",
       });

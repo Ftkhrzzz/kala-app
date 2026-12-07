@@ -358,10 +358,9 @@ export default function VaultPage() {
     try {
       await requestChangeHiddenVaultPassword(couple.id, changeNewPassword, profile.id);
       await refreshUserData();
-      const myName = profile.username || "Pasanganmu";
       notifyPartnerPush({
-        title: "Ganti sandi Hidden Vault",
-        body: `${myName} mengajukan ganti sandi`,
+        title: "Hidden Vault",
+        body: "{sender} mengajukan ganti sandi",
         url: "/vault",
         tag: "kala-hidden-pw",
       });
@@ -582,10 +581,9 @@ export default function VaultPage() {
         setIsProcessingHiddenDelete(true);
         try {
           await requestDeleteHiddenVaultItems([item.id], profile.id);
-          const myName = profile.username || "Pasanganmu";
           notifyPartnerPush({
-            title: "Hapus Hidden Vault",
-            body: `${myName} mengajukan hapus 1 item`,
+            title: "Hidden Vault",
+            body: "{sender} mengajukan hapus 1 item",
             url: "/vault",
             tag: "kala-hidden-delete",
           });
@@ -831,10 +829,9 @@ export default function VaultPage() {
           await confirmDeleteHiddenVaultItems(fromPartner);
           playSound("success");
         }
-        const myName = profile.username || "Pasanganmu";
         notifyPartnerPush({
-          title: "Hapus Hidden Vault",
-          body: `${myName} mengajukan hapus ${notRequested.length} item`,
+          title: "Hidden Vault",
+          body: `{sender} mengajukan hapus ${notRequested.length} item`,
           url: "/vault",
           tag: "kala-hidden-delete",
         });
@@ -1955,7 +1952,7 @@ export default function VaultPage() {
               type="text"
               value={newFolderName}
               onChange={(e) => setNewFolderName(e.target.value)}
-              placeholder="Nama Album (misal: Liburan Bali)"
+              placeholder="Nama album"
               className="w-full bg-surface-muted/60 border border-border/80 rounded-xl px-3 py-2 text-sm text-appText focus:outline-hidden focus:ring-1 focus:ring-primary placeholder:text-appText-light/60"
               autoFocus
             />

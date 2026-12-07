@@ -547,7 +547,7 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
             value={nameInput}
             onChange={(e) => setNameInput(e.target.value)}
             onBlur={() => handleNameSave()}
-            placeholder="Contoh: Kala"
+            placeholder="Nama aplikasi"
             className="flex-1 min-w-0 bg-surface-muted/60 border border-border/80 rounded-xl px-3 py-1.5 text-xs text-appText focus:outline-hidden focus:ring-1 focus:ring-primary"
           />
           <button
