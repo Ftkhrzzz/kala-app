@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/client";
 import { Profile, Couple } from "@/types/database";
 import { hashString } from "@/lib/utils";
-import { uploadPublicMedia } from "@/lib/cloudinary";
+import { uploadPublicMedia, isCloudinaryUrl, deleteFromCloudinary } from "@/lib/cloudinary";
 
 export async function getCurrentUserProfile(): Promise<{
   profile: Profile | null;
@@ -154,12 +154,40 @@ export async function uploadAvatarFile(file: File): Promise<string> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Pengguna belum login");
 
+  const { data: existingProfile } = await supabase
+    .from("profiles")
+    .select("avatar_url")
+    .eq("id", user.id)
+    .maybeSingle();
+  const oldAvatarUrl = existingProfile?.avatar_url;
+
   const fileExt = file.name.split(".").pop();
   const filePath = `avatars/${user.id}-${Date.now()}.${fileExt}`;
   const publicUrl = await uploadPublicMedia(file, "kala/avatars", filePath);
 
   await updateProfile({ avatar_url: publicUrl });
+  if (oldAvatarUrl && oldAvatarUrl !== publicUrl && isCloudinaryUrl(oldAvatarUrl)) {
+    void deleteFromCloudinary(oldAvatarUrl);
+  }
   return publicUrl;
+}
+
+export async function removeAvatarFile(): Promise<void> {
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Pengguna belum login");
+
+  const { data: existingProfile } = await supabase
+    .from("profiles")
+    .select("avatar_url")
+    .eq("id", user.id)
+    .maybeSingle();
+  const oldAvatarUrl = existingProfile?.avatar_url;
+
+  await updateProfile({ avatar_url: "" });
+  if (oldAvatarUrl && isCloudinaryUrl(oldAvatarUrl)) {
+    await deleteFromCloudinary(oldAvatarUrl);
+  }
 }
 
 export async function pairWithInviteCode(inviteCode: string): Promise<string> {

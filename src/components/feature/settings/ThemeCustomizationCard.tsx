@@ -27,7 +27,11 @@ import {
   analyzeCanvasTheme,
   analyzeImageDataUrl,
 } from "@/lib/colorExtractor";
-import { uploadToCloudinary } from "@/lib/cloudinary";
+import {
+  uploadToCloudinary,
+  isCloudinaryUrl,
+  deleteFromCloudinary,
+} from "@/lib/cloudinary";
 
 const CANVAS_SIZE = 280;
 const CIRCLE_RADIUS = 100;
@@ -356,6 +360,8 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
 
   const handleSaveCroppedLogo = async (dataUrl: string, file: File) => {
     setIsSavingLogo(true);
+    const oldLogoUrl =
+      customization.logo.type === "image" ? customization.logo.value : null;
     try {
       let finalLogoValue = dataUrl;
       try {
@@ -367,6 +373,9 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
         // Fallback ke dataUrl lokal jika upload gagal
       }
       setAppLogo({ type: "image", value: finalLogoValue });
+      if (oldLogoUrl && oldLogoUrl !== finalLogoValue && isCloudinaryUrl(oldLogoUrl)) {
+        void deleteFromCloudinary(oldLogoUrl);
+      }
       handleCancelLogoCrop();
       toast.success("Logo aplikasi & ikon web diperbarui!");
     } finally {
@@ -437,12 +446,16 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
           // Fallback ke dataUrl lokal jika upload gagal
         }
 
+        const oldBgUrl = customization.customBgImage;
         updateCustomization({
           themeColor: autoTheme,
           bgMode: "image",
           customBgImage: finalBgUrl,
           isWallpaperDark: isDark,
         });
+        if (oldBgUrl && oldBgUrl !== finalBgUrl && isCloudinaryUrl(oldBgUrl)) {
+          void deleteFromCloudinary(oldBgUrl);
+        }
         toast.success("Wallpaper dipasang & tersinkron ke akun.");
         if (bgFileInputRef.current) bgFileInputRef.current.value = "";
       };
@@ -468,6 +481,12 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
 
   const handleReset = () => {
     if (confirm("Kembalikan tema ke tampilan awal Kala?")) {
+      if (customization.logo.type === "image" && isCloudinaryUrl(customization.logo.value)) {
+        void deleteFromCloudinary(customization.logo.value);
+      }
+      if (customization.customBgImage && isCloudinaryUrl(customization.customBgImage)) {
+        void deleteFromCloudinary(customization.customBgImage);
+      }
       resetToDefault();
       setNameInput("Kala");
       toast.success("Tema kembali ke bawaan");
@@ -548,6 +567,9 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
             <button
               type="button"
               onClick={() => {
+                if (isCloudinaryUrl(customization.logo.value)) {
+                  void deleteFromCloudinary(customization.logo.value);
+                }
                 setAppLogo({ type: "preset", value: "heart-handshake" });
               }}
               className="text-[10px] text-appText-light hover:text-status-danger transition-colors cursor-pointer"
@@ -633,7 +655,10 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
               <button
                 type="button"
                 onClick={() => {
-                  setBgMode("light");
+                  if (customization.customBgImage && isCloudinaryUrl(customization.customBgImage)) {
+                    void deleteFromCloudinary(customization.customBgImage);
+                  }
+                  updateCustomization({ bgMode: "light", customBgImage: "" });
                 }}
                 className="text-[10px] text-appText-light hover:text-status-danger transition-colors cursor-pointer"
               >

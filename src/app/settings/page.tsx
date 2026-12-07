@@ -13,6 +13,7 @@ import {
   updateProfile,
   updatePartnerNickname,
   uploadAvatarFile,
+  removeAvatarFile,
   pairWithInviteCode,
   unlinkPartner,
   updateSecurityCredentials,
@@ -507,7 +508,7 @@ export default function SettingsPage() {
   const handleRemoveAvatar = async () => {
     setIsUploadingAvatar(true);
     try {
-      await updateProfile({ avatar_url: "" });
+      await removeAvatarFile();
       await refreshUserData();
       toast.success("Foto profil telah dihapus.");
     } catch (err: unknown) {
