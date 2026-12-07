@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/context/AuthContext";
-import { AppShell } from "@/components/shared/AppShell";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { Spinner } from "@/components/ui/Spinner";
@@ -33,6 +32,14 @@ import {
   confirmDeleteHiddenVaultItems,
 } from "@/services/vault";
 import { getOptimizedMediaUrl, getVideoThumbnailUrl } from "@/lib/cloudinary";
+import {
+  getCached,
+  setCached,
+  hasCached,
+  vaultCacheKey,
+  highlightsCacheKey,
+  VaultCacheData,
+} from "@/lib/appCache";
 import {
   downloadSingleOriginalMedia,
   downloadMultipleOriginalMediaAsZip,
@@ -98,9 +105,10 @@ export default function VaultPage() {
   const [cooldownSecondsLeft, setCooldownSecondsLeft] = useState(0);
 
   // Data
-  const [folders, setFolders] = useState<VaultFolder[]>([]);
+  const initialVault = couple?.id ? getCached<VaultCacheData>(vaultCacheKey(couple.id)) : undefined;
+  const [folders, setFolders] = useState<VaultFolder[]>(initialVault?.folders ?? []);
   const [selectedFolder, setSelectedFolder] = useState<VaultFolder | null>(null);
-  const [publicItems, setPublicItems] = useState<VaultItem[]>([]);
+  const [publicItems, setPublicItems] = useState<VaultItem[]>(initialVault?.publicItems ?? []);
   const [hiddenItems, setHiddenItems] = useState<VaultItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -157,7 +165,10 @@ export default function VaultPage() {
 
   const loadData = useCallback(async () => {
     if (!couple?.id) return;
-    setIsLoading(true);
+    const key = vaultCacheKey(couple.id);
+    if (!hasCached(key)) {
+      setIsLoading(true);
+    }
     try {
       const [allFolders, allPublic] = await Promise.all([
         getVaultFolders(couple.id),
@@ -165,6 +176,8 @@ export default function VaultPage() {
       ]);
       setFolders(allFolders);
       setPublicItems(allPublic);
+      setCached<VaultCacheData>(key, { folders: allFolders, publicItems: allPublic });
+      setCached(highlightsCacheKey(couple.id), allPublic.filter((i) => i.is_highlight));
 
       if (isHiddenUnlocked) {
         await loadHiddenItemsWithUrls(couple.id);
@@ -1006,7 +1019,6 @@ export default function VaultPage() {
   };
 
   return (
-    <AppShell>
       <div className="max-w-2xl mx-auto space-y-3 pb-8">
         {/* iOS-Style Top Bar */}
         <div className="flex items-center justify-between gap-2 pt-1">
@@ -2413,6 +2425,5 @@ export default function VaultPage() {
           </form>
         </Modal>
       </div>
-    </AppShell>
   );
 }

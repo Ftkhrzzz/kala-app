@@ -10,13 +10,18 @@ import { getActiveStories } from "@/services/feed";
 import { CoupleStory } from "@/types/database";
 import { StoryViewerModal } from "@/components/feature/feed/StoryViewerModal";
 import { CreateStoryModal } from "@/components/feature/feed/CreateStoryModal";
+import { getCached, setCached, storiesCacheKey } from "@/lib/appCache";
 
 export const TopBar: React.FC = () => {
   const { profile, couple } = useAuth();
   const { customization } = useCustomization();
 
   // Cerita User (Story) State
-  const [myStories, setMyStories] = useState<CoupleStory[]>([]);
+  const [myStories, setMyStories] = useState<CoupleStory[]>(() => {
+    if (!couple?.id || !profile?.id) return [];
+    const all = getCached<CoupleStory[]>(storiesCacheKey(couple.id)) ?? [];
+    return all.filter((s) => s.user_id === profile.id);
+  });
   const [storyViewerOpen, setStoryViewerOpen] = useState(false);
   const [createStoryOpen, setCreateStoryOpen] = useState(false);
 
@@ -24,6 +29,7 @@ export const TopBar: React.FC = () => {
     if (!couple?.id || !profile?.id) return;
     try {
       const all = await getActiveStories(couple.id);
+      setCached(storiesCacheKey(couple.id), all);
       setMyStories(all.filter((s) => s.user_id === profile.id));
     } catch {
       // silent

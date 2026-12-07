@@ -6,6 +6,73 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/ui/Toast";
 import { playSound } from "@/lib/sound";
+import {
+  getCached,
+  setCached,
+  homeCacheKey,
+  moodCacheKey,
+  threadCacheKey,
+  highlightsCacheKey,
+  storiesCacheKey,
+  vaultCacheKey,
+  HomeCacheData,
+} from "@/lib/appCache";
+import { getTodayMoodAndLoveTank, getTodayPartnerThread } from "@/services/mood";
+import { getActiveStories } from "@/services/feed";
+import { getActiveHugRequest } from "@/services/hug";
+import { getActiveSession } from "@/services/cooldown";
+import { getPledgeInvoices } from "@/services/pledges";
+import { getHighlightVaultItems, getVaultFolders, getVaultItems } from "@/services/vault";
+
+async function syncRealtimeTableToCache(
+  table: string,
+  coupleId: string,
+  userId: string
+): Promise<void> {
+  if (table === "mood_entries" || table === "love_tank_entries") {
+    const data = await getTodayMoodAndLoveTank(coupleId, userId);
+    setCached(moodCacheKey(coupleId), data);
+    window.dispatchEvent(new CustomEvent("kala_thread_updated"));
+  } else if (table === "partner_threads") {
+    const thread = await getTodayPartnerThread(coupleId);
+    setCached(threadCacheKey(coupleId), thread);
+    window.dispatchEvent(new CustomEvent("kala_thread_updated"));
+  } else if (table === "couple_stories") {
+    const stories = await getActiveStories(coupleId);
+    setCached(storiesCacheKey(coupleId), stories);
+    window.dispatchEvent(new CustomEvent("kala_feed_updated"));
+  } else if (table === "hug_requests") {
+    const activeHug = await getActiveHugRequest(coupleId);
+    const prev = getCached<HomeCacheData>(homeCacheKey(coupleId));
+    setCached<HomeCacheData>(homeCacheKey(coupleId), {
+      activeHug,
+      activeSession: prev?.activeSession ?? null,
+      invoices: prev?.invoices ?? [],
+    });
+    window.dispatchEvent(new CustomEvent("kala_hug_updated"));
+  } else if (table === "cool_down_sessions" || table === "pledge_invoices") {
+    const [activeSession, invoices] = await Promise.all([
+      getActiveSession(coupleId),
+      getPledgeInvoices(coupleId),
+    ]);
+    const prev = getCached<HomeCacheData>(homeCacheKey(coupleId));
+    setCached<HomeCacheData>(homeCacheKey(coupleId), {
+      activeHug: prev?.activeHug ?? null,
+      activeSession,
+      invoices,
+    });
+    window.dispatchEvent(new CustomEvent("kala_cooldown_updated"));
+  } else if (table === "vault_items" || table === "vault_folders") {
+    const [highlights, folders, publicItems] = await Promise.all([
+      getHighlightVaultItems(coupleId),
+      getVaultFolders(coupleId),
+      getVaultItems(coupleId, null, false),
+    ]);
+    setCached(highlightsCacheKey(coupleId), highlights);
+    setCached(vaultCacheKey(coupleId), { folders, publicItems });
+    window.dispatchEvent(new CustomEvent("kala_vault_updated"));
+  }
+}
 
 const TABLE_EVENT_MAP: Record<string, string> = {
   mood_entries: "kala_thread_updated",
@@ -36,10 +103,12 @@ export function useCoupleRealtime() {
   const pathnameRef = useRef(pathname);
   const partnerNameRef = useRef(partnerDisplayName || "Pasangan");
   const toastRef = useRef(toast);
+  const coupleIdRef = useRef(couple?.id);
 
   pathnameRef.current = pathname;
   partnerNameRef.current = partnerDisplayName || "Pasangan";
   toastRef.current = toast;
+  coupleIdRef.current = couple?.id;
 
   useEffect(() => {
     if (!user?.id) return;
@@ -53,6 +122,9 @@ export function useCoupleRealtime() {
         { event: "*", schema: "public", table },
         (payload) => {
           window.dispatchEvent(new CustomEvent(eventName));
+          if (coupleIdRef.current) {
+            void syncRealtimeTableToCache(table, coupleIdRef.current, user.id).catch(() => {});
+          }
 
           // Tampilkan notifikasi dalam aplikasi hanya untuk event penting dari pasangan
           const row = (payload.new || {}) as Record<string, unknown>;

@@ -20,6 +20,14 @@ import { useToast } from "@/components/ui/Toast";
 import { HeartFillIcon } from "@/components/ui/HeartFillIcon";
 import { StoryViewerModal } from "@/components/feature/feed/StoryViewerModal";
 import {
+  getCached,
+  setCached,
+  hasCached,
+  highlightsCacheKey,
+  storiesCacheKey,
+  threadCacheKey,
+} from "@/lib/appCache";
+import {
   ChevronLeft,
   ChevronRight,
   Plus,
@@ -43,7 +51,12 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
   partnerLoveTank,
 }) => {
   const { couple, partner, profile, partnerDisplayName } = useAuth();
-  const [highlights, setHighlights] = useState<VaultItem[]>([]);
+  const [highlights, setHighlights] = useState<VaultItem[]>(() =>
+    couple?.id ? (getCached<VaultItem[]>(highlightsCacheKey(couple.id)) ?? []) : []
+  );
+  const [hasLoadedHighlights, setHasLoadedHighlights] = useState<boolean>(() =>
+    Boolean(couple?.id && hasCached(highlightsCacheKey(couple.id)))
+  );
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isManageModalOpen, setIsManageModalOpen] = useState(false);
   const [allVaultPhotos, setAllVaultPhotos] = useState<VaultItem[]>([]);
@@ -53,10 +66,16 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
   const toast = useToast();
 
   // Story state (Cerita Pasangan)
-  const [partnerStories, setPartnerStories] = useState<CoupleStory[]>([]);
+  const [partnerStories, setPartnerStories] = useState<CoupleStory[]>(() => {
+    if (!couple?.id || !partner?.id) return [];
+    const all = getCached<CoupleStory[]>(storiesCacheKey(couple.id)) ?? [];
+    return all.filter((s) => s.user_id === partner.id);
+  });
   const [storyViewerOpen, setStoryViewerOpen] = useState(false);
 
-  const [thread, setThread] = useState<PartnerThread | null>(null);
+  const [thread, setThread] = useState<PartnerThread | null>(() =>
+    couple?.id ? (getCached<PartnerThread | null>(threadCacheKey(couple.id)) ?? null) : null
+  );
   const [isReplying, setIsReplying] = useState(false);
   const [replyText, setReplyText] = useState("");
   const [isSubmittingReply, setIsSubmittingReply] = useState(false);
@@ -65,6 +84,7 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
     if (!couple?.id || !partner?.id) return;
     try {
       const all = await getActiveStories(couple.id);
+      setCached(storiesCacheKey(couple.id), all);
       setPartnerStories(all.filter((s) => s.user_id === partner.id));
     } catch {
       // silent
@@ -83,6 +103,7 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
     try {
       const activeThread = await getTodayPartnerThread(couple.id);
       setThread(activeThread);
+      setCached(threadCacheKey(couple.id), activeThread);
     } catch (err) {
       console.error("Error loading partner thread:", err);
     }
@@ -108,6 +129,7 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
       const textToSend = replyText.trim();
       const newThread = await createPartnerThread(couple.id, replyText);
       setThread(newThread);
+      setCached(threadCacheKey(couple.id), newThread);
       setIsReplying(false);
       setReplyText("");
       playSound("notify");
@@ -132,9 +154,12 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
     try {
       const items = await getHighlightVaultItems(couple.id);
       setHighlights(items);
+      setCached(highlightsCacheKey(couple.id), items);
+      setHasLoadedHighlights(true);
       setCurrentIndex((prev) => (prev >= items.length ? 0 : prev));
     } catch (err) {
       console.error("Error loading highlights:", err);
+      setHasLoadedHighlights(true);
     }
   }, [couple?.id]);
 
@@ -338,6 +363,8 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
               </div>
             )}
           </>
+        ) : !hasLoadedHighlights && couple?.id ? (
+          <div className="absolute inset-0 bg-surface-muted/50 animate-pulse" />
         ) : (
           /* Empty State */
           <div className="absolute inset-0 flex flex-col items-center justify-center p-5 text-center bg-gradient-to-br from-surface via-primary/5 to-surface">

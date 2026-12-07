@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
-import { AppShell } from "@/components/shared/AppShell";
 import { HeroHighlights } from "@/components/feature/home/HeroHighlights";
 import { MoodMeter } from "@/components/feature/mood/MoodMeter";
 import { Card } from "@/components/ui/Card";
@@ -30,14 +29,24 @@ import {
   Coins,
 } from "lucide-react";
 import { triggerHugHearts } from "@/lib/hugEffects";
+import {
+  getCached,
+  setCached,
+  homeCacheKey,
+  moodCacheKey,
+  HomeCacheData,
+  MoodCacheData,
+} from "@/lib/appCache";
 
 export default function HomePage() {
   const { profile, partner, couple, partnerDisplayName } = useAuth();
-  const [activeHug, setActiveHug] = useState<HugRequest | null>(null);
-  const [activeSession, setActiveSession] = useState<CoolDownSession | null>(null);
-  const [partnerMood, setPartnerMood] = useState<MoodEntry | null>(null);
-  const [partnerLoveTank, setPartnerLoveTank] = useState<LoveTankEntry | null>(null);
-  const [invoices, setInvoices] = useState<PledgeInvoice[]>([]);
+  const initialHome = couple?.id ? getCached<HomeCacheData>(homeCacheKey(couple.id)) : undefined;
+  const initialMood = couple?.id ? getCached<MoodCacheData>(moodCacheKey(couple.id)) : undefined;
+  const [activeHug, setActiveHug] = useState<HugRequest | null>(initialHome?.activeHug ?? null);
+  const [activeSession, setActiveSession] = useState<CoolDownSession | null>(initialHome?.activeSession ?? null);
+  const [partnerMood, setPartnerMood] = useState<MoodEntry | null>(initialMood?.partnerMood ?? null);
+  const [partnerLoveTank, setPartnerLoveTank] = useState<LoveTankEntry | null>(initialMood?.partnerLoveTank ?? null);
+  const [invoices, setInvoices] = useState<PledgeInvoice[]>(initialHome?.invoices ?? []);
   const toast = useToast();
 
   const loadData = useCallback(async () => {
@@ -46,7 +55,7 @@ export default function HomePage() {
       const [hug, sess, moodRes, invoiceList] = await Promise.all([
         getActiveHugRequest(couple.id),
         getActiveSession(couple.id),
-        getTodayMoodAndLoveTank(couple.id),
+        getTodayMoodAndLoveTank(couple.id, profile?.id),
         getPledgeInvoices(couple.id),
       ]);
       setActiveHug(hug);
@@ -54,10 +63,16 @@ export default function HomePage() {
       setPartnerMood(moodRes.partnerMood);
       setPartnerLoveTank(moodRes.partnerLoveTank);
       setInvoices(invoiceList);
+      setCached<HomeCacheData>(homeCacheKey(couple.id), {
+        activeHug: hug,
+        activeSession: sess,
+        invoices: invoiceList,
+      });
+      setCached<MoodCacheData>(moodCacheKey(couple.id), moodRes);
     } catch (err) {
       console.error("Error loading home data:", err);
     }
-  }, [couple?.id]);
+  }, [couple?.id, profile?.id]);
 
   useEffect(() => {
     loadData();
@@ -89,6 +104,13 @@ export default function HomePage() {
     try {
       await acknowledgeHugRequest(activeHug.id);
       setActiveHug(null);
+      if (couple?.id) {
+        setCached<HomeCacheData>(homeCacheKey(couple.id), {
+          activeHug: null,
+          activeSession,
+          invoices,
+        });
+      }
       playSound("hug");
       const myName = profile?.username || "Pasanganmu";
       notifyPartnerPush({
@@ -113,6 +135,13 @@ export default function HomePage() {
     try {
       await completeHugRequest(activeHug.id);
       setActiveHug(null);
+      if (couple?.id) {
+        setCached<HomeCacheData>(homeCacheKey(couple.id), {
+          activeHug: null,
+          activeSession,
+          invoices,
+        });
+      }
       playSound("hug");
       triggerHugHearts({ originY: 0.62, intensity: "reply" });
       if (typeof window !== "undefined" && "vibrate" in navigator) {
@@ -140,7 +169,6 @@ export default function HomePage() {
   );
 
   return (
-    <AppShell>
       <div className="space-y-4">
         {!partner && (
           <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-primary/10 border border-primary/20">
@@ -294,6 +322,5 @@ export default function HomePage() {
           </div>
         </section>
       </div>
-    </AppShell>
   );
 }

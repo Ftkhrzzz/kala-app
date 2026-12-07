@@ -4,7 +4,6 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { pairWithInviteCode } from "@/services/auth";
-import { AppShell } from "@/components/shared/AppShell";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -58,7 +57,6 @@ export default function PairPage() {
   };
 
   return (
-    <AppShell>
       <div className="max-w-xl mx-auto space-y-6">
         <div className="text-center">
           <h1 className="text-2xl font-bold text-appText">Hubungkan Pasangan</h1>
@@ -160,7 +158,6 @@ export default function PairPage() {
           </div>
         )}
       </div>
-    </AppShell>
   );
 }
 

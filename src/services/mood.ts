@@ -1,15 +1,22 @@
 import { createClient } from "@/lib/supabase/client";
 import { MoodEntry, LoveTankEntry, PartnerThread } from "@/types/database";
 
-export async function getTodayMoodAndLoveTank(coupleId: string): Promise<{
+export async function getTodayMoodAndLoveTank(
+  coupleId: string,
+  currentUserId?: string
+): Promise<{
   myMood: MoodEntry | null;
   partnerMood: MoodEntry | null;
   myLoveTank: LoveTankEntry | null;
   partnerLoveTank: LoveTankEntry | null;
 }> {
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
+  let uid = currentUserId;
+  if (!uid) {
+    const { data: { user } } = await supabase.auth.getUser();
+    uid = user?.id;
+  }
+  if (!uid) {
     return { myMood: null, partnerMood: null, myLoveTank: null, partnerLoveTank: null };
   }
 
@@ -34,10 +41,10 @@ export async function getTodayMoodAndLoveTank(coupleId: string): Promise<{
     .gte("created_at", startOfDay)
     .order("created_at", { ascending: false });
 
-  const myMood = moods?.find((m) => m.user_id === user.id) || null;
-  const partnerMood = moods?.find((m) => m.user_id !== user.id) || null;
-  const myLoveTank = tanks?.find((t) => t.user_id === user.id) || null;
-  const partnerLoveTank = tanks?.find((t) => t.user_id !== user.id) || null;
+  const myMood = moods?.find((m) => m.user_id === uid) || null;
+  const partnerMood = moods?.find((m) => m.user_id !== uid) || null;
+  const myLoveTank = tanks?.find((t) => t.user_id === uid) || null;
+  const partnerLoveTank = tanks?.find((t) => t.user_id !== uid) || null;
 
   return { myMood, partnerMood, myLoveTank, partnerLoveTank };
 }

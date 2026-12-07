@@ -3,6 +3,7 @@ import "./globals.css";
 import { AuthProvider } from "@/context/AuthContext";
 import { ToastProvider } from "@/components/ui/Toast";
 import { CustomizationProvider } from "@/context/CustomizationContext";
+import { AppShell } from "@/components/shared/AppShell";
 
 export const metadata: Metadata = {
   title: "Kala — Your Private Space, Together",
@@ -93,7 +94,7 @@ export default function RootLayout({
         <ToastProvider>
           <CustomizationProvider>
             <AuthProvider>
-              {children}
+              <AppShell>{children}</AppShell>
             </AuthProvider>
           </CustomizationProvider>
         </ToastProvider>

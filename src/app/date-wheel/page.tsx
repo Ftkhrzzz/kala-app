@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
-import { AppShell } from "@/components/shared/AppShell";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
@@ -21,10 +20,13 @@ import {
   ChevronLeft,
 } from "lucide-react";
 import confetti from "canvas-confetti";
+import { getCached, setCached, wheelCacheKey } from "@/lib/appCache";
 
 export default function DateWheelPage() {
   const { couple, partnerDisplayName } = useAuth();
-  const [options, setOptions] = useState<DateWheelOption[]>([]);
+  const [options, setOptions] = useState<DateWheelOption[]>(() =>
+    couple?.id ? (getCached<DateWheelOption[]>(wheelCacheKey(couple.id)) ?? []) : []
+  );
   const [newOptionText, setNewOptionText] = useState("");
   const [isAdding, setIsAdding] = useState(false);
   const [isSpinning, setIsSpinning] = useState(false);
@@ -40,6 +42,7 @@ export default function DateWheelPage() {
     try {
       const opts = await getDateWheelOptions(couple.id);
       setOptions(opts);
+      setCached(wheelCacheKey(couple.id), opts);
     } catch (err) {
       console.error(err);
     }
@@ -264,7 +267,11 @@ export default function DateWheelPage() {
     setIsAdding(true);
     try {
       const opt = await addDateWheelOption(couple.id, newOptionText);
-      setOptions((prev) => [...prev, opt]);
+      setOptions((prev) => {
+        const next = [...prev, opt];
+        setCached(wheelCacheKey(couple.id), next);
+        return next;
+      });
       setNewOptionText("");
     } catch {
       toast.error("Gagal menambahkan ide.");
@@ -276,9 +283,13 @@ export default function DateWheelPage() {
   const handleToggleOption = async (opt: DateWheelOption) => {
     try {
       await toggleDateWheelOption(opt.id, !opt.is_active);
-      setOptions((prev) =>
-        prev.map((o) => (o.id === opt.id ? { ...o, is_active: !o.is_active } : o))
-      );
+      setOptions((prev) => {
+        const next = prev.map((o) =>
+          o.id === opt.id ? { ...o, is_active: !o.is_active } : o
+        );
+        if (couple?.id) setCached(wheelCacheKey(couple.id), next);
+        return next;
+      });
     } catch {
       toast.error("Gagal mengubah status ide.");
     }
@@ -287,14 +298,17 @@ export default function DateWheelPage() {
   const handleDeleteOption = async (id: string) => {
     try {
       await deleteDateWheelOption(id);
-      setOptions((prev) => prev.filter((o) => o.id !== id));
+      setOptions((prev) => {
+        const next = prev.filter((o) => o.id !== id);
+        if (couple?.id) setCached(wheelCacheKey(couple.id), next);
+        return next;
+      });
     } catch {
       toast.error("Gagal menghapus.");
     }
   };
 
   return (
-    <AppShell>
       <div className="max-w-md mx-auto space-y-4 pb-8">
         {/* Header - Simple & Clean */}
         <div className="flex items-center gap-2 px-1">
@@ -464,6 +478,5 @@ export default function DateWheelPage() {
           )}
         </Modal>
       </div>
-    </AppShell>
   );
 }

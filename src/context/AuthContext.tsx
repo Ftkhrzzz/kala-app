@@ -5,6 +5,7 @@ import { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { Profile, Couple } from "@/types/database";
 import { getCurrentUserProfile, verifyPasscode, verifyTextKey } from "@/services/auth";
+import { clearAppCache } from "@/lib/appCache";
 
 interface AuthContextType {
   user: User | null;
@@ -74,6 +75,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (sessionUser) {
           await refreshUserData();
         } else {
+          clearAppCache();
           setProfile(null);
           setPartner(null);
           setCouple(null);
@@ -117,6 +119,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signOut = async () => {
     await supabase.auth.signOut();
+    clearAppCache();
     setUser(null);
     setProfile(null);
     setPartner(null);

@@ -27,23 +27,37 @@ import {
 } from "lucide-react";
 import { HeartFillIcon } from "@/components/ui/HeartFillIcon";
 import confetti from "canvas-confetti";
+import {
+  getCached,
+  setCached,
+  hasCached,
+  moodCacheKey,
+  threadCacheKey,
+  MoodCacheData,
+} from "@/lib/appCache";
 
 const REACTION_EMOJIS: ThreadReaction[] = ["😍", "🥹", "😳", "😤", "😡"];
 
 export const MoodMeter: React.FC = () => {
   const { couple, profile, partnerDisplayName } = useAuth();
-  const [myMood, setMyMood] = useState<MoodEntry | null>(null);
-  const [myLoveTank, setMyLoveTank] = useState<LoveTankEntry | null>(null);
+  const initialMood = couple?.id ? getCached<MoodCacheData>(moodCacheKey(couple.id)) : undefined;
+  const [myMood, setMyMood] = useState<MoodEntry | null>(initialMood?.myMood ?? null);
+  const [myLoveTank, setMyLoveTank] = useState<LoveTankEntry | null>(initialMood?.myLoveTank ?? null);
+  const [hasLoadedMood, setHasLoadedMood] = useState<boolean>(() =>
+    Boolean(couple?.id && hasCached(moodCacheKey(couple.id)))
+  );
 
   const [isExpanded, setIsExpanded] = useState(false);
 
-  const [tankLevel, setTankLevel] = useState<number>(85);
-  const [moodNote, setMoodNote] = useState<string>("");
+  const [tankLevel, setTankLevel] = useState<number>(initialMood?.myLoveTank?.value ?? 85);
+  const [moodNote, setMoodNote] = useState<string>(initialMood?.myMood?.note ?? "");
   const [isNoteOpen, setIsNoteOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   // Partner Thread State (Incoming Reply & Recovery)
-  const [thread, setThread] = useState<PartnerThread | null>(null);
+  const [thread, setThread] = useState<PartnerThread | null>(() =>
+    couple?.id ? (getCached<PartnerThread | null>(threadCacheKey(couple.id)) ?? null) : null
+  );
   const [isReacting, setIsReacting] = useState(false);
   const [selectedReactionEmoji, setSelectedReactionEmoji] = useState<ThreadReaction | null>(null);
   const [reactionReplyText, setReactionReplyText] = useState("");
@@ -56,9 +70,11 @@ export const MoodMeter: React.FC = () => {
   const loadData = useCallback(async () => {
     if (!couple?.id) return;
     try {
-      const data = await getTodayMoodAndLoveTank(couple.id);
+      const data = await getTodayMoodAndLoveTank(couple.id, profile?.id);
+      setCached(moodCacheKey(couple.id), data);
       setMyMood(data.myMood);
       setMyLoveTank(data.myLoveTank);
+      setHasLoadedMood(true);
 
       if (data.myLoveTank) {
         setTankLevel(data.myLoveTank.value);
@@ -68,14 +84,16 @@ export const MoodMeter: React.FC = () => {
       }
     } catch (err) {
       console.error("Error loading battery data:", err);
+      setHasLoadedMood(true);
     }
-  }, [couple?.id]);
+  }, [couple?.id, profile?.id]);
 
   const loadThread = useCallback(async () => {
     if (!couple?.id) return;
     try {
       const activeThread = await getTodayPartnerThread(couple.id);
       setThread(activeThread);
+      setCached(threadCacheKey(couple.id), activeThread);
     } catch (err) {
       console.error("Error loading thread in MoodMeter:", err);
     }
@@ -107,6 +125,9 @@ export const MoodMeter: React.FC = () => {
         reactionReplyText.trim() || null
       );
       setThread(updated);
+      if (couple?.id) {
+        setCached(threadCacheKey(couple.id), updated);
+      }
       setSelectedReactionEmoji(null);
       setReactionReplyText("");
       playSound("notify");
@@ -137,6 +158,9 @@ export const MoodMeter: React.FC = () => {
       const res = await completePartnerThread(thread.id, amountToBoost);
       setThread(res.thread);
       setTankLevel(res.newTankValue);
+      if (couple?.id) {
+        setCached(threadCacheKey(couple.id), res.thread);
+      }
       setIsBoostingOpen(false);
       playSound("battery");
       confetti({
@@ -183,6 +207,16 @@ export const MoodMeter: React.FC = () => {
       ]);
       setMyLoveTank(savedTank);
       setMyMood(savedMood);
+      if (couple?.id) {
+        const prev = getCached<MoodCacheData>(moodCacheKey(couple.id));
+        setCached<MoodCacheData>(moodCacheKey(couple.id), {
+          myMood: savedMood,
+          myLoveTank: savedTank,
+          partnerMood: prev?.partnerMood ?? null,
+          partnerLoveTank: prev?.partnerLoveTank ?? null,
+        });
+        window.dispatchEvent(new CustomEvent("kala_thread_updated"));
+      }
       playSound("battery");
       if (tankLevel <= 40 || Boolean(noteToSave)) {
         const myName = profile?.username || "Pasanganmu";
@@ -416,6 +450,21 @@ export const MoodMeter: React.FC = () => {
 
   // 1. Collapsed Mode: Clean Minimalist Pill
   if (!isExpanded) {
+    if (!hasLoadedMood && couple?.id) {
+      return (
+        <div className="p-3 sm:p-3.5 rounded-2xl bg-surface border border-border/80 shadow-2xs flex items-center justify-between gap-3 animate-pulse">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="h-9 w-9 rounded-full bg-surface-muted shrink-0" />
+            <div className="space-y-1.5">
+              <div className="h-3 w-28 rounded-full bg-surface-muted" />
+              <div className="h-2.5 w-20 rounded-full bg-surface-muted/70" />
+            </div>
+          </div>
+          <div className="h-6 w-12 rounded-full bg-surface-muted shrink-0" />
+        </div>
+      );
+    }
+
     return (
       <div className="space-y-2">
         <div

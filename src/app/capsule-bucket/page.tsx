@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
-import { AppShell } from "@/components/shared/AppShell";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import {
@@ -21,11 +20,14 @@ import {
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { playSound } from "@/lib/sound";
+import { getCached, setCached, bucketCacheKey } from "@/lib/appCache";
 
 export default function WishlistPage() {
   const { couple } = useAuth();
 
-  const [bucketItems, setBucketItems] = useState<BucketListItem[]>([]);
+  const [bucketItems, setBucketItems] = useState<BucketListItem[]>(() =>
+    couple?.id ? (getCached<BucketListItem[]>(bucketCacheKey(couple.id)) ?? []) : []
+  );
   const [newBucketText, setNewBucketText] = useState("");
   const [isAddingBucket, setIsAddingBucket] = useState(false);
   const toast = useToast();
@@ -35,6 +37,7 @@ export default function WishlistPage() {
     try {
       const bItems = await getBucketList(couple.id);
       setBucketItems(bItems);
+      setCached(bucketCacheKey(couple.id), bItems);
     } catch (err) {
       console.error(err);
     }
@@ -54,7 +57,11 @@ export default function WishlistPage() {
     setIsAddingBucket(true);
     try {
       const item = await addBucketItem(couple.id, newBucketText);
-      setBucketItems((prev) => [item, ...prev]);
+      setBucketItems((prev) => {
+        const next = [item, ...prev];
+        setCached(bucketCacheKey(couple.id), next);
+        return next;
+      });
       setNewBucketText("");
     } catch {
       toast.error("Gagal menambahkan wishlist.");
@@ -67,9 +74,13 @@ export default function WishlistPage() {
     const nextStatus = !item.is_completed;
     try {
       await toggleBucketItem(item.id, nextStatus);
-      setBucketItems((prev) =>
-        prev.map((b) => (b.id === item.id ? { ...b, is_completed: nextStatus } : b))
-      );
+      setBucketItems((prev) => {
+        const next = prev.map((b) =>
+          b.id === item.id ? { ...b, is_completed: nextStatus } : b
+        );
+        if (couple?.id) setCached(bucketCacheKey(couple.id), next);
+        return next;
+      });
       if (nextStatus) {
         playSound("success");
         confetti({
@@ -88,7 +99,11 @@ export default function WishlistPage() {
   const handleDeleteBucket = async (id: string) => {
     try {
       await deleteBucketItem(id);
-      setBucketItems((prev) => prev.filter((b) => b.id !== id));
+      setBucketItems((prev) => {
+        const next = prev.filter((b) => b.id !== id);
+        if (couple?.id) setCached(bucketCacheKey(couple.id), next);
+        return next;
+      });
     } catch {
       toast.error("Gagal menghapus.");
     }
@@ -97,7 +112,6 @@ export default function WishlistPage() {
   const completedCount = bucketItems.filter((b) => b.is_completed).length;
 
   return (
-    <AppShell>
       <div className="space-y-4 max-w-lg mx-auto pb-8">
         {/* Header */}
         <div className="flex items-center gap-2 px-1">
@@ -203,6 +217,5 @@ export default function WishlistPage() {
           </div>
         </div>
       </div>
-    </AppShell>
   );
 }

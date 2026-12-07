@@ -24,7 +24,19 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     }
   }, [pathname]);
 
-  const isAuthRoute = pathname === "/login" || pathname === "/register";
+  const isBypassRoute =
+    pathname === "/login" || pathname === "/register" || pathname === "/offline";
+
+  useEffect(() => {
+    if (!loading && !user && !isBypassRoute) {
+      router.replace("/login");
+    }
+  }, [loading, user, isBypassRoute, router]);
+
+  // If on auth or offline route, render children directly without shell
+  if (isBypassRoute) {
+    return <>{children}</>;
+  }
 
   if (loading) {
     return (
@@ -34,19 +46,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     );
   }
 
-  // If not logged in and not on auth page, redirect to login
-  if (!user && !isAuthRoute) {
-    router.replace("/login");
+  // If not logged in, wait for effect redirect to /login
+  if (!user) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <Spinner size="md" label="Mengarahkan ke halaman masuk..." />
       </div>
     );
-  }
-
-  // If on auth route, render children directly without shell
-  if (isAuthRoute) {
-    return <>{children}</>;
   }
 
   // If locked, render the Passcode Lock screen

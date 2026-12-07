@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
-import { AppShell } from "@/components/shared/AppShell";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import {
@@ -26,10 +25,20 @@ import {
   Eye,
   Edit3,
 } from "lucide-react";
+import {
+  getCached,
+  setCached,
+  hasCached,
+  notesCacheKey,
+  NotesCacheData,
+} from "@/lib/appCache";
 
 export default function NotesPage() {
   const { couple, profile, partnerDisplayName } = useAuth();
   const toast = useToast();
+  const initialNotes = couple?.id
+    ? getCached<NotesCacheData>(notesCacheKey(couple.id, profile?.id))
+    : undefined;
 
   // Main Tab: "notepad" (Catatan Bebas) vs "expectations" (Sikap & Harapan)
   const [mainTab, setMainTab] = useState<"notepad" | "expectations">("notepad");
@@ -38,14 +47,16 @@ export default function NotesPage() {
   const [expectationTab, setExpectationTab] = useState<"partner" | "me">("partner");
 
   // Notepad State
-  const [notepadContent, setNotepadContent] = useState("");
+  const [notepadContent, setNotepadContent] = useState(initialNotes?.notepadContent ?? "");
   const [isSavingNote, setIsSavingNote] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [lastSavedTime, setLastSavedTime] = useState<string | null>(null);
 
   // Expectations State (Model 1)
-  const [preferences, setPreferences] = useState<CouplePreference[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [preferences, setPreferences] = useState<CouplePreference[]>(initialNotes?.preferences ?? []);
+  const [isLoading, setIsLoading] = useState(
+    Boolean(couple?.id && !hasCached(notesCacheKey(couple.id, profile?.id)))
+  );
 
   // Inputs for "Dari Aku"
   const [likeInput, setLikeInput] = useState("");
@@ -58,8 +69,11 @@ export default function NotesPage() {
 
   const loadData = useCallback(async () => {
     if (!couple?.id) return;
-    try {
+    const key = notesCacheKey(couple.id, profile?.id);
+    if (!hasCached(key)) {
       setIsLoading(true);
+    }
+    try {
       const [prefsData, noteText] = await Promise.all([
         getPreferences(couple.id),
         getPartnerNote(couple.id, profile?.id),
@@ -67,6 +81,10 @@ export default function NotesPage() {
       setPreferences(prefsData);
       setNotepadContent(noteText);
       setHasUnsavedChanges(false);
+      setCached<NotesCacheData>(key, {
+        preferences: prefsData,
+        notepadContent: noteText,
+      });
     } catch (err: any) {
       toast.error(err?.message || "Gagal memuat catatan");
     } finally {
@@ -82,11 +100,21 @@ export default function NotesPage() {
     if (!couple?.id) return;
     const coupleId = couple.id;
     const refreshPrefs = () => {
-      getPreferences(coupleId).then(setPreferences).catch(() => {});
+      getPreferences(coupleId)
+        .then((prefsData) => {
+          setPreferences(prefsData);
+          const key = notesCacheKey(coupleId, profile?.id);
+          const prev = getCached<NotesCacheData>(key);
+          setCached<NotesCacheData>(key, {
+            preferences: prefsData,
+            notepadContent: prev?.notepadContent ?? "",
+          });
+        })
+        .catch(() => {});
     };
     window.addEventListener("kala_notes_updated", refreshPrefs);
     return () => window.removeEventListener("kala_notes_updated", refreshPrefs);
-  }, [couple?.id]);
+  }, [couple?.id, profile?.id]);
 
   // Handle Notepad Change with Debounced Auto-save
   const handleNotepadChange = (newVal: string) => {
@@ -102,6 +130,12 @@ export default function NotesPage() {
       try {
         setIsSavingNote(true);
         await savePartnerNote(couple.id, newVal, profile?.id);
+        const key = notesCacheKey(couple.id, profile?.id);
+        const prev = getCached<NotesCacheData>(key);
+        setCached<NotesCacheData>(key, {
+          preferences: prev?.preferences ?? [],
+          notepadContent: newVal,
+        });
         setHasUnsavedChanges(false);
         setLastSavedTime(
           new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
@@ -120,6 +154,12 @@ export default function NotesPage() {
       setIsSavingNote(true);
       if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
       await savePartnerNote(couple.id, notepadContent, profile?.id);
+      const key = notesCacheKey(couple.id, profile?.id);
+      const prev = getCached<NotesCacheData>(key);
+      setCached<NotesCacheData>(key, {
+        preferences: prev?.preferences ?? [],
+        notepadContent,
+      });
       setHasUnsavedChanges(false);
       setLastSavedTime(
         new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
@@ -156,7 +196,16 @@ export default function NotesPage() {
 
     try {
       const newPref = await addPreference(couple.id, type, text, "partner", profile?.id);
-      setPreferences((prev) => [newPref, ...prev]);
+      setPreferences((prev) => {
+        const next = [newPref, ...prev];
+        const key = notesCacheKey(couple.id, profile?.id);
+        const cached = getCached<NotesCacheData>(key);
+        setCached<NotesCacheData>(key, {
+          preferences: next,
+          notepadContent: cached?.notepadContent ?? notepadContent,
+        });
+        return next;
+      });
       if (type === "like") setLikeInput("");
       else setDislikeInput("");
     } catch (err: any) {
@@ -170,7 +219,18 @@ export default function NotesPage() {
   const handleDeleteExpectation = async (id: string) => {
     try {
       await deletePreference(id);
-      setPreferences((prev) => prev.filter((p) => p.id !== id));
+      setPreferences((prev) => {
+        const next = prev.filter((p) => p.id !== id);
+        if (couple?.id) {
+          const key = notesCacheKey(couple.id, profile?.id);
+          const cached = getCached<NotesCacheData>(key);
+          setCached<NotesCacheData>(key, {
+            preferences: next,
+            notepadContent: cached?.notepadContent ?? notepadContent,
+          });
+        }
+        return next;
+      });
     } catch (err: any) {
       toast.error(err?.message || "Gagal menghapus catatan");
     }
@@ -179,7 +239,6 @@ export default function NotesPage() {
   const partnerName = partnerDisplayName || "Pasangan";
 
   return (
-    <AppShell>
       <div className="space-y-4 max-w-lg mx-auto pb-10">
         {/* Header */}
         <div className="flex items-center gap-2 px-1">
@@ -548,6 +607,5 @@ export default function NotesPage() {
           </div>
         )}
       </div>
-    </AppShell>
   );
 }

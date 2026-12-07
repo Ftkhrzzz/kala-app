@@ -3,9 +3,15 @@
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
-import { AppShell } from "@/components/shared/AppShell";
 import { getActiveSession } from "@/services/cooldown";
 import { CoolDownSession } from "@/types/database";
+import {
+  getCached,
+  cooldownCacheKey,
+  homeCacheKey,
+  CoolDownCacheData,
+  HomeCacheData,
+} from "@/lib/appCache";
 import {
   Compass,
   Sparkles,
@@ -16,7 +22,14 @@ import {
 
 export default function FeaturesPage() {
   const { couple } = useAuth();
-  const [activeSession, setActiveSession] = useState<CoolDownSession | null>(null);
+  const [activeSession, setActiveSession] = useState<CoolDownSession | null>(() => {
+    if (!couple?.id) return null;
+    return (
+      getCached<CoolDownCacheData>(cooldownCacheKey(couple.id))?.activeSession ??
+      getCached<HomeCacheData>(homeCacheKey(couple.id))?.activeSession ??
+      null
+    );
+  });
 
   const loadData = useCallback(async () => {
     if (!couple?.id) return;
@@ -30,10 +43,11 @@ export default function FeaturesPage() {
 
   useEffect(() => {
     loadData();
+    window.addEventListener("kala_cooldown_updated", loadData);
+    return () => window.removeEventListener("kala_cooldown_updated", loadData);
   }, [loadData]);
 
   return (
-    <AppShell>
       <div className="space-y-4 max-w-lg mx-auto pb-4">
         {/* Header - Simple & Clean */}
         <div className="px-1">
@@ -120,6 +134,5 @@ export default function FeaturesPage() {
           </Link>
         </div>
       </div>
-    </AppShell>
   );
 }

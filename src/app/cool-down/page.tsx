@@ -3,11 +3,18 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
-import { AppShell } from "@/components/shared/AppShell";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
+import {
+  getCached,
+  setCached,
+  cooldownCacheKey,
+  homeCacheKey,
+  CoolDownCacheData,
+  HomeCacheData,
+} from "@/lib/appCache";
 import {
   getActiveSession,
   startCoolDownSession,
@@ -132,18 +139,29 @@ const EditableTextarea = ({
 
 export default function CoolDownPage() {
   const { couple, partner, profile, partnerDisplayName } = useAuth();
+  const initialCoolDown = couple?.id
+    ? getCached<CoolDownCacheData>(cooldownCacheKey(couple.id))
+    : undefined;
+  const initialSession = initialCoolDown?.activeSession ?? null;
+  const initialStructured = initialSession
+    ? parseCoolDownData(initialSession.shared_notes)
+    : {
+        perspectives: {},
+        acknowledgments: {},
+        solutions: {},
+        compromises: {},
+        signatures: {},
+      };
+  const initialP = profile?.id ? initialStructured.perspectives[profile.id]?.feelings || "" : "";
+  const initialA = profile?.id ? initialStructured.acknowledgments?.[profile.id]?.text || "" : "";
+  const initialS = profile?.id ? initialStructured.solutions[profile.id]?.text || "" : "";
+  const initialC = profile?.id ? initialStructured.compromises?.[profile.id]?.text || "" : "";
 
-  const [activeSession, setActiveSession] = useState<CoolDownSession | null>(null);
-  const [structuredData, setStructuredData] = useState<StructuredCoolDownData>({
-    perspectives: {},
-    acknowledgments: {},
-    solutions: {},
-    compromises: {},
-    signatures: {},
-  });
-  const [logs, setLogs] = useState<ReconciliationLog[]>([]);
-  const [pledges, setPledges] = useState<CouplePledge[]>([]);
-  const [invoices, setInvoices] = useState<PledgeInvoice[]>([]);
+  const [activeSession, setActiveSession] = useState<CoolDownSession | null>(initialSession);
+  const [structuredData, setStructuredData] = useState<StructuredCoolDownData>(initialStructured);
+  const [logs, setLogs] = useState<ReconciliationLog[]>(initialCoolDown?.logs ?? []);
+  const [pledges, setPledges] = useState<CouplePledge[]>(initialCoolDown?.pledges ?? []);
+  const [invoices, setInvoices] = useState<PledgeInvoice[]>(initialCoolDown?.invoices ?? []);
   const [mainTab, setMainTab] = useState<MainTab>("room");
   const [currentStep, setCurrentStep] = useState<Step>(1);
 
@@ -153,23 +171,23 @@ export default function CoolDownPage() {
   const [isStarting, setIsStarting] = useState(false);
 
   // Step 1 — Curhat
-  const [myFeelings, setMyFeelings] = useState("");
-  const [isEditingFeelings, setIsEditingFeelings] = useState(true);
+  const [myFeelings, setMyFeelings] = useState(initialP);
+  const [isEditingFeelings, setIsEditingFeelings] = useState(!initialP);
   const [isSavingFeelings, setIsSavingFeelings] = useState(false);
 
   // Step 2 — Dengarkan
-  const [myAck, setMyAck] = useState("");
-  const [isEditingAck, setIsEditingAck] = useState(true);
+  const [myAck, setMyAck] = useState(initialA);
+  const [isEditingAck, setIsEditingAck] = useState(!initialA);
   const [isSavingAck, setIsSavingAck] = useState(false);
 
   // Step 3 — Solusi
-  const [mySolution, setMySolution] = useState("");
-  const [isEditingSolution, setIsEditingSolution] = useState(true);
+  const [mySolution, setMySolution] = useState(initialS);
+  const [isEditingSolution, setIsEditingSolution] = useState(!initialS);
   const [isSavingSolution, setIsSavingSolution] = useState(false);
 
   // Step 4 — Sepakat / Kompromi
   const [showCompromiseForm, setShowCompromiseForm] = useState(false);
-  const [myCompromise, setMyCompromise] = useState("");
+  const [myCompromise, setMyCompromise] = useState(initialC);
   const [isSavingCompromise, setIsSavingCompromise] = useState(false);
   const [isResolving, setIsResolving] = useState(false);
 
@@ -210,7 +228,7 @@ export default function CoolDownPage() {
   const toast = useToast();
 
   // Refs to prevent realtime reload from overwriting active typing drafts
-  const loadedSessionIdRef = useRef<string | null>(null);
+  const loadedSessionIdRef = useRef<string | null>(initialSession?.id ?? null);
   const isEditingFeelingsRef = useRef(isEditingFeelings);
   const isEditingAckRef = useRef(isEditingAck);
   const isEditingSolutionRef = useRef(isEditingSolution);
@@ -276,6 +294,18 @@ export default function CoolDownPage() {
       setLogs(pastLogs);
       setPledges(pledgeList);
       setInvoices(invoiceList);
+      setCached<CoolDownCacheData>(cooldownCacheKey(couple.id), {
+        activeSession: session,
+        logs: pastLogs,
+        pledges: pledgeList,
+        invoices: invoiceList,
+      });
+      const prevHome = getCached<HomeCacheData>(homeCacheKey(couple.id));
+      setCached<HomeCacheData>(homeCacheKey(couple.id), {
+        activeHug: prevHome?.activeHug ?? null,
+        activeSession: session,
+        invoices: invoiceList,
+      });
     } catch (err) {
       console.error(err);
     }
@@ -694,7 +724,6 @@ export default function CoolDownPage() {
   const stepLabels = ["Curhat", "Dengarkan", "Solusi", "Sepakat"];
 
   return (
-    <AppShell>
       <div className="space-y-4 max-w-xl mx-auto pb-8">
 
         {/* Header + Back + Cancel */}
@@ -1511,6 +1540,5 @@ export default function CoolDownPage() {
         </Modal>
 
       </div>
-    </AppShell>
   );
 }

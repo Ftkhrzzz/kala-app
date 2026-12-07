@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
-import { AppShell } from "@/components/shared/AppShell";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -622,7 +621,6 @@ export default function SettingsPage() {
   };
 
   return (
-    <AppShell>
       <div className="max-w-xl mx-auto space-y-4 pb-8">
         {/* Header */}
         <div className="flex items-center justify-between px-1">
@@ -1147,6 +1145,5 @@ export default function SettingsPage() {
           isSaving={isUploadingAvatar}
         />
       </div>
-    </AppShell>
   );
 }
