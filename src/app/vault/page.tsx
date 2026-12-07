@@ -181,7 +181,7 @@ export default function VaultPage() {
       setIsSelectMode(false);
       setSelectedItemIds([]);
       if (showToast) {
-        toast.success("Hidden Vault dikunci kembali.");
+        // Silent lock; UI immediately returns to locked state
       }
     },
     [toast]
@@ -284,7 +284,6 @@ export default function VaultPage() {
         setHiddenPasswordInput("");
         setFailedUnlockAttempts(0);
         setUnlockCooldownUntil(0);
-        toast.success("Hidden Vault dibuka.");
         if (couple?.id) {
           await loadHiddenItemsWithUrls(couple.id);
         }
@@ -429,7 +428,6 @@ export default function VaultPage() {
       if (viewingItem && viewingItem.id === item.id) {
         setViewingItem({ ...viewingItem, is_highlight: nextState });
       }
-      toast.success(nextState ? "Ditambahkan ke Favorit ❤️" : "Dihapus dari Favorit");
     } catch {
       toast.error("Gagal mengubah sorotan");
     }

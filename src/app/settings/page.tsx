@@ -34,8 +34,18 @@ import {
   ShieldCheck,
   Sliders,
   ChevronDown,
+  Bell,
+  BellOff,
+  Send,
 } from "lucide-react";
 import { ThemeCustomizationCard } from "@/components/feature/settings/ThemeCustomizationCard";
+import {
+  getPushStatus,
+  subscribeToPush,
+  unsubscribeFromPush,
+  sendTestPushToSelf,
+  PushStatus,
+} from "@/services/push";
 import confetti from "canvas-confetti";
 
 const CANVAS_SIZE = 300;
@@ -327,8 +337,13 @@ export default function SettingsPage() {
   const [textKey, setTextKey] = useState("");
   const [isUpdatingSecurity, setIsUpdatingSecurity] = useState(false);
 
+  // Push Notification State
+  const [pushStatus, setPushStatus] = useState<PushStatus>("unsubscribed");
+  const [isTogglingPush, setIsTogglingPush] = useState(false);
+  const [isSendingTestPush, setIsSendingTestPush] = useState(false);
+
   // Accordion Menu State (Grouped / Dibungkus menu)
-  type SettingsMenu = "profile" | "partner" | "theme" | "security" | "account" | null;
+  type SettingsMenu = "profile" | "partner" | "theme" | "notifications" | "security" | "account" | null;
   const [activeMenu, setActiveMenu] = useState<SettingsMenu>(null);
 
   const toggleMenu = (menu: SettingsMenu) => {
@@ -353,6 +368,48 @@ export default function SettingsPage() {
       setPartnerNicknameInput(currentNickname);
     }
   }, [couple, profile]);
+
+  useEffect(() => {
+    getPushStatus().then(setPushStatus).catch(() => {});
+  }, []);
+
+  const handleTogglePush = async () => {
+    setIsTogglingPush(true);
+    try {
+      if (pushStatus === "subscribed") {
+        await unsubscribeFromPush();
+        setPushStatus("unsubscribed");
+        toast.success("Notifikasi HP dimatikan untuk perangkat ini.");
+      } else {
+        await subscribeToPush();
+        const status = await getPushStatus();
+        setPushStatus(status);
+        toast.success("Notifikasi HP aktif!");
+      }
+    } catch (err: unknown) {
+      const status = await getPushStatus();
+      setPushStatus(status);
+      toast.error(err instanceof Error ? err.message : "Gagal mengatur notifikasi HP");
+    } finally {
+      setIsTogglingPush(false);
+    }
+  };
+
+  const handleTestPush = async () => {
+    setIsSendingTestPush(true);
+    try {
+      const res = await sendTestPushToSelf();
+      if (res.sent > 0) {
+        toast.success("Tes notifikasi dikirim ke perangkat ini!");
+      } else {
+        toast.error("Belum ada langganan notifikasi yang aktif atau server belum dikonfigurasi.");
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal mengirim tes notifikasi");
+    } finally {
+      setIsSendingTestPush(false);
+    }
+  };
 
   const handleCopyCode = () => {
     if (profile?.invite_code) {
@@ -840,7 +897,124 @@ export default function SettingsPage() {
             )}
           </div>
 
-          {/* 4. Keamanan & Privasi */}
+          {/* 4. Notifikasi HP */}
+          <div className="rounded-3xl border border-border/80 bg-surface shadow-2xs overflow-hidden transition-all">
+            <button
+              type="button"
+              onClick={() => toggleMenu("notifications")}
+              className="w-full p-4 flex items-center justify-between text-left hover:bg-surface-muted/30 transition-colors cursor-pointer select-none"
+            >
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="h-10 w-10 rounded-2xl bg-amber-500/10 text-amber-500 border border-amber-500/20 flex items-center justify-center shrink-0">
+                  <Bell className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-sm font-bold text-appText truncate">Notifikasi HP</h3>
+                    <span
+                      className={`text-[9px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
+                        pushStatus === "subscribed"
+                          ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25"
+                          : pushStatus === "denied"
+                          ? "bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/25"
+                          : "bg-surface-muted text-appText-light border border-border/60"
+                      }`}
+                    >
+                      {pushStatus === "subscribed"
+                        ? "Aktif"
+                        : pushStatus === "denied"
+                        ? "Diblokir"
+                        : pushStatus === "unsupported"
+                        ? "Tidak Didukung"
+                        : pushStatus === "unconfigured"
+                        ? "Belum Disetel"
+                        : "Nonaktif"}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-appText-light truncate">
+                    Pelukan, Heart Battery, Deep Talk, &amp; Tagihan Denda
+                  </p>
+                </div>
+              </div>
+              <ChevronDown
+                className={cn(
+                  "h-4 w-4 text-appText-light transition-transform duration-200 shrink-0 ml-2",
+                  activeMenu === "notifications" && "rotate-180 text-primary"
+                )}
+              />
+            </button>
+
+            {activeMenu === "notifications" && (
+              <div className="px-4 pb-4 pt-2 border-t border-border/50 space-y-3 animate-in fade-in duration-200">
+                <p className="text-xs text-appText-light leading-relaxed pt-1">
+                  Kirim notifikasi ke layar HP saat aplikasi ditutup khusus untuk kabar penting:
+                  pelukan darurat, Heart Battery rendah / balasan perhatian, cerita baru, Deep Talk, serta janji &amp; tagihan denda.
+                </p>
+
+                {pushStatus === "denied" && (
+                  <p className="text-[11px] text-status-error bg-rose-500/10 border border-rose-500/25 rounded-xl p-2.5">
+                    Izin notifikasi diblokir di browser/HP. Aktifkan izin notifikasi di pengaturan browser atau Pengaturan HP untuk situs ini.
+                  </p>
+                )}
+
+                {pushStatus === "unconfigured" && (
+                  <p className="text-[11px] text-amber-700 dark:text-amber-400 bg-amber-500/10 border border-amber-500/25 rounded-xl p-2.5">
+                    VAPID key notifikasi belum dipasang di Vercel Environment Variables.
+                  </p>
+                )}
+
+                {pushStatus === "unsupported" && (
+                  <p className="text-[11px] text-appText-light bg-surface-muted/70 border border-border/60 rounded-xl p-2.5">
+                    Perangkat/browser ini belum mendukung Web Push. Di iPhone (iOS 16.4+), pasang dulu Kala ke Home Screen lalu buka dari ikonnya.
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={pushStatus === "subscribed" ? "secondary" : "primary"}
+                    onClick={handleTogglePush}
+                    isLoading={isTogglingPush}
+                    disabled={pushStatus === "unsupported" || pushStatus === "unconfigured"}
+                    className="flex-1 text-xs gap-1.5"
+                  >
+                    {pushStatus === "subscribed" ? (
+                      <>
+                        <BellOff className="h-3.5 w-3.5" />
+                        <span>Matikan Notifikasi</span>
+                      </>
+                    ) : (
+                      <>
+                        <Bell className="h-3.5 w-3.5" />
+                        <span>Aktifkan Notifikasi HP</span>
+                      </>
+                    )}
+                  </Button>
+
+                  {pushStatus === "subscribed" && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={handleTestPush}
+                      isLoading={isSendingTestPush}
+                      className="text-xs gap-1.5 shrink-0"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      <span>Tes</span>
+                    </Button>
+                  )}
+                </div>
+
+                <p className="text-[10px] text-appText-light leading-relaxed">
+                  Khusus iPhone (iOS 16.4+), pastikan Kala dibuka dari ikon Home Screen agar notifikasi HP muncul.
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* 5. Keamanan & Privasi */}
           <div className="rounded-3xl border border-border/80 bg-surface shadow-2xs overflow-hidden transition-all">
             <button
               type="button"

@@ -11,6 +11,7 @@ import {
   reactToPartnerThread,
   completePartnerThread,
 } from "@/services/mood";
+import { notifyPartnerPush } from "@/services/push";
 import { getHeartBatteryStatus } from "@/lib/constants";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -107,6 +108,13 @@ export const MoodMeter: React.FC = () => {
       setThread(updated);
       setSelectedReactionEmoji(null);
       setReactionReplyText("");
+      const myName = profile?.username || "Pasanganmu";
+      notifyPartnerPush({
+        title: "Reaksi Pasangan",
+        body: `${myName} membalas perhatianmu ${selectedReactionEmoji || ""}`.trim(),
+        url: "/",
+        tag: "kala-thread",
+      });
       toast.success(
         selectedReactionEmoji
           ? `Reaksi ${selectedReactionEmoji} terkirim ke ${partnerDisplayName}!`
@@ -140,6 +148,13 @@ export const MoodMeter: React.FC = () => {
       toast.success(
         `Heart Battery kamu bertambah +${amountToBoost}%! (Sekarang ${res.newTankValue}%)`
       );
+      const myName = profile?.username || "Pasanganmu";
+      notifyPartnerPush({
+        title: "Baterai Pulih ✨",
+        body: `Heart Battery ${myName} pulih +${amountToBoost}% berkat kamu!`,
+        url: "/",
+        tag: "kala-thread",
+      });
       await loadData();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Gagal memulihkan baterai";
@@ -169,6 +184,20 @@ export const MoodMeter: React.FC = () => {
       ]);
       setMyLoveTank(savedTank);
       setMyMood(savedMood);
+      if (tankLevel <= 40 || Boolean(noteToSave)) {
+        const myName = profile?.username || "Pasanganmu";
+        notifyPartnerPush({
+          title: "Update Heart Battery",
+          body:
+            tankLevel <= 40
+              ? `Heart Battery ${myName} sedang rendah (${tankLevel}%)${
+                  noteToSave ? `: "${noteToSave}"` : ""
+                }`
+              : `${myName} (${tankLevel}%): "${noteToSave}"`,
+          url: "/",
+          tag: "kala-mood",
+        });
+      }
       toast.success("Heart Battery berhasil disimpan!");
       setIsExpanded(false);
       setIsNoteOpen(false);

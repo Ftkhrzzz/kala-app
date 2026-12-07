@@ -124,7 +124,6 @@ export default function NotesPage() {
       setLastSavedTime(
         new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
       );
-      toast.success("Catatan berhasil disimpan");
     } catch (err: any) {
       toast.error(err?.message || "Gagal menyimpan catatan");
     } finally {
@@ -160,7 +159,6 @@ export default function NotesPage() {
       setPreferences((prev) => [newPref, ...prev]);
       if (type === "like") setLikeInput("");
       else setDislikeInput("");
-      toast.success("Berhasil ditambahkan");
     } catch (err: any) {
       toast.error(err?.message || "Gagal menambah catatan");
     } finally {
@@ -173,7 +171,6 @@ export default function NotesPage() {
     try {
       await deletePreference(id);
       setPreferences((prev) => prev.filter((p) => p.id !== id));
-      toast.success("Catatan dihapus");
     } catch (err: any) {
       toast.error(err?.message || "Gagal menghapus catatan");
     }

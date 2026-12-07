@@ -25,7 +25,6 @@ export const PasscodeLock: React.FC<{ onSuccess?: () => void }> = ({ onSuccess }
       setIsVerifying(false);
 
       if (success) {
-        toast.success("Akses terbuka");
         onSuccess?.();
       } else {
         setIsShaking(true);
@@ -79,7 +78,6 @@ export const PasscodeLock: React.FC<{ onSuccess?: () => void }> = ({ onSuccess }
     setIsVerifying(false);
 
     if (success) {
-      toast.success("Akses terbuka dengan Kunci Teks");
       onSuccess?.();
     } else {
       toast.error("Kunci Teks tidak cocok.");

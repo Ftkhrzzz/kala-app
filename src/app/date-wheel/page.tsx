@@ -266,7 +266,6 @@ export default function DateWheelPage() {
       const opt = await addDateWheelOption(couple.id, newOptionText);
       setOptions((prev) => [...prev, opt]);
       setNewOptionText("");
-      toast.success("Ide ditambahkan!");
     } catch {
       toast.error("Gagal menambahkan ide.");
     } finally {
@@ -289,7 +288,6 @@ export default function DateWheelPage() {
     try {
       await deleteDateWheelOption(id);
       setOptions((prev) => prev.filter((o) => o.id !== id));
-      toast.success("Ide dihapus.");
     } catch {
       toast.error("Gagal menghapus.");
     }

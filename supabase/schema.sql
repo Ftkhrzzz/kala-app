@@ -800,6 +800,49 @@ TO authenticated
 USING (auth.uid() = user_id)
 WITH CHECK (auth.uid() = user_id);
 
+-- 19. PUSH SUBSCRIPTIONS TABLE (Notifikasi HP / Web Push)
+CREATE TABLE IF NOT EXISTS public.push_subscriptions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    couple_id UUID REFERENCES public.couples(id) ON DELETE CASCADE,
+    endpoint TEXT NOT NULL UNIQUE,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    user_agent TEXT,
+    created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+ALTER TABLE public.push_subscriptions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Push subscriptions viewable by owner or couple member" ON public.push_subscriptions;
+CREATE POLICY "Push subscriptions viewable by owner or couple member"
+ON public.push_subscriptions FOR SELECT
+TO authenticated
+USING (
+    user_id = auth.uid() OR
+    (couple_id IS NOT NULL AND public.is_couple_member(couple_id))
+);
+
+DROP POLICY IF EXISTS "Push subscriptions insertable by owner" ON public.push_subscriptions;
+CREATE POLICY "Push subscriptions insertable by owner"
+ON public.push_subscriptions FOR INSERT
+TO authenticated
+WITH CHECK (user_id = auth.uid());
+
+DROP POLICY IF EXISTS "Push subscriptions updatable by owner" ON public.push_subscriptions;
+CREATE POLICY "Push subscriptions updatable by owner"
+ON public.push_subscriptions FOR UPDATE
+TO authenticated
+USING (user_id = auth.uid())
+WITH CHECK (user_id = auth.uid());
+
+DROP POLICY IF EXISTS "Push subscriptions deletable by owner" ON public.push_subscriptions;
+CREATE POLICY "Push subscriptions deletable by owner"
+ON public.push_subscriptions FOR DELETE
+TO authenticated
+USING (user_id = auth.uid());
+
 -- ==============================================================================
 -- TABLE, SEQUENCE, & FUNCTION GRANTS FOR SUPABASE ROLES (wajib agar tidak permission denied)
 -- ==============================================================================

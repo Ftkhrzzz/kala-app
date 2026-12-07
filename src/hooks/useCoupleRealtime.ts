@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
+import { useToast } from "@/components/ui/Toast";
 
 const TABLE_EVENT_MAP: Record<string, string> = {
   mood_entries: "kala_thread_updated",
@@ -26,7 +28,17 @@ const TABLE_EVENT_MAP: Record<string, string> = {
 const ALL_REFRESH_EVENTS = Array.from(new Set(Object.values(TABLE_EVENT_MAP)));
 
 export function useCoupleRealtime() {
-  const { user, couple, refreshUserData } = useAuth();
+  const { user, couple, partnerDisplayName, refreshUserData } = useAuth();
+  const pathname = usePathname();
+  const toast = useToast();
+
+  const pathnameRef = useRef(pathname);
+  const partnerNameRef = useRef(partnerDisplayName || "Pasangan");
+  const toastRef = useRef(toast);
+
+  pathnameRef.current = pathname;
+  partnerNameRef.current = partnerDisplayName || "Pasangan";
+  toastRef.current = toast;
 
   useEffect(() => {
     if (!user?.id) return;
@@ -38,8 +50,91 @@ export function useCoupleRealtime() {
       channel.on(
         "postgres_changes",
         { event: "*", schema: "public", table },
-        () => {
+        (payload) => {
           window.dispatchEvent(new CustomEvent(eventName));
+
+          // Tampilkan notifikasi dalam aplikasi hanya untuk event penting dari pasangan
+          const row = (payload.new || {}) as Record<string, unknown>;
+          const name = partnerNameRef.current;
+          const currentPath = pathnameRef.current;
+
+          if (
+            table === "hug_requests" &&
+            payload.eventType === "INSERT" &&
+            row.requester_id &&
+            row.requester_id !== user.id
+          ) {
+            if (typeof window !== "undefined" && "vibrate" in navigator) {
+              navigator.vibrate([150, 70, 150]);
+            }
+            if (currentPath !== "/") {
+              toastRef.current.notify(`${name} butuh pelukan hangat 🤍`, {
+                href: "/",
+                type: "info",
+              });
+            }
+          } else if (
+            table === "hug_requests" &&
+            payload.eventType === "UPDATE" &&
+            row.status === "acknowledged" &&
+            row.requester_id === user.id &&
+            currentPath !== "/"
+          ) {
+            toastRef.current.notify(`${name} memelukmu balik 🫂❤️`, {
+              href: "/",
+              type: "success",
+            });
+          } else if (
+            table === "cool_down_sessions" &&
+            payload.eventType === "INSERT" &&
+            row.started_by_id &&
+            row.started_by_id !== user.id &&
+            !currentPath.startsWith("/cool-down")
+          ) {
+            toastRef.current.notify(`${name} mengajakmu Deep Talk 💬`, {
+              href: "/cool-down",
+              type: "info",
+            });
+          } else if (
+            table === "pledge_invoices" &&
+            payload.eventType === "INSERT" &&
+            row.target_user_id === user.id
+          ) {
+            toastRef.current.notify(`Tagihan denda baru dari ${name}`, {
+              href: "/cool-down?tab=pledges",
+              type: "warning",
+            });
+          } else if (
+            table === "pledge_invoices" &&
+            payload.eventType === "UPDATE" &&
+            row.status === "claimed" &&
+            row.issuer_id === user.id
+          ) {
+            toastRef.current.notify(`${name} mengklaim sudah membayar denda`, {
+              href: "/cool-down?tab=pledges",
+              type: "info",
+            });
+          } else if (
+            table === "partner_threads" &&
+            payload.eventType === "INSERT" &&
+            row.receiver_id === user.id &&
+            currentPath !== "/"
+          ) {
+            toastRef.current.notify(`Balasan perhatian baru dari ${name} 💌`, {
+              href: "/",
+              type: "info",
+            });
+          } else if (
+            table === "couple_stories" &&
+            payload.eventType === "INSERT" &&
+            row.user_id &&
+            row.user_id !== user.id
+          ) {
+            toastRef.current.notify(`${name} membagikan cerita baru ✨`, {
+              href: "/",
+              type: "info",
+            });
+          }
         }
       );
     });

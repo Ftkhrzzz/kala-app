@@ -29,6 +29,7 @@ import {
   claimInvoicePaid,
   confirmInvoicePaid,
 } from "@/services/pledges";
+import { notifyPartnerPush } from "@/services/push";
 import {
   CoolDownSession,
   ReconciliationLog,
@@ -302,7 +303,15 @@ export default function CoolDownPage() {
       setMyCompromise(""); setShowCompromiseForm(false);
       setCurrentStep(1);
       setStartModalOpen(false);
+      const topicForPush = issueTopic.trim() || "Diskusi Bersama";
       setIssueTopic("");
+      const myName = profile?.username || "Pasanganmu";
+      notifyPartnerPush({
+        title: "Ajakan Deep Talk 💬",
+        body: `${myName} mengajakmu Deep Talk: "${topicForPush}"`,
+        url: "/cool-down",
+        tag: "kala-cooldown",
+      });
       toast.success("Deep Talk dibuka. Ambil napas, lalu mulai.");
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Gagal memulai sesi");
@@ -325,7 +334,6 @@ export default function CoolDownPage() {
       }));
       setStructuredData(updated);
       setIsEditingFeelings(false);
-      toast.success("Tersimpan.");
     } catch { toast.error("Gagal menyimpan."); }
     finally { setIsSavingFeelings(false); }
   };
@@ -344,7 +352,6 @@ export default function CoolDownPage() {
       }));
       setStructuredData(updated);
       setIsEditingAck(false);
-      toast.success("Tersimpan.");
     } catch { toast.error("Gagal menyimpan."); }
     finally { setIsSavingAck(false); }
   };
@@ -363,7 +370,6 @@ export default function CoolDownPage() {
       }));
       setStructuredData(updated);
       setIsEditingSolution(false);
-      toast.success("Tersimpan.");
     } catch { toast.error("Gagal menyimpan."); }
     finally { setIsSavingSolution(false); }
   };
@@ -385,7 +391,16 @@ export default function CoolDownPage() {
         },
       }));
       setStructuredData(updated);
-      if (targetId === profile?.id) setShowCompromiseForm(false);
+      if (targetId === profile?.id) {
+        setShowCompromiseForm(false);
+        const myName = profile?.username || "Pasanganmu";
+        notifyPartnerPush({
+          title: "Deep Talk",
+          body: `${myName} sudah menyetujui kesepakatan Deep Talk`,
+          url: "/cool-down",
+          tag: "kala-cooldown",
+        });
+      }
       const myId = profile?.id;
       const pId = partner?.id;
       const bothSigned = myId && pId && (targetId === myId ? updated.signatures[pId]?.signed : updated.signatures[myId]?.signed);
@@ -416,6 +431,13 @@ export default function CoolDownPage() {
       }));
       setStructuredData(updated);
       setShowCompromiseForm(false);
+      const myName = profile?.username || "Pasanganmu";
+      notifyPartnerPush({
+        title: "Usulan Kompromi",
+        body: `${myName} mengirim usulan kompromi di Deep Talk`,
+        url: "/cool-down",
+        tag: "kala-cooldown",
+      });
       toast.success("Usulan kompromi terkirim ke pasangan.");
     } catch { toast.error("Gagal menyimpan."); }
     finally { setIsSavingCompromise(false); }
@@ -502,6 +524,13 @@ export default function CoolDownPage() {
       );
       setDeletePledgeModalOpen(false);
       setSelectedPledgeToDelete(null);
+      const myName = profile?.username || "Pasanganmu";
+      notifyPartnerPush({
+        title: "Pengajuan Hapus Janji",
+        body: `${myName} mengajukan penghapusan janji bersama`,
+        url: "/cool-down?tab=pledges",
+        tag: "kala-pledge",
+      });
       toast.success(`Pengajuan hapus janji dikirim ke ${partnerDisplayName}.`);
     } catch {
       toast.error("Gagal mengajukan penghapusan.");
@@ -562,6 +591,13 @@ export default function CoolDownPage() {
       setInvoiceModalOpen(false);
       setSelectedPledgeForInvoice(null);
       confetti({ particleCount: 70, spread: 50, origin: { y: 0.6 } });
+      const myName = profile?.username || "Pasanganmu";
+      notifyPartnerPush({
+        title: "Tagihan Denda Janji",
+        body: `${myName} mengirim tagihan denda Rp ${amount.toLocaleString("id-ID")}`,
+        url: "/cool-down?tab=pledges",
+        tag: "kala-pledge",
+      });
       toast.success(`Tagihan denda Rp ${amount.toLocaleString("id-ID")} dikirim ke ${partnerDisplayName}!`);
     } catch {
       toast.error("Gagal mengirim tagihan.");
@@ -588,6 +624,13 @@ export default function CoolDownPage() {
     try {
       if (paymentRole === "debtor") {
         await payInstallment(couple.id, profile.id, amount, true);
+        const myName = profile?.username || "Pasanganmu";
+        notifyPartnerPush({
+          title: "Klaim Bayar Denda",
+          body: `${myName} mengklaim sudah membayar Rp ${amount.toLocaleString("id-ID")}`,
+          url: "/cool-down?tab=pledges",
+          tag: "kala-pledge",
+        });
         toast.success(`Konfirmasi pembayaran Rp ${amount.toLocaleString("id-ID")} terkirim ke ${partnerDisplayName}!`);
       } else {
         await payInstallment(couple.id, partner.id, amount, false);

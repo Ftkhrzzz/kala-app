@@ -310,12 +310,10 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
     if (e) e.preventDefault();
     const trimmed = nameInput.trim() || "Kala";
     setAppName(trimmed);
-    toast.success(`Nama aplikasi diubah menjadi "${trimmed}"`);
   };
 
   const handleSelectThemeColor = (theme: AppThemeColor) => {
     setThemeColor(theme);
-    toast.success(`Tema "${theme.name}" diterapkan`);
   };
 
   const handleCustomColorChange = (hex: string) => {
@@ -551,7 +549,6 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
               type="button"
               onClick={() => {
                 setAppLogo({ type: "preset", value: "heart-handshake" });
-                toast.success("Logo dikembalikan ke bawaan");
               }}
               className="text-[10px] text-appText-light hover:text-status-danger transition-colors cursor-pointer"
             >
@@ -637,7 +634,6 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
                 type="button"
                 onClick={() => {
                   setBgMode("light");
-                  toast.success("Latar kembali ke Mode Terang");
                 }}
                 className="text-[10px] text-appText-light hover:text-status-danger transition-colors cursor-pointer"
               >
@@ -653,7 +649,6 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
             type="button"
             onClick={() => {
               setBgMode("light");
-              toast.success("Mode Terang aktif");
             }}
             className={`py-2.5 px-2 rounded-2xl border flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer text-center ${
               customization.bgMode === "light" || customization.bgMode === "default" || customization.bgMode === "warm" || customization.bgMode === "blush"
@@ -670,7 +665,6 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
             type="button"
             onClick={() => {
               setBgMode("dark");
-              toast.success("Mode Gelap aktif");
             }}
             className={`py-2.5 px-2 rounded-2xl border flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer text-center ${
               customization.bgMode === "dark"
@@ -688,7 +682,6 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
             onClick={() => {
               if (customization.customBgImage) {
                 setBgMode("image");
-                toast.success("Wallpaper foto aktif");
               } else {
                 bgFileInputRef.current?.click();
               }

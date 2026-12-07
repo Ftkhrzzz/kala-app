@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { CheckCircle2, AlertCircle, Info, AlertTriangle } from "lucide-react";
 
@@ -8,12 +9,21 @@ export type ToastType = "success" | "error" | "warning" | "info";
 
 export interface ToastItem {
   id: string;
+  title?: string;
   message: string;
   type: ToastType;
+  href?: string;
+}
+
+interface NotifyOptions {
+  title?: string;
+  href?: string;
+  type?: ToastType;
 }
 
 interface ToastContextType {
   toast: (message: string, type?: ToastType) => void;
+  notify: (message: string, options?: NotifyOptions) => void;
   success: (message: string) => void;
   error: (message: string) => void;
   warning: (message: string) => void;
@@ -24,25 +34,46 @@ const ToastContext = createContext<ToastContextType | undefined>(undefined);
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const router = useRouter();
 
   const removeToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const addToast = useCallback(
-    (message: string, type: ToastType = "info") => {
+  const pushToast = useCallback(
+    (item: Omit<ToastItem, "id">) => {
       const id = Math.random().toString(36).substring(2, 9);
-      setToasts((prev) => [...prev, { id, message, type }]);
+      setToasts((prev) => [...prev.slice(-1), { ...item, id }]);
 
       setTimeout(() => {
         removeToast(id);
-      }, 2800);
+      }, item.href ? 4200 : 2800);
     },
     [removeToast]
   );
 
+  const addToast = useCallback(
+    (message: string, type: ToastType = "info") => {
+      pushToast({ message, type });
+    },
+    [pushToast]
+  );
+
+  const notify = useCallback(
+    (message: string, options?: NotifyOptions) => {
+      pushToast({
+        message,
+        type: options?.type || "info",
+        title: options?.title,
+        href: options?.href,
+      });
+    },
+    [pushToast]
+  );
+
   const contextValue: ToastContextType = {
     toast: addToast,
+    notify,
     success: (msg) => addToast(msg, "success"),
     error: (msg) => addToast(msg, "error"),
     warning: (msg) => addToast(msg, "warning"),
@@ -52,27 +83,35 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   return (
     <ToastContext.Provider value={contextValue}>
       {children}
-      {/* Toast Render Container: Floating Minimalist Pill above BottomNav */}
-      <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-2 w-full max-w-sm px-4 pointer-events-none">
+      {/* Toast Render Container: Compact top banner below TopBar */}
+      <div className="fixed top-16 left-1/2 -translate-x-1/2 z-[100] flex flex-col items-center gap-2 w-full max-w-sm px-4 pointer-events-none">
         {toasts.map((t) => {
           const icons = {
-            success: <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />,
-            error: <AlertCircle className="h-4 w-4 text-rose-500 shrink-0" />,
-            warning: <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />,
-            info: <Info className="h-4 w-4 text-primary shrink-0" />,
+            success: <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mt-0.5" />,
+            error: <AlertCircle className="h-4 w-4 text-rose-500 shrink-0 mt-0.5" />,
+            warning: <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />,
+            info: <Info className="h-4 w-4 text-primary shrink-0 mt-0.5" />,
           };
 
           return (
             <div
               key={t.id}
-              onClick={() => removeToast(t.id)}
+              onClick={() => {
+                removeToast(t.id);
+                if (t.href) {
+                  router.push(t.href);
+                }
+              }}
               className={cn(
-                "pointer-events-auto flex items-center gap-2 py-2 px-3.5 rounded-full bg-surface/95 backdrop-blur-md shadow-md border border-border/80 text-xs font-medium text-appText transition-all cursor-pointer select-none",
-                "animate-in fade-in slide-in-from-bottom-2 duration-200 hover:scale-102 active:scale-98"
+                "pointer-events-auto flex items-start gap-2.5 py-2.5 px-3.5 rounded-2xl bg-surface/95 backdrop-blur-md shadow-md border border-border/80 text-xs font-medium text-appText transition-all cursor-pointer select-none w-full max-w-[340px]",
+                "animate-in fade-in slide-in-from-top-2 duration-200 active:scale-98"
               )}
             >
               {icons[t.type]}
-              <span className="truncate max-w-[260px]">{t.message}</span>
+              <div className="min-w-0 flex-1 leading-snug">
+                {t.title && <p className="font-bold text-appText text-[11px]">{t.title}</p>}
+                <p className="break-words">{t.message}</p>
+              </div>
             </div>
           );
         })}

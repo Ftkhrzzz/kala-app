@@ -55,7 +55,6 @@ export default function WishlistPage() {
       const item = await addBucketItem(couple.id, newBucketText);
       setBucketItems((prev) => [item, ...prev]);
       setNewBucketText("");
-      toast.success("Wishlist ditambahkan!");
     } catch {
       toast.error("Gagal menambahkan wishlist.");
     } finally {
@@ -88,7 +87,6 @@ export default function WishlistPage() {
     try {
       await deleteBucketItem(id);
       setBucketItems((prev) => prev.filter((b) => b.id !== id));
-      toast.success("Wishlist dihapus.");
     } catch {
       toast.error("Gagal menghapus.");
     }

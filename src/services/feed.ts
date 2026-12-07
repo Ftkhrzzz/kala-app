@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/client";
 import { CoupleStory, CouplePost, StoryReaction, PostComment } from "@/types/database";
 import { uploadPublicMedia, isCloudinaryUrl, deleteFromCloudinary } from "@/lib/cloudinary";
+import { notifyPartnerPush } from "@/services/push";
 
 // Helper event to notify listeners of feed updates
 export function notifyFeedUpdated(): void {
@@ -112,6 +113,14 @@ export async function createStory(
 
   if (error) throw new Error(error.message);
   notifyFeedUpdated();
+  notifyPartnerPush({
+    title: "Cerita Baru ✨",
+    body: caption?.trim()
+      ? `Cerita baru: "${caption.trim()}"`
+      : "Pasanganmu baru saja membagikan cerita baru",
+    url: "/",
+    tag: "kala-story",
+  });
   return data as CoupleStory;
 }
 
@@ -150,6 +159,14 @@ export async function reactToStory(
 
   if (error) throw new Error(error.message);
   notifyFeedUpdated();
+  notifyPartnerPush({
+    title: "Cerita Baru ✨",
+    body: caption?.trim()
+      ? `Cerita baru: "${caption.trim()}"`
+      : "Pasanganmu baru saja membagikan cerita baru",
+    url: "/",
+    tag: "kala-story",
+  });
   return data as CoupleStory;
 }
 

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import { sendHugRequest, getActiveHugRequest, acknowledgeHugRequest } from "@/services/hug";
+import { notifyPartnerPush } from "@/services/push";
 import { HugRequest } from "@/types/database";
 import { useToast } from "@/components/ui/Toast";
 import confetti from "canvas-confetti";
@@ -116,6 +117,13 @@ export const BottomNav: React.FC = () => {
         if (hugId) {
           await acknowledgeHugRequest(hugId);
         }
+        const myName = profile?.username || "Pasanganmu";
+        notifyPartnerPush({
+          title: "Pelukan Balik ❤️",
+          body: `${myName} memelukmu balik dengan hangat!`,
+          url: "/",
+          tag: "kala-hug",
+        });
         toast.success(`Pelukan hangat terkirim balik ke ${partnerDisplayName}! ❤️`);
         window.dispatchEvent(new CustomEvent("kala_hug_resolved"));
         setTimeout(() => setHugSentAnim(false), 2000);
@@ -134,6 +142,13 @@ export const BottomNav: React.FC = () => {
         navigator.vibrate([150, 80, 150]);
       }
       await sendHugRequest(couple.id, profile?.id);
+      const myName = profile?.username || "Pasanganmu";
+      notifyPartnerPush({
+        title: "Butuh Pelukan 🤍",
+        body: `${myName} sedang butuh pelukan hangat darimu`,
+        url: "/",
+        tag: "kala-hug",
+      });
       toast.success(`Pelukan hangat terkirim ke ponsel ${partnerDisplayName}!`);
       setTimeout(() => setHugSentAnim(false), 2000);
     } catch (err: unknown) {

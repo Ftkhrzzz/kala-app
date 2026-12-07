@@ -13,6 +13,7 @@ import {
 import { getOptimizedMediaUrl } from "@/lib/cloudinary";
 import { getTodayPartnerThread, createPartnerThread } from "@/services/mood";
 import { getActiveStories } from "@/services/feed";
+import { notifyPartnerPush } from "@/services/push";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { HeartFillIcon } from "@/components/ui/HeartFillIcon";
@@ -105,10 +106,18 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
     if (!couple?.id || !replyText.trim()) return;
     setIsSubmittingReply(true);
     try {
+      const textToSend = replyText.trim();
       const newThread = await createPartnerThread(couple.id, replyText);
       setThread(newThread);
       setIsReplying(false);
       setReplyText("");
+      const myName = profile?.username || "Pasanganmu";
+      notifyPartnerPush({
+        title: "Balasan Perhatian 💌",
+        body: `${myName}: "${textToSend}"`,
+        url: "/",
+        tag: "kala-thread",
+      });
       toast.success(`Balasan terkirim ke ${partnerDisplayName}!`);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Gagal mengirim balasan";

@@ -9,6 +9,7 @@ import { MoodMeter } from "@/components/feature/mood/MoodMeter";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { getActiveHugRequest, acknowledgeHugRequest, completeHugRequest } from "@/services/hug";
+import { notifyPartnerPush } from "@/services/push";
 import { getActiveSession } from "@/services/cooldown";
 import { getTodayMoodAndLoveTank } from "@/services/mood";
 import { getPledgeInvoices } from "@/services/pledges";
@@ -87,6 +88,13 @@ export default function HomePage() {
     try {
       await acknowledgeHugRequest(activeHug.id);
       setActiveHug(null);
+      const myName = profile?.username || "Pasanganmu";
+      notifyPartnerPush({
+        title: "Pelukan Balik ❤️",
+        body: `${myName} memelukmu balik dengan hangat!`,
+        url: "/",
+        tag: "kala-hug",
+      });
       confetti({
         particleCount: 100,
         spread: 70,
