@@ -642,7 +642,7 @@ export default function CoolDownPage() {
                 <button
                   key={tab}
                   onClick={() => setMainTab(tab)}
-                  className={`flex-1 flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-[11px] font-semibold transition-all relative ${
+                  className={`flex-1 flex items-center justify-center gap-1 px-1.5 py-2 rounded-xl text-[11px] font-semibold whitespace-nowrap transition-all relative ${
                     mainTab === tab ? "bg-primary text-white shadow-xs" : "text-appText-light hover:text-appText"
                   }`}
                 >
@@ -950,12 +950,12 @@ export default function CoolDownPage() {
             {/* 1. SEKSI TAGIHAN BELUM DIBAYAR (JIKA KAMU PUNYA UTANG) */}
             {totalMyDebt > 0 && (
               <div className="p-3.5 rounded-2xl bg-red-50/90 border border-red-300/80 shadow-2xs space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     <div className="h-7 w-7 rounded-xl bg-red-100 text-red-700 flex items-center justify-center shrink-0">
                       <Receipt className="h-4 w-4" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-[10px] font-bold text-red-700 uppercase tracking-wider">Tagihan Denda Kamu</p>
                       <p className="text-base font-bold text-red-950">
                         Rp {totalMyDebt.toLocaleString("id-ID")}
@@ -966,7 +966,7 @@ export default function CoolDownPage() {
                     variant="primary"
                     size="sm"
                     onClick={() => openPaymentModal("debtor", totalMyDebt)}
-                    className="text-xs h-8 px-3 rounded-xl font-bold bg-red-600 hover:bg-red-700 text-white shadow-2xs"
+                    className="text-xs h-8 px-3 rounded-xl font-bold bg-red-600 hover:bg-red-700 text-white shadow-2xs shrink-0"
                   >
                     Bayar
                   </Button>
@@ -996,13 +996,13 @@ export default function CoolDownPage() {
             {/* 2. SEKSI TAGIHAN YANG KAMU TAGIHKAN KE PASANGAN */}
             {totalReceivable > 0 && (
               <div className="p-3.5 rounded-2xl bg-sky-50/90 border border-sky-300/80 shadow-2xs space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     <div className="h-7 w-7 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
                       <Coins className="h-4 w-4" />
                     </div>
-                    <div>
-                      <p className="text-[10px] font-bold text-sky-700 uppercase tracking-wider">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold text-sky-700 uppercase tracking-wider truncate">
                         Tagihan Denda {partnerDisplayName}
                       </p>
                       <p className="text-base font-bold text-sky-950">
@@ -1014,7 +1014,7 @@ export default function CoolDownPage() {
                     variant="secondary"
                     size="sm"
                     onClick={() => openPaymentModal("creditor", totalReceivable)}
-                    className="text-xs h-8 px-3 rounded-xl font-bold shadow-2xs"
+                    className="text-xs h-8 px-3 rounded-xl font-bold shadow-2xs shrink-0"
                   >
                     Catat Pembayaran
                   </Button>
@@ -1150,16 +1150,16 @@ export default function CoolDownPage() {
                       </div>
 
                       {/* Kotak Konsekuensi & Denda */}
-                      <div className="rounded-xl bg-amber-50/80 border border-amber-200/80 p-2.5 flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <Coins className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                          <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
+                      <div className="rounded-xl bg-amber-50/80 border border-amber-200/80 p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div className="flex items-start gap-2 min-w-0">
+                          <Coins className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5" />
+                          <div className="min-w-0 flex items-baseline gap-1.5 flex-wrap">
                             {pledge.penalty_amount ? (
-                              <span className="text-xs font-bold text-amber-900">
+                              <span className="text-xs font-bold text-amber-900 shrink-0">
                                 Rp {pledge.penalty_amount.toLocaleString("id-ID")}
                               </span>
                             ) : null}
-                            <span className="text-xs text-amber-800 truncate">
+                            <span className="text-xs text-amber-800 break-words leading-snug">
                               {pledge.penalty_amount ? `• ${pledge.penalty_description}` : pledge.penalty_description}
                             </span>
                           </div>
@@ -1170,7 +1170,7 @@ export default function CoolDownPage() {
                           variant="secondary"
                           size="sm"
                           onClick={() => handleOpenInvoiceModal(pledge)}
-                          className="text-[11px] h-7 px-2.5 rounded-lg shrink-0 font-bold border-amber-300 text-amber-900 hover:bg-amber-100 gap-1"
+                          className="text-[11px] h-7 px-2.5 rounded-lg w-full sm:w-auto justify-center shrink-0 font-bold border-amber-300 text-amber-900 hover:bg-amber-100 gap-1"
                         >
                           <Receipt className="h-3 w-3" />
                           <span>Kirim Tagihan</span>
@@ -1179,9 +1179,9 @@ export default function CoolDownPage() {
 
                       {/* Banner Status Pengajuan Hapus */}
                       {isDeleteRequestedByMe && (
-                        <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 text-xs flex items-center justify-between gap-2">
-                          <span className="text-[11px] text-amber-800 flex items-center gap-1.5">
-                            <Clock className="h-3.5 w-3.5 text-amber-600" />
+                        <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 text-xs flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] text-amber-800 flex items-center gap-1.5 min-w-0">
+                            <Clock className="h-3.5 w-3.5 text-amber-600 shrink-0" />
                             <span>Menunggu persetujuan {partnerDisplayName} untuk menghapus</span>
                           </span>
                           <div className="flex items-center gap-1.5 shrink-0">

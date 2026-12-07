@@ -557,7 +557,7 @@ export default function SettingsPage() {
         </div>
 
         {/* Quick Profile Summary Card */}
-        <div className="p-4 rounded-3xl bg-surface border border-border/80 shadow-2xs flex items-center justify-between">
+        <div className="p-4 rounded-3xl bg-surface border border-border/80 shadow-2xs flex items-center justify-between gap-3">
           <div className="flex items-center gap-3.5 min-w-0">
             <div className="h-12 w-12 rounded-full overflow-hidden border-2 border-primary/20 bg-primary/10 flex items-center justify-center text-primary font-bold text-base shrink-0">
               {profile?.avatar_url ? (
@@ -726,12 +726,12 @@ export default function SettingsPage() {
             {activeMenu === "partner" && (
               <div className="px-4 pb-4 pt-1 border-t border-border/50 space-y-3.5 animate-in fade-in duration-200">
                 {/* Kode undangan */}
-                <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-muted/60 border border-border/60 mt-2">
-                  <div>
+                <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-surface-muted/60 border border-border/60 mt-2">
+                  <div className="min-w-0">
                     <p className="text-[10px] text-appText-light uppercase tracking-wider">Kode undanganmu</p>
-                    <p className="font-mono font-bold text-primary text-sm mt-0.5">{profile?.invite_code || "KALA-KAMU"}</p>
+                    <p className="font-mono font-bold text-primary text-sm mt-0.5 truncate">{profile?.invite_code || "KALA-KAMU"}</p>
                   </div>
-                  <Button variant="secondary" size="sm" onClick={handleCopyCode} className="gap-1 text-xs">
+                  <Button variant="secondary" size="sm" onClick={handleCopyCode} className="gap-1 text-xs shrink-0">
                     {copied ? <Check className="h-3.5 w-3.5 text-status-success" /> : <Copy className="h-3.5 w-3.5" />}
                     <span>{copied ? "Disalin!" : "Salin"}</span>
                   </Button>
@@ -739,8 +739,8 @@ export default function SettingsPage() {
 
                 {partner ? (
                   <>
-                    <div className="flex items-center justify-between p-2.5 rounded-xl bg-status-success/8 border border-status-success/25">
-                      <div className="flex items-center gap-2.5">
+                    <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-status-success/8 border border-status-success/25">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <div className="h-8 w-8 rounded-full overflow-hidden bg-status-success/20 text-status-success flex items-center justify-center font-bold text-sm shrink-0">
                           {partner.avatar_url ? (
                             // eslint-disable-next-line @next/next/no-img-element
@@ -749,12 +749,12 @@ export default function SettingsPage() {
                             partner.username?.charAt(0).toUpperCase()
                           )}
                         </div>
-                        <div>
-                          <p className="text-sm font-semibold text-appText">{partnerDisplayName}</p>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-appText truncate">{partnerDisplayName}</p>
                           <p className="text-[11px] text-status-success">Ruang privat aktif ✓</p>
                         </div>
                       </div>
-                      <Button variant="tertiary" size="sm" onClick={handleUnlink} isLoading={isUnlinking} className="text-[11px] text-appText-light hover:text-status-danger">
+                      <Button variant="tertiary" size="sm" onClick={handleUnlink} isLoading={isUnlinking} className="text-[11px] text-appText-light hover:text-status-danger shrink-0">
                         Putuskan
                       </Button>
                     </div>

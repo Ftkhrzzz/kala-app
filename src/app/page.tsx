@@ -142,9 +142,9 @@ export default function HomePage() {
     <AppShell>
       <div className="space-y-4">
         {!partner && (
-          <div className="flex items-center justify-between p-3 rounded-2xl bg-primary/10 border border-primary/20">
+          <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-primary/10 border border-primary/20">
             <span className="text-xs font-medium text-primary">Belum terhubung dengan pasangan</span>
-            <Link href="/pair">
+            <Link href="/pair" className="shrink-0">
               <Button size="sm" variant="primary" className="gap-1.5 text-xs h-7 px-3">
                 <span>Hubungkan</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -155,20 +155,20 @@ export default function HomePage() {
 
         {/* Unpaid Debt Banner */}
         {myUnpaidDebt > 0 && (
-          <div className="p-3.5 rounded-2xl bg-red-50 border border-red-300 shadow-xs flex items-center justify-between gap-3">
+          <div className="p-3.5 rounded-2xl bg-red-50 border border-red-300 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="h-8 w-8 rounded-xl bg-red-100 text-red-700 flex items-center justify-center shrink-0">
                 <Receipt className="h-4 w-4" />
               </div>
               <div className="min-w-0">
-                <h4 className="font-bold text-red-950 text-xs sm:text-sm truncate">
+                <h4 className="font-bold text-red-950 text-xs sm:text-sm leading-snug">
                   Tagihan Denda: Rp {myUnpaidDebt.toLocaleString("id-ID")}
                 </h4>
                 <p className="text-[11px] text-red-700">Denda pelanggaran janji belum dibayar</p>
               </div>
             </div>
-            <Link href="/cool-down?tab=pledges">
-              <Button size="sm" variant="danger" className="text-xs shrink-0 h-8 font-bold">
+            <Link href="/cool-down?tab=pledges" className="sm:shrink-0">
+              <Button size="sm" variant="danger" className="w-full sm:w-auto text-xs h-8 font-bold">
                 Cek &amp; Bayar
               </Button>
             </Link>
@@ -177,20 +177,20 @@ export default function HomePage() {
 
         {/* Partner Claimed Transfer Banner */}
         {partnerClaimedDebt > 0 && (
-          <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-300 shadow-xs flex items-center justify-between gap-3">
+          <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-300 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="h-8 w-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
                 <Coins className="h-4 w-4" />
               </div>
               <div className="min-w-0">
-                <h4 className="font-bold text-emerald-950 text-xs sm:text-sm truncate">
+                <h4 className="font-bold text-emerald-950 text-xs sm:text-sm leading-snug">
                   {partnerDisplayName} Klaim Transfer Denda
                 </h4>
                 <p className="text-[11px] text-emerald-700">Rp {partnerClaimedDebt.toLocaleString("id-ID")} menunggu konfirmasi</p>
               </div>
             </div>
-            <Link href="/cool-down?tab=pledges">
-              <Button size="sm" variant="primary" className="text-xs shrink-0 h-8 font-bold bg-emerald-600 hover:bg-emerald-700">
+            <Link href="/cool-down?tab=pledges" className="sm:shrink-0">
+              <Button size="sm" variant="primary" className="w-full sm:w-auto text-xs h-8 font-bold bg-emerald-600 hover:bg-emerald-700">
                 Konfirmasi
               </Button>
             </Link>
@@ -224,18 +224,18 @@ export default function HomePage() {
 
         {/* Active Cool-Down Session Banner */}
         {activeSession && (
-          <div className="p-3.5 rounded-xl bg-status-info/10 border border-status-info/30 shadow-xs flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
+          <div className="p-3.5 rounded-xl bg-status-info/10 border border-status-info/30 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
               <div className="h-8 w-8 rounded-full bg-status-info/20 text-status-info flex items-center justify-center shrink-0">
                 <ShieldAlert className="h-4 w-4" />
               </div>
-              <div>
-                <h4 className="font-semibold text-appText text-xs sm:text-sm">
+              <div className="min-w-0">
+                <h4 className="font-semibold text-appText text-xs sm:text-sm leading-snug">
                   Sesi Deep Talk Sedang Aktif
                 </h4>
               </div>
             </div>
-            <Link href="/cool-down">
+            <Link href="/cool-down" className="shrink-0">
               <Button size="sm" variant="secondary" className="text-xs shrink-0">
                 Masuk Sesi
               </Button>

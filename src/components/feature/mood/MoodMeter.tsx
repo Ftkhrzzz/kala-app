@@ -202,17 +202,17 @@ export const MoodMeter: React.FC = () => {
 
     return (
       <div className="p-3 sm:p-3.5 rounded-2xl bg-gradient-to-br from-accent/10 via-surface to-accent/5 border border-accent/25 shadow-2xs space-y-2.5">
-        <div className="flex items-center justify-between gap-2 text-xs">
-          <div className="font-medium text-appText-light truncate">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
+          <div className="font-medium text-appText-light truncate min-w-0">
             <span>Balasan dari {partnerDisplayName}</span>
           </div>
           {incomingThread.status === "in_progress" && (
-            <span className="text-[10px] text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+            <span className="text-[10px] text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 shrink-0">
               Menunggu Aksi Selesai
             </span>
           )}
           {incomingThread.status === "completed" && (
-            <span className="text-[10px] text-status-success font-bold bg-status-success/15 px-2 py-0.5 rounded-full border border-status-success/30">
+            <span className="text-[10px] text-status-success font-bold bg-status-success/15 px-2 py-0.5 rounded-full border border-status-success/30 shrink-0">
               +{incomingThread.boost_amount}% Berhasil
             </span>
           )}
@@ -291,10 +291,10 @@ export const MoodMeter: React.FC = () => {
                   e.stopPropagation();
                   setIsBoostingOpen(true);
                 }}
-                className="w-full text-xs gap-1.5 h-8 bg-accent hover:bg-accent/90 shadow-xs"
+                className="w-full text-xs gap-1.5 h-auto py-2 px-3 whitespace-normal text-center bg-accent hover:bg-accent/90 shadow-xs"
               >
-                <BatteryCharging className="h-4 w-4" />
-                <span>Aksi Sudah Selesai? Konfirmasi & Pulihkan Baterai</span>
+                <BatteryCharging className="h-4 w-4 shrink-0" />
+                <span>Konfirmasi Aksi &amp; Pulihkan Baterai</span>
               </Button>
             ) : (
               <div
@@ -414,8 +414,8 @@ export const MoodMeter: React.FC = () => {
               </div>
 
               {myMood?.note && (
-                <div className="flex items-center gap-2 mt-0.5 text-[11px] text-appText-light">
-                  <span className="italic truncate max-w-[200px] sm:max-w-[280px]">
+                <div className="mt-0.5 text-[11px] text-appText-light">
+                  <span className="italic block truncate">
                     &ldquo;{myMood.note}&rdquo;
                   </span>
                 </div>

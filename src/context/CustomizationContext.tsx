@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { usePathname } from "next/navigation";
 import {
   AppCustomization,
   AppThemeColor,
@@ -118,14 +119,13 @@ export function applyCustomizationToDOM(c: AppCustomization) {
   const tagline = c.tagline?.trim();
   document.title = tagline ? `${appName} — ${tagline}` : appName;
 
-  // 4. Meta Theme Color (for mobile browser frame)
-  let metaTheme = document.querySelector('meta[name="theme-color"]');
-  if (!metaTheme) {
-    metaTheme = document.createElement("meta");
-    metaTheme.setAttribute("name", "theme-color");
-    document.head.appendChild(metaTheme);
-  }
-  metaTheme.setAttribute("content", c.themeColor?.primary || "#6B46C1");
+  // 4. Meta Theme Color (for mobile browser frame / status bar)
+  const targetThemeColor = c.themeColor?.primary || "#6B46C1";
+  document.querySelectorAll('meta[name="theme-color"]').forEach((el) => el.remove());
+  const metaTheme = document.createElement("meta");
+  metaTheme.setAttribute("name", "theme-color");
+  metaTheme.setAttribute("content", targetThemeColor);
+  document.head.appendChild(metaTheme);
 
   // 5. Dynamic Favicon, Apple Touch Icon, & Mobile PWA Manifest
   let faviconLink = document.querySelector("link[rel='icon']") as HTMLLinkElement | null;
@@ -204,6 +204,17 @@ function mergeWithDefaultCustomization(parsed?: Partial<AppCustomization> | null
 
 export const CustomizationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [customization, setCustomization] = useState<AppCustomization>(DEFAULT_CUSTOMIZATION);
+  const pathname = usePathname();
+
+  // Re-sync <meta name="theme-color"> saat berpindah halaman agar bar atas tidak kembali ungu
+  useEffect(() => {
+    const targetThemeColor = customization.themeColor?.primary || "#6B46C1";
+    document.querySelectorAll('meta[name="theme-color"]').forEach((el) => el.remove());
+    const metaTheme = document.createElement("meta");
+    metaTheme.setAttribute("name", "theme-color");
+    metaTheme.setAttribute("content", targetThemeColor);
+    document.head.appendChild(metaTheme);
+  }, [pathname, customization.themeColor?.primary]);
 
   const persistToSupabase = useCallback(async (next: AppCustomization) => {
     try {

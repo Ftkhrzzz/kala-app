@@ -26,7 +26,7 @@ import {
   verifyHiddenVaultPassword,
   validateStrongHiddenPassword,
 } from "@/services/vault";
-import { getOptimizedMediaUrl } from "@/lib/cloudinary";
+import { getOptimizedMediaUrl, getVideoThumbnailUrl } from "@/lib/cloudinary";
 import {
   downloadSingleOriginalMedia,
   downloadMultipleOriginalMediaAsZip,
@@ -56,6 +56,7 @@ import {
   EyeOff,
   ShieldCheck,
   KeyRound,
+  Play,
 } from "lucide-react";
 
 type VaultTab = "all" | "favorites" | "videos" | "albums" | "hidden";
@@ -722,42 +723,80 @@ export default function VaultPage() {
     );
   };
 
+  const renderVideoTile = (sourceUrl?: string | null, caption?: string | null) => {
+    const posterUrl = sourceUrl ? getVideoThumbnailUrl(sourceUrl) : null;
+    return (
+      <div className="relative w-full h-full bg-neutral-900">
+        {posterUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={posterUrl}
+            alt={caption || "Video"}
+            className="w-full h-full object-cover"
+            loading="lazy"
+          />
+        ) : sourceUrl ? (
+          <video
+            src={`${sourceUrl}#t=0.1`}
+            muted
+            playsInline
+            preload="metadata"
+            className="w-full h-full object-cover pointer-events-none"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-white/70">
+            <Video className="h-6 w-6" />
+          </div>
+        )}
+        <span className="absolute bottom-1 right-1 inline-flex items-center gap-0.5 bg-black/65 backdrop-blur-xs px-1.5 py-0.5 rounded text-[9px] text-white font-semibold">
+          <Play className="h-2.5 w-2.5 fill-white" />
+          <span>VID</span>
+        </span>
+      </div>
+    );
+  };
+
   return (
     <AppShell>
       <div className="max-w-2xl mx-auto space-y-3 pb-8">
         {/* iOS-Style Top Bar */}
-        <div className="flex items-center justify-between pt-1">
+        <div className="flex items-center justify-between gap-2 pt-1">
           {selectedFolder ? (
             <button
               onClick={() => setSelectedFolder(null)}
-              className="flex items-center gap-1 text-primary text-sm font-medium active:opacity-70 transition-opacity cursor-pointer -ml-1"
+              className="flex items-center gap-1 text-primary text-sm font-medium active:opacity-70 transition-opacity cursor-pointer -ml-1 shrink-0"
             >
               <ChevronLeft className="h-5 w-5" />
               <span>Album</span>
             </button>
           ) : (
-            <h1 className="text-2xl font-bold tracking-tight text-appText">Kenangan</h1>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-appText truncate">
+              Kenangan
+            </h1>
           )}
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 shrink-0">
             {activeTab === "hidden" && isHiddenUnlocked && !isSelectMode && (
               <>
                 <button
                   type="button"
                   onClick={() => setChangePasswordModalOpen(true)}
-                  className="text-xs px-2.5 py-1 rounded-full bg-surface-muted text-appText-light hover:text-appText flex items-center gap-1 transition-colors cursor-pointer"
+                  className="h-8 w-8 sm:w-auto sm:px-2.5 rounded-full bg-surface-muted text-appText-light hover:text-appText flex items-center justify-center gap-1 text-xs transition-colors cursor-pointer"
                   title="Ubah Sandi Hidden Vault"
+                  aria-label="Ubah Sandi Hidden Vault"
                 >
-                  <KeyRound className="h-3 w-3" />
-                  <span>Ubah Sandi</span>
+                  <KeyRound className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Ubah Sandi</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleLockHidden}
-                  className="text-xs px-2.5 py-1 rounded-full bg-surface-muted text-appText-light hover:text-appText flex items-center gap-1 transition-colors cursor-pointer"
+                  className="h-8 w-8 sm:w-auto sm:px-2.5 rounded-full bg-surface-muted text-appText-light hover:text-appText flex items-center justify-center gap-1 text-xs transition-colors cursor-pointer"
+                  title="Kunci Hidden Vault"
+                  aria-label="Kunci Hidden Vault"
                 >
-                  <Lock className="h-3 w-3" />
-                  <span>Kunci</span>
+                  <Lock className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Kunci</span>
                 </button>
               </>
             )}
@@ -769,7 +808,7 @@ export default function VaultPage() {
                   setIsSelectMode(true);
                   setSelectedItemIds([]);
                 }}
-                className="px-3 py-1 rounded-full bg-surface-muted hover:bg-border/60 text-xs font-semibold text-appText transition-colors cursor-pointer flex items-center gap-1"
+                className="px-2.5 sm:px-3 py-1 rounded-full bg-surface-muted hover:bg-border/60 text-xs font-semibold text-appText transition-colors cursor-pointer flex items-center gap-1"
               >
                 <CheckSquare className="h-3.5 w-3.5 text-primary" />
                 <span>Pilih</span>
@@ -808,6 +847,7 @@ export default function VaultPage() {
                   if (activeTab === "albums" && !selectedFolder) {
                     setNewFolderModalOpen(true);
                   } else {
+                    if (selectedFolder) setTargetFolderId(selectedFolder.id);
                     setUploadModalOpen(true);
                   }
                 }}
@@ -822,11 +862,11 @@ export default function VaultPage() {
 
         {/* Batch Action Bar (Mode Pilih) */}
         {isSelectMode && (
-          <div className="sticky top-0 z-20 p-2.5 rounded-2xl bg-surface border border-primary/30 shadow-sm flex items-center justify-between gap-2">
+          <div className="sticky top-0 z-20 p-2.5 rounded-2xl bg-surface border border-primary/30 shadow-sm flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-semibold text-appText pl-1">
               {selectedItemIds.length} dipilih
             </span>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 flex-wrap">
               <Button
                 type="button"
                 size="sm"
@@ -870,56 +910,46 @@ export default function VaultPage() {
 
         {/* Selected Album Title (if drilled down) */}
         {selectedFolder && (
-          <div className="flex items-center justify-between gap-2 pb-1">
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-primary">
-                <Users className="h-3 w-3 shrink-0" />
-                <span>Album Bersama</span>
-              </div>
-              <h2 className="text-xl font-bold text-appText truncate">{selectedFolder.name}</h2>
-              <p className="text-xs text-appText-light">
-                {currentDisplayedItems.length} momen tersimpan • Dibagikan berdua
+          <div className="space-y-2.5 pb-1">
+            <div>
+              <h2 className="text-lg sm:text-xl font-bold text-appText leading-tight break-words">
+                {selectedFolder.name}
+              </h2>
+              <p className="text-xs text-appText-light flex items-center gap-1.5 mt-0.5">
+                <Users className="h-3 w-3 text-primary shrink-0" />
+                <span>{currentDisplayedItems.length} item • Album Bersama</span>
               </p>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1.5 flex-wrap">
               <button
                 type="button"
                 onClick={() => {
                   setSelectedPickIds([]);
                   setPickPhotosModalOpen(true);
                 }}
-                className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-surface-muted hover:bg-border/60 text-appText text-xs font-medium transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-muted hover:bg-border/60 text-appText text-xs font-medium transition-colors cursor-pointer"
                 title="Pilih foto dari galeri untuk dimasukkan ke album"
               >
                 <FolderInput className="h-3.5 w-3.5 text-primary" />
-                <span>Pilih Foto</span>
+                <span>Masukkan Foto</span>
               </button>
               <button
                 type="button"
                 onClick={() => openRenameModal(selectedFolder)}
-                className="h-8 w-8 rounded-full bg-surface-muted hover:bg-border/60 text-appText-light hover:text-appText flex items-center justify-center transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-muted hover:bg-border/60 text-appText-light hover:text-appText text-xs font-medium transition-colors cursor-pointer"
                 title="Ubah nama album"
               >
                 <Pencil className="h-3.5 w-3.5" />
+                <span>Ubah Nama</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleDeleteFolder(selectedFolder)}
-                className="h-8 w-8 rounded-full bg-surface-muted hover:bg-red-500/15 text-appText-light hover:text-status-error flex items-center justify-center transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-muted hover:bg-red-500/15 text-appText-light hover:text-status-error text-xs font-medium transition-colors cursor-pointer"
                 title="Hapus album"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setTargetFolderId(selectedFolder.id);
-                  setUploadModalOpen(true);
-                }}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-primary text-white text-xs font-semibold hover:bg-primary-hover active:scale-95 transition-all shadow-xs cursor-pointer"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>Tambah</span>
+                <span>Hapus</span>
               </button>
             </div>
           </div>
@@ -1061,12 +1091,7 @@ export default function VaultPage() {
                           }`}
                         >
                           {item.file_type === "video" ? (
-                            <div className="w-full h-full flex items-center justify-center bg-neutral-900 text-white">
-                              <Video className="h-6 w-6 text-white/80" />
-                              <span className="absolute bottom-1 right-1 text-[9px] bg-black/60 px-1 rounded text-white font-mono">
-                                VID
-                              </span>
-                            </div>
+                            renderVideoTile(getPublicMediaUrl(item.file_path), item.caption)
                           ) : (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
@@ -1122,10 +1147,11 @@ export default function VaultPage() {
               {publicFolders.map((f) => {
                 const folderItems = publicItems.filter((i) => i.folder_id === f.id);
                 const coverItem = folderItems[0];
-                const coverUrl =
-                  coverItem && coverItem.file_type !== "video"
-                    ? getOptimizedMediaUrl(getPublicMediaUrl(coverItem.file_path), "thumb")
-                    : null;
+                const coverUrl = coverItem
+                  ? coverItem.file_type === "video"
+                    ? getVideoThumbnailUrl(getPublicMediaUrl(coverItem.file_path))
+                    : getOptimizedMediaUrl(getPublicMediaUrl(coverItem.file_path), "thumb")
+                  : null;
 
                 return (
                   <div
@@ -1148,9 +1174,9 @@ export default function VaultPage() {
                       )}
                     </div>
                     <div className="pt-1.5 px-0.5 flex items-start justify-between gap-1">
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <p className="text-sm font-semibold text-appText truncate">{f.name}</p>
-                        <p className="text-[11px] text-appText-light">{folderItems.length} item • Bersama</p>
+                        <p className="text-[11px] text-appText-light">{folderItems.length} item</p>
                       </div>
                       <div className="flex items-center gap-0.5 shrink-0 pt-0.5">
                         <button
@@ -1334,12 +1360,7 @@ export default function VaultPage() {
                             }`}
                           >
                             {item.file_type === "video" ? (
-                              <div className="w-full h-full flex items-center justify-center bg-neutral-900 text-white">
-                                <Video className="h-6 w-6 text-white/80" />
-                                <span className="absolute bottom-1 right-1 text-[9px] bg-black/60 px-1 rounded text-white font-mono">
-                                  VID
-                                </span>
-                              </div>
+                              renderVideoTile(signedSrc, item.caption)
                             ) : signedSrc ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img
@@ -1826,9 +1847,7 @@ export default function VaultPage() {
                       }`}
                     >
                       {item.file_type === "video" ? (
-                        <div className="w-full h-full flex items-center justify-center bg-neutral-900 text-white">
-                          <Video className="h-5 w-5 text-white/80" />
-                        </div>
+                        renderVideoTile(getPublicMediaUrl(item.file_path), item.caption)
                       ) : (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img

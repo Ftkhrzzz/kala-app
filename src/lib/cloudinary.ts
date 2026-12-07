@@ -114,6 +114,19 @@ export function getOptimizedMediaUrl(
   return url;
 }
 
+export function getVideoThumbnailUrl(url: string): string | null {
+  if (!url || !isCloudinaryUrl(url) || !url.includes("/video/upload/")) {
+    return null;
+  }
+  const transformed = url.replace(
+    "/video/upload/",
+    "/video/upload/so_0,w_600,c_limit,f_jpg,q_auto/"
+  );
+  return /\.[a-zA-Z0-9]+(\?.*)?$/.test(transformed)
+    ? transformed.replace(/\.[a-zA-Z0-9]+(\?.*)?$/, ".jpg$1")
+    : `${transformed}.jpg`;
+}
+
 export async function deleteFromCloudinary(url: string): Promise<void> {
   if (!isCloudinaryUrl(url)) return;
 

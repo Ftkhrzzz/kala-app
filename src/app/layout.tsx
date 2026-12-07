@@ -16,7 +16,6 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#6B46C1",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -78,6 +77,13 @@ export default function RootLayout({
                 if (c.appName) {
                   document.title = c.appName + (c.tagline ? ' — ' + c.tagline : '');
                 }
+                var tc = (c.themeColor && c.themeColor.primary) ? c.themeColor.primary : '#6B46C1';
+                var metas = document.querySelectorAll('meta[name="theme-color"]');
+                for (var i = 0; i < metas.length; i++) { metas[i].remove(); }
+                var m = document.createElement('meta');
+                m.setAttribute('name', 'theme-color');
+                m.setAttribute('content', tc);
+                document.head.appendChild(m);
               } catch (e) {}
             `,
           }}

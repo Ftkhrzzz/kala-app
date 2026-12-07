@@ -139,7 +139,7 @@ export default function WishlistPage() {
               placeholder="Tulis wishlist baru berdua..."
               value={newBucketText}
               onChange={(e) => setNewBucketText(e.target.value)}
-              className="flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-appText placeholder:text-appText-muted/70 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all"
+              className="flex-1 min-w-0 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-appText placeholder:text-appText-muted/70 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all"
             />
             <Button
               type="submit"

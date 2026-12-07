@@ -337,7 +337,7 @@ export default function DateWheelPage() {
             {/* Canvas */}
             <canvas
               ref={canvasRef}
-              style={{ width: 310, height: 310 }}
+              style={{ width: "min(310px, 82vw)", height: "min(310px, 82vw)" }}
               className="rounded-full shadow-lg bg-surface transition-transform"
             />
           </div>
@@ -369,7 +369,7 @@ export default function DateWheelPage() {
               placeholder="Tulis ide kencan..."
               value={newOptionText}
               onChange={(e) => setNewOptionText(e.target.value)}
-              className="flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-appText placeholder:text-appText-muted/70 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all"
+              className="flex-1 min-w-0 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-appText placeholder:text-appText-muted/70 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all"
             />
             <Button
               type="submit"

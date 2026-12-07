@@ -205,30 +205,30 @@ export default function NotesPage() {
         </div>
 
         {/* Level 1: Switcher Utama (Notepad Bebas vs Sikap & Harapan) */}
-        <div className="flex rounded-2xl bg-surface/80 p-1 border border-border/60 shadow-2xs">
+        <div className="flex rounded-2xl bg-surface/80 p-1 border border-border/60 shadow-2xs gap-1">
           <button
             type="button"
             onClick={() => setMainTab("notepad")}
-            className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+            className={`flex-1 min-w-0 flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl text-xs font-semibold transition-all ${
               mainTab === "notepad"
                 ? "bg-primary text-white shadow-2xs"
                 : "text-appText-light hover:text-appText"
             }`}
           >
-            <FileText className="h-4 w-4" />
-            <span>Catatan {partnerName}</span>
+            <FileText className="h-4 w-4 shrink-0" />
+            <span className="truncate">Catatan {partnerName}</span>
           </button>
           <button
             type="button"
             onClick={() => setMainTab("expectations")}
-            className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+            className={`flex-1 min-w-0 flex items-center justify-center gap-1.5 px-2 py-2.5 rounded-xl text-xs font-semibold transition-all ${
               mainTab === "expectations"
                 ? "bg-primary text-white shadow-2xs"
                 : "text-appText-light hover:text-appText"
             }`}
           >
-            <HeartHandshake className="h-4 w-4" />
-            <span>Sikap &amp; Harapan</span>
+            <HeartHandshake className="h-4 w-4 shrink-0" />
+            <span className="truncate">Sikap &amp; Harapan</span>
           </button>
         </div>
 
@@ -238,9 +238,9 @@ export default function NotesPage() {
         {mainTab === "notepad" && (
           <div className="space-y-3">
             {/* Context Header */}
-            <div className="flex items-center justify-between px-1 text-xs text-appText-light">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1 text-xs text-appText-light">
               <span>Catatan pribadimu tentang {partnerName} (bebas ketik)</span>
-              <div className="flex items-center gap-1.5 font-medium">
+              <div className="flex items-center gap-1.5 font-medium shrink-0">
                 {isSavingNote ? (
                   <span className="text-primary flex items-center gap-1 text-[11px]">
                     <span className="h-1.5 w-1.5 rounded-full bg-primary animate-ping" />
@@ -296,15 +296,15 @@ export default function NotesPage() {
               <button
                 type="button"
                 onClick={() => setExpectationTab("partner")}
-                className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-2xl text-xs font-medium border transition-all ${
+                className={`flex-1 min-w-0 flex items-center justify-center gap-1.5 py-2 px-2 rounded-2xl text-xs font-medium border transition-all ${
                   expectationTab === "partner"
                     ? "bg-purple-50 border-purple-300/80 text-purple-800 font-semibold shadow-2xs"
                     : "bg-surface border-border/70 text-appText-light hover:text-appText"
                 }`}
               >
                 <Eye className="h-3.5 w-3.5 text-purple-600 shrink-0" />
-                <span>Dari {partnerName}</span>
-                <span className="text-[10px] bg-purple-100/70 text-purple-700 px-1.5 py-0.2 rounded-full font-bold ml-0.5">
+                <span className="truncate">Dari {partnerName}</span>
+                <span className="text-[10px] bg-purple-100/70 text-purple-700 px-1.5 py-0.2 rounded-full font-bold shrink-0">
                   {partnerLikes.length + partnerDislikes.length}
                 </span>
               </button>
@@ -312,15 +312,15 @@ export default function NotesPage() {
               <button
                 type="button"
                 onClick={() => setExpectationTab("me")}
-                className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-2xl text-xs font-medium border transition-all ${
+                className={`flex-1 min-w-0 flex items-center justify-center gap-1.5 py-2 px-2 rounded-2xl text-xs font-medium border transition-all ${
                   expectationTab === "me"
                     ? "bg-primary/10 border-primary/30 text-primary font-semibold shadow-2xs"
                     : "bg-surface border-border/70 text-appText-light hover:text-appText"
                 }`}
               >
                 <Edit3 className="h-3.5 w-3.5 text-primary shrink-0" />
-                <span>Dari Aku</span>
-                <span className="text-[10px] bg-primary/20 text-primary px-1.5 py-0.2 rounded-full font-bold ml-0.5">
+                <span className="truncate">Dari Aku</span>
+                <span className="text-[10px] bg-primary/20 text-primary px-1.5 py-0.2 rounded-full font-bold shrink-0">
                   {myLikes.length + myDislikes.length}
                 </span>
               </button>
@@ -445,14 +445,14 @@ export default function NotesPage() {
                       value={likeInput}
                       onChange={(e) => setLikeInput(e.target.value)}
                       placeholder="Misal: Dielus kepalanya pas lagi capek..."
-                      className="flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-appText placeholder:text-appText-muted/70 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/30 transition-all"
+                      className="flex-1 min-w-0 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-appText placeholder:text-appText-muted/70 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/30 transition-all"
                     />
                     <Button
                       type="submit"
                       size="sm"
                       variant="primary"
                       disabled={!likeInput.trim() || isSubmittingLike}
-                      className="rounded-xl px-3 text-xs bg-emerald-600 hover:bg-emerald-700"
+                      className="shrink-0 rounded-xl px-3 text-xs bg-emerald-600 hover:bg-emerald-700"
                     >
                       Tambah
                     </Button>
@@ -518,14 +518,14 @@ export default function NotesPage() {
                       value={dislikeInput}
                       onChange={(e) => setDislikeInput(e.target.value)}
                       placeholder="Misal: Dibalas chat cuma 'Y', dicuekin..."
-                      className="flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-appText placeholder:text-appText-muted/70 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500/30 transition-all"
+                      className="flex-1 min-w-0 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-appText placeholder:text-appText-muted/70 focus:outline-none focus:border-rose-500 focus:ring-1 focus:ring-rose-500/30 transition-all"
                     />
                     <Button
                       type="submit"
                       size="sm"
                       variant="primary"
                       disabled={!dislikeInput.trim() || isSubmittingDislike}
-                      className="rounded-xl px-3 text-xs bg-rose-600 hover:bg-rose-700"
+                      className="shrink-0 rounded-xl px-3 text-xs bg-rose-600 hover:bg-rose-700"
                     >
                       Tambah
                     </Button>

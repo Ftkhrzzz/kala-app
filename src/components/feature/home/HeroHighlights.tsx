@@ -414,7 +414,7 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
           {/* Active Reply Thread or Offer to Partner */}
           {thread && thread.initiator_id === profile?.id ? (
             <div className="p-2.5 rounded-xl bg-primary/5 border border-primary/20 text-xs space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] text-primary font-medium">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-primary font-medium">
                 <span className="flex items-center gap-1">
                   <MessageCircleHeart className="h-3.5 w-3.5 text-primary" />
                   <span>Balasanmu:</span>
@@ -494,7 +494,7 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
                   value={replyText}
                   onChange={(e) => setReplyText(e.target.value)}
                   placeholder={`Tulis balasan untuk ${partnerDisplayName}...`}
-                  className="flex-1 bg-surface-muted/60 border border-border/80 rounded-xl px-3 py-1.5 text-xs text-appText focus:outline-hidden focus:ring-1 focus:ring-primary placeholder:text-appText-light/60"
+                  className="flex-1 min-w-0 bg-surface-muted/60 border border-border/80 rounded-xl px-3 py-1.5 text-xs text-appText focus:outline-hidden focus:ring-1 focus:ring-primary placeholder:text-appText-light/60"
                   autoFocus
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey) {
