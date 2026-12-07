@@ -182,23 +182,17 @@ export default function NotesPage() {
     <AppShell>
       <div className="space-y-4 max-w-lg mx-auto pb-10">
         {/* Header */}
-        <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-2.5">
-            <Link
-              href="/features"
-              className="p-2 -ml-2 rounded-full text-appText-light hover:text-appText hover:bg-surface/80 active:scale-95 transition-all"
-            >
-              <ChevronLeft className="h-5 w-5" />
-            </Link>
-            <div>
-              <h1 className="text-xl font-bold tracking-tight text-appText">
-                Catatan Kita
-              </h1>
-              <p className="text-xs text-appText-light">
-                Notepad pasangan &amp; sikap dari hati
-              </p>
-            </div>
-          </div>
+        <div className="flex items-center gap-2 px-1">
+          <Link
+            href="/features"
+            className="p-2 -ml-2 rounded-full text-appText-light hover:text-appText hover:bg-surface/80 active:scale-95 transition-all"
+            aria-label="Kembali"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </Link>
+          <h1 className="text-xl font-bold tracking-tight text-appText">
+            Catatan Kita
+          </h1>
         </div>
 
         {/* Level 1: Switcher Utama (Notepad Bebas vs Sikap & Harapan) */}
@@ -234,10 +228,9 @@ export default function NotesPage() {
         {/* ======================================================== */}
         {mainTab === "notepad" && (
           <div className="space-y-3">
-            {/* Context Header */}
-            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1 text-xs text-appText-light">
-              <span>Catatan pribadimu tentang {partnerName} (bebas ketik)</span>
-              <div className="flex items-center gap-1.5 font-medium shrink-0">
+            {/* Context Status */}
+            {(isSavingNote || hasUnsavedChanges || lastSavedTime) && (
+              <div className="flex items-center justify-end px-1 text-xs font-medium">
                 {isSavingNote ? (
                   <span className="text-primary flex items-center gap-1 text-[11px]">
                     <span className="h-1.5 w-1.5 rounded-full bg-primary animate-ping" />
@@ -245,14 +238,14 @@ export default function NotesPage() {
                   </span>
                 ) : hasUnsavedChanges ? (
                   <span className="text-amber-600 text-[11px]">Belum disimpan</span>
-                ) : lastSavedTime ? (
+                ) : (
                   <span className="text-emerald-600 flex items-center gap-1 text-[11px]">
                     <Check className="h-3 w-3" />
                     Tersimpan {lastSavedTime}
                   </span>
-                ) : null}
+                )}
               </div>
-            </div>
+            )}
 
             {/* Notepad Textarea Card */}
             <div className="rounded-3xl border border-border/80 bg-surface shadow-2xs p-4 flex flex-col gap-3 focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10 transition-all">
@@ -326,10 +319,6 @@ export default function NotesPage() {
             {/* SISI DARI PASANGAN (HANYA BACA / READ-ONLY) */}
             {expectationTab === "partner" && (
               <div className="space-y-3">
-                <p className="text-[11px] text-appText-light px-1">
-                  Ditulis langsung oleh {partnerName} sebagai panduan cara memperlakukan dia.
-                </p>
-
                 {/* 1. Yang Disukai Pasangan */}
                 <div className="rounded-3xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/40 via-surface to-surface p-4 shadow-2xs space-y-2.5">
                   <div className="flex items-center justify-between">
@@ -409,10 +398,6 @@ export default function NotesPage() {
             {/* SISI DARI AKU (BISA KAMU TULIS UNTUK DIBACA PASANGAN) */}
             {expectationTab === "me" && (
               <div className="space-y-3">
-                <p className="text-[11px] text-appText-light px-1">
-                  Tulis hal yang kamu harapkan agar dibaca oleh {partnerName} di HP-nya.
-                </p>
-
                 {/* 1. Hal yang Bikin Aku Senang */}
                 <div className="rounded-3xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/40 via-surface to-surface p-4 shadow-2xs space-y-3">
                   <div className="flex items-center justify-between">

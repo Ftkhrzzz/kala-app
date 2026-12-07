@@ -153,10 +153,10 @@ export default function HomePage() {
     <AppShell>
       <div className="space-y-4">
         {!partner && (
-          <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-primary/10 border border-primary/20">
-            <span className="text-xs font-medium text-primary">Belum terhubung dengan pasangan</span>
+          <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-primary/10 border border-primary/20">
+            <span className="text-xs font-medium text-primary truncate">Belum terhubung</span>
             <Link href="/pair" className="shrink-0">
-              <Button size="sm" variant="primary" className="gap-1.5 text-xs h-7 px-3">
+              <Button size="sm" variant="primary" className="gap-1 text-xs h-7 px-3">
                 <span>Hubungkan</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Button>
@@ -166,21 +166,18 @@ export default function HomePage() {
 
         {/* Unpaid Debt Banner */}
         {myUnpaidDebt > 0 && (
-          <div className="p-3.5 rounded-2xl bg-red-50 border border-red-300 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="h-8 w-8 rounded-xl bg-red-100 text-red-700 flex items-center justify-center shrink-0">
-                <Receipt className="h-4 w-4" />
+          <div className="px-3.5 py-2.5 rounded-2xl bg-red-50 border border-red-300 shadow-xs flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="h-7 w-7 rounded-xl bg-red-100 text-red-700 flex items-center justify-center shrink-0">
+                <Receipt className="h-3.5 w-3.5" />
               </div>
-              <div className="min-w-0">
-                <h4 className="font-bold text-red-950 text-xs sm:text-sm leading-snug">
-                  Tagihan Denda: Rp {myUnpaidDebt.toLocaleString("id-ID")}
-                </h4>
-                <p className="text-[11px] text-red-700">Denda pelanggaran janji belum dibayar</p>
-              </div>
+              <span className="font-bold text-red-950 text-xs sm:text-sm truncate">
+                Tagihan Rp {myUnpaidDebt.toLocaleString("id-ID")}
+              </span>
             </div>
-            <Link href="/cool-down?tab=pledges" className="sm:shrink-0">
-              <Button size="sm" variant="danger" className="w-full sm:w-auto text-xs h-8 font-bold">
-                Cek &amp; Bayar
+            <Link href="/cool-down?tab=pledges" className="shrink-0">
+              <Button size="sm" variant="danger" className="text-xs h-7 px-3 font-bold">
+                Bayar
               </Button>
             </Link>
           </div>
@@ -188,20 +185,17 @@ export default function HomePage() {
 
         {/* Partner Claimed Transfer Banner */}
         {partnerClaimedDebt > 0 && (
-          <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-300 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="h-8 w-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                <Coins className="h-4 w-4" />
+          <div className="px-3.5 py-2.5 rounded-2xl bg-emerald-50 border border-emerald-300 shadow-xs flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="h-7 w-7 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <Coins className="h-3.5 w-3.5" />
               </div>
-              <div className="min-w-0">
-                <h4 className="font-bold text-emerald-950 text-xs sm:text-sm leading-snug">
-                  {partnerDisplayName} Klaim Transfer Denda
-                </h4>
-                <p className="text-[11px] text-emerald-700">Rp {partnerClaimedDebt.toLocaleString("id-ID")} menunggu konfirmasi</p>
-              </div>
+              <span className="font-bold text-emerald-950 text-xs sm:text-sm truncate">
+                {partnerDisplayName} bayar Rp {partnerClaimedDebt.toLocaleString("id-ID")}
+              </span>
             </div>
-            <Link href="/cool-down?tab=pledges" className="sm:shrink-0">
-              <Button size="sm" variant="primary" className="w-full sm:w-auto text-xs h-8 font-bold bg-emerald-600 hover:bg-emerald-700">
+            <Link href="/cool-down?tab=pledges" className="shrink-0">
+              <Button size="sm" variant="primary" className="text-xs h-7 px-3 font-bold bg-emerald-600 hover:bg-emerald-700">
                 Konfirmasi
               </Button>
             </Link>
@@ -235,20 +229,18 @@ export default function HomePage() {
 
         {/* Active Cool-Down Session Banner */}
         {activeSession && (
-          <div className="p-3.5 rounded-xl bg-status-info/10 border border-status-info/30 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="h-8 w-8 rounded-full bg-status-info/20 text-status-info flex items-center justify-center shrink-0">
-                <ShieldAlert className="h-4 w-4" />
+          <div className="px-3.5 py-2.5 rounded-2xl bg-status-info/10 border border-status-info/30 shadow-xs flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="h-7 w-7 rounded-full bg-status-info/20 text-status-info flex items-center justify-center shrink-0">
+                <ShieldAlert className="h-3.5 w-3.5" />
               </div>
-              <div className="min-w-0">
-                <h4 className="font-semibold text-appText text-xs sm:text-sm leading-snug">
-                  Sesi Deep Talk Sedang Aktif
-                </h4>
-              </div>
+              <span className="font-semibold text-appText text-xs sm:text-sm truncate">
+                Deep Talk aktif
+              </span>
             </div>
             <Link href="/cool-down" className="shrink-0">
-              <Button size="sm" variant="secondary" className="text-xs shrink-0">
-                Masuk Sesi
+              <Button size="sm" variant="secondary" className="text-xs h-7 px-3">
+                Masuk
               </Button>
             </Link>
           </div>
@@ -259,74 +251,54 @@ export default function HomePage() {
           <MoodMeter />
         </section>
 
-        {/* 3. Quick Access Minimalist Grid (4 Fitur Berdua) */}
-        <section className="pt-1">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        {/* 3. Quick Access Minimalist Row (4 Fitur Berdua) */}
+        <section className="pt-0.5">
+          <div className="grid grid-cols-4 gap-2">
             {/* 1. Deep Talk */}
             <Link href="/cool-down" className="group">
-              <Card variant="interactive" className="p-3.5 rounded-xl flex items-center gap-3">
-                <div className="h-9 w-9 rounded-lg bg-sky-100 text-sky-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <Card variant="interactive" className="p-2.5 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-center">
+                <div className="h-9 w-9 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                   <HeartHandshake className="h-4.5 w-4.5" />
                 </div>
-                <div className="min-w-0">
-                  <h3 className="font-semibold text-xs text-appText group-hover:text-sky-600 truncate">
-                    Deep Talk
-                  </h3>
-                  <p className="text-[11px] text-appText-light truncate">
-                    Hati ke Hati
-                  </p>
-                </div>
+                <span className="font-semibold text-[11px] text-appText group-hover:text-sky-600 truncate w-full">
+                  Deep Talk
+                </span>
               </Card>
             </Link>
 
             {/* 2. Spin Wheel */}
             <Link href="/date-wheel" className="group">
-              <Card variant="interactive" className="p-3.5 rounded-xl flex items-center gap-3">
-                <div className="h-9 w-9 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <Card variant="interactive" className="p-2.5 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-center">
+                <div className="h-9 w-9 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                   <Compass className="h-4.5 w-4.5" />
                 </div>
-                <div className="min-w-0">
-                  <h3 className="font-semibold text-xs text-appText group-hover:text-purple-600 truncate">
-                    Spin Wheel
-                  </h3>
-                  <p className="text-[11px] text-appText-light truncate">
-                    Ide Berdua
-                  </p>
-                </div>
+                <span className="font-semibold text-[11px] text-appText group-hover:text-purple-600 truncate w-full">
+                  Spin Wheel
+                </span>
               </Card>
             </Link>
 
             {/* 3. Wishlist */}
             <Link href="/capsule-bucket" className="group">
-              <Card variant="interactive" className="p-3.5 rounded-xl flex items-center gap-3">
-                <div className="h-9 w-9 rounded-lg bg-pink-100 text-pink-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <Card variant="interactive" className="p-2.5 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-center">
+                <div className="h-9 w-9 rounded-xl bg-pink-100 text-pink-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                   <Sparkles className="h-4.5 w-4.5" />
                 </div>
-                <div className="min-w-0">
-                  <h3 className="font-semibold text-xs text-appText group-hover:text-pink-600 truncate">
-                    Wishlist
-                  </h3>
-                  <p className="text-[11px] text-appText-light truncate">
-                    Impian Berdua
-                  </p>
-                </div>
+                <span className="font-semibold text-[11px] text-appText group-hover:text-pink-600 truncate w-full">
+                  Wishlist
+                </span>
               </Card>
             </Link>
 
-            {/* 4. Catatan Kita */}
+            {/* 4. Catatan */}
             <Link href="/notes" className="group">
-              <Card variant="interactive" className="p-3.5 rounded-xl flex items-center gap-3">
-                <div className="h-9 w-9 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <Card variant="interactive" className="p-2.5 rounded-2xl flex flex-col items-center justify-center gap-1.5 text-center">
+                <div className="h-9 w-9 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
                   <BookHeart className="h-4.5 w-4.5" />
                 </div>
-                <div className="min-w-0">
-                  <h3 className="font-semibold text-xs text-appText group-hover:text-emerald-600 truncate">
-                    Catatan Kita
-                  </h3>
-                  <p className="text-[11px] text-appText-light truncate">
-                    Buku Saku
-                  </p>
-                </div>
+                <span className="font-semibold text-[11px] text-appText group-hover:text-emerald-600 truncate w-full">
+                  Catatan
+                </span>
               </Card>
             </Link>
           </div>

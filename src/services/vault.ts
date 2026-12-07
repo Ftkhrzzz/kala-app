@@ -3,8 +3,10 @@ import { VaultFolder, VaultItem } from "@/types/database";
 import { APP_CONFIG } from "@/lib/constants";
 import { uploadPublicMedia, isCloudinaryUrl, deleteFromCloudinary } from "@/lib/cloudinary";
 import { hashString } from "@/lib/utils";
+import { isLocalDemoActive, LOCAL_DEMO_FOLDERS } from "@/lib/localDemo";
 
 export async function getVaultFolders(coupleId: string): Promise<VaultFolder[]> {
+  if (isLocalDemoActive()) return LOCAL_DEMO_FOLDERS;
   const supabase = createClient();
   const { data, error } = await supabase
     .from("vault_folders")
@@ -41,6 +43,7 @@ export async function getVaultItems(
   folderId?: string | null,
   isHidden: boolean = false
 ): Promise<VaultItem[]> {
+  if (isLocalDemoActive()) return [];
   const supabase = createClient();
   let query = supabase
     .from("vault_items")
@@ -215,6 +218,7 @@ export async function deleteMultipleVaultItems(items: VaultItem[]): Promise<void
 }
 
 export async function getHighlightVaultItems(coupleId: string): Promise<VaultItem[]> {
+  if (isLocalDemoActive()) return [];
   const supabase = createClient();
   const { data, error } = await supabase
     .from("vault_items")

@@ -297,23 +297,17 @@ export default function DateWheelPage() {
     <AppShell>
       <div className="max-w-md mx-auto space-y-4 pb-8">
         {/* Header - Simple & Clean */}
-        <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-2.5">
-            <Link
-              href="/features"
-              className="p-2 -ml-2 rounded-full text-appText-light hover:text-appText hover:bg-surface/80 active:scale-95 transition-all"
-            >
-              <ChevronLeft className="h-5 w-5" />
-            </Link>
-            <div>
-              <h1 className="text-xl font-bold tracking-tight text-appText">
-                Spin Wheel
-              </h1>
-              <p className="text-xs text-appText-light">
-                Putar untuk memilih ide kencan
-              </p>
-            </div>
-          </div>
+        <div className="flex items-center gap-2 px-1">
+          <Link
+            href="/features"
+            className="p-2 -ml-2 rounded-full text-appText-light hover:text-appText hover:bg-surface/80 active:scale-95 transition-all"
+            aria-label="Kembali"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </Link>
+          <h1 className="text-xl font-bold tracking-tight text-appText">
+            Spin Wheel
+          </h1>
         </div>
 
         {/* The Wheel Visual Section */}
@@ -364,7 +358,7 @@ export default function DateWheelPage() {
           <form onSubmit={handleAddOption} className="flex items-center gap-2">
             <input
               type="text"
-              placeholder="Tulis ide kencan..."
+              placeholder="Tulis ide..."
               value={newOptionText}
               onChange={(e) => setNewOptionText(e.target.value)}
               className="flex-1 min-w-0 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-appText placeholder:text-appText-muted/70 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all"

@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/ui/Toast";
 import { playSound } from "@/lib/sound";
+import { isLocalDemoActive } from "@/lib/localDemo";
 
 const TABLE_EVENT_MAP: Record<string, string> = {
   mood_entries: "kala_thread_updated",
@@ -42,7 +43,7 @@ export function useCoupleRealtime() {
   toastRef.current = toast;
 
   useEffect(() => {
-    if (!user?.id) return;
+    if (!user?.id || isLocalDemoActive()) return;
 
     const supabase = createClient();
     const channel = supabase.channel(`kala-realtime-${couple?.id || user.id}`);

@@ -601,9 +601,6 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
             <p className="text-xs font-semibold text-appText">
               {customization.logo.type === "image" ? "Foto Logo Terpasang" : "Foto Logo Kustom"}
             </p>
-            <p className="text-[11px] text-appText-light mt-0.5 truncate">
-              Pilih foto favorit dan sesuaikan posisinya
-            </p>
           </div>
 
           <button
@@ -623,8 +620,8 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
             className="hidden"
           />
         </div>
-        <p className="text-[10px] text-appText-light px-1 leading-relaxed">
-          Ikon & nama app di layar HP ikut berubah saat dipasang (Install App). Jika sudah terpasang di HP, hapus lalu pasang ulang setelah ganti logo.
+        <p className="text-[10px] text-appText-light px-1">
+          Berlaku saat Install App ke Home Screen.
         </p>
       </div>
 

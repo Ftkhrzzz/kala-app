@@ -697,24 +697,27 @@ export default function CoolDownPage() {
     <AppShell>
       <div className="space-y-4 max-w-xl mx-auto pb-8">
 
-        {/* Back + Cancel */}
-        <div className="flex items-center justify-between">
-          <Link href="/features" className="inline-flex items-center gap-1.5 text-xs font-medium text-appText-light hover:text-appText transition-colors">
-            <ChevronLeft className="h-4 w-4" /><span>Semua Fitur</span>
-          </Link>
+        {/* Header + Back + Cancel */}
+        <div className="flex items-center justify-between gap-2 px-1">
+          <div className="flex items-center gap-2">
+            <Link
+              href="/features"
+              className="p-2 -ml-2 rounded-full text-appText-light hover:text-appText hover:bg-surface/80 active:scale-95 transition-all"
+              aria-label="Kembali"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </Link>
+            <h1 className="text-xl font-bold tracking-tight text-appText">Deep Talk</h1>
+          </div>
           {activeSession && (
-            <button onClick={() => setCancelModalOpen(true)} className="text-xs text-status-error/80 hover:text-status-error font-medium transition-colors">
+            <button onClick={() => setCancelModalOpen(true)} className="text-xs text-status-error/80 hover:text-status-error font-medium transition-colors cursor-pointer">
               Batalkan Sesi
             </button>
           )}
         </div>
 
-        {/* Title + 3 Tabs */}
+        {/* 3 Tabs */}
         <div className="space-y-3">
-          <div>
-            <h1 className="text-xl font-bold text-appText">Deep Talk</h1>
-            <p className="text-xs text-appText-light">Bicara dari hati ke hati, buat janji &amp; denda</p>
-          </div>
           <div className="flex items-center p-1 rounded-2xl bg-surface border border-border gap-0.5">
             {(["room", "archive", "pledges"] as MainTab[]).map((tab) => {
               const icons = { room: MessageSquareHeart, archive: BookOpen, pledges: ScrollText };
@@ -780,7 +783,7 @@ export default function CoolDownPage() {
                       onChange={setMyFeelings}
                       onSave={handleSaveFeelings}
                       isSaving={isSavingFeelings}
-                      placeholder="Apa yang kamu rasakan? Tulis jujur di sini..."
+                      placeholder="Tulis perasaanmu..."
                       isSaved={!isEditingFeelings && !!myPerspective}
                       onEdit={() => setIsEditingFeelings(true)}
                     />
@@ -823,7 +826,7 @@ export default function CoolDownPage() {
                       onChange={setMyAck}
                       onSave={handleSaveAck}
                       isSaving={isSavingAck}
-                      placeholder='Contoh: "Aku mendengarmu. Aku mengerti kamu merasa lelah dan butuh kepercayaanku kembali..."'
+                      placeholder="Tulis tanggapanmu..."
                       rows={3}
                       isSaved={!isEditingAck && !!myAckData}
                       onEdit={() => setIsEditingAck(true)}
@@ -858,7 +861,7 @@ export default function CoolDownPage() {
                       onChange={setMySolution}
                       onSave={handleSaveSolution}
                       isSaving={isSavingSolution}
-                      placeholder="Menurutku, solusi terbaik adalah..."
+                      placeholder="Usulan solusi..."
                       isSaved={!isEditingSolution && !!mySolutionData}
                       onEdit={() => setIsEditingSolution(true)}
                     />
@@ -994,7 +997,7 @@ export default function CoolDownPage() {
           <div className="space-y-1.5">
             {logs.length === 0 ? (
               <div className="text-center py-10 px-4 rounded-2xl border border-dashed border-border bg-surface/50">
-                <p className="text-xs text-appText-light">Belum ada kesepakatan tersimpan.</p>
+                <p className="text-xs text-appText-light">Belum ada arsip</p>
               </div>
             ) : (
               <>
@@ -1202,7 +1205,7 @@ export default function CoolDownPage() {
               {pledges.length === 0 ? (
                 <div className="text-center py-10 rounded-2xl border border-dashed border-border bg-surface/50">
                   <ScrollText className="h-8 w-8 text-appText-light mx-auto mb-2 opacity-40" />
-                  <p className="text-xs text-appText-light">Belum ada janji formal.</p>
+                  <p className="text-xs text-appText-light">Belum ada janji</p>
                 </div>
               ) : (
                 pledges.map((pledge) => {

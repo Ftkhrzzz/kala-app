@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/client";
 import { CoolDownSession, ReconciliationLog, StructuredCoolDownData } from "@/types/database";
+import { isLocalDemoActive } from "@/lib/localDemo";
 
 export function parseCoolDownData(notes: string | null): StructuredCoolDownData {
   if (!notes) {
@@ -23,6 +24,7 @@ export function parseCoolDownData(notes: string | null): StructuredCoolDownData 
 }
 
 export async function getActiveSession(coupleId: string): Promise<CoolDownSession | null> {
+  if (isLocalDemoActive()) return null;
   const supabase = createClient();
   const { data, error } = await supabase
     .from("cool_down_sessions")
@@ -162,6 +164,7 @@ export async function resolveCoolDownSession(
 }
 
 export async function getReconciliationLogs(coupleId: string): Promise<ReconciliationLog[]> {
+  if (isLocalDemoActive()) return [];
   const supabase = createClient();
   const { data, error } = await supabase
     .from("reconciliation_logs")

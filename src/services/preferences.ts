@@ -1,7 +1,9 @@
 import { createClient } from "@/lib/supabase/client";
 import { CouplePreference } from "@/types/database";
+import { isLocalDemoActive, LOCAL_DEMO_NOTE } from "@/lib/localDemo";
 
 export async function getPreferences(coupleId: string): Promise<CouplePreference[]> {
+  if (isLocalDemoActive()) return [];
   const supabase = createClient();
   const { data, error } = await supabase
     .from("couple_preferences")
@@ -55,6 +57,7 @@ export async function deletePreference(preferenceId: string): Promise<void> {
 // ==========================================
 
 export async function getPartnerNote(coupleId: string, userId?: string): Promise<string> {
+  if (isLocalDemoActive()) return LOCAL_DEMO_NOTE;
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Pengguna belum login");

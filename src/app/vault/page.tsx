@@ -1111,7 +1111,10 @@ export default function VaultPage() {
 
         {/* Batch Action Bar (Mode Pilih) */}
         {isSelectMode && (
-          <div className="sticky top-0 z-20 p-2.5 rounded-2xl bg-surface border border-primary/30 shadow-sm flex flex-wrap items-center justify-between gap-2">
+          <div
+            className="sticky top-0 z-20 p-2.5 rounded-2xl border border-primary/30 shadow-md flex flex-wrap items-center justify-between gap-2"
+            style={{ backgroundColor: "var(--color-surface-solid, #FFFFFF)" }}
+          >
             <span className="text-xs font-semibold text-appText pl-1">
               {selectedItemIds.length} dipilih
             </span>
@@ -1175,7 +1178,7 @@ export default function VaultPage() {
               </h2>
               <p className="text-xs text-appText-light flex items-center gap-1.5 mt-0.5">
                 <Users className="h-3 w-3 text-primary shrink-0" />
-                <span>{currentDisplayedItems.length} item • Album Bersama</span>
+                <span>{currentDisplayedItems.length} item</span>
               </p>
             </div>
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -1295,27 +1298,18 @@ export default function VaultPage() {
             selectedFolder) && (
             <div>
               {currentDisplayedItems.length === 0 ? (
-                <div className="text-center py-16 px-4">
-                  <div className="h-14 w-14 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-3 text-primary">
+                <div className="text-center py-16 px-4 space-y-4">
+                  <div className="h-14 w-14 rounded-full bg-primary/10 flex items-center justify-center mx-auto text-primary">
                     <FolderPlus className="h-7 w-7" />
                   </div>
-                  <p className="text-base font-bold text-appText">
+                  <p className="text-sm font-semibold text-appText">
                     {selectedFolder
-                      ? `Album "${selectedFolder.name}" Masih Kosong`
+                      ? "Album Masih Kosong"
                       : activeTab === "favorites"
                       ? "Belum Ada Favorit"
                       : activeTab === "videos"
                       ? "Belum Ada Video"
                       : "Belum Ada Foto"}
-                  </p>
-                  <p className="text-xs text-appText-light mt-1 mb-5 max-w-xs mx-auto leading-relaxed">
-                    {selectedFolder
-                      ? `Kamu maupun ${partnerDisplayName || "pasanganmu"} bisa menyimpan foto dan video kenangan manis ke album bersama ini.`
-                      : activeTab === "favorites"
-                      ? "Buka foto dan sentuh love ❤️ untuk memasukkannya ke Favorit."
-                      : activeTab === "videos"
-                      ? "Unggah video kenangan manis berdua."
-                      : "Sentuh tanda + di kanan atas untuk menyimpan momen berdua."}
                   </p>
                   {activeTab !== "favorites" && (
                     <Button
@@ -1328,7 +1322,7 @@ export default function VaultPage() {
                       className="text-xs gap-1.5 px-4 py-2 cursor-pointer"
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      <span>{selectedFolder ? "Unggah ke Album Ini" : "Unggah Sekarang"}</span>
+                      <span>Unggah</span>
                     </Button>
                   )}
                 </div>
@@ -1479,21 +1473,16 @@ export default function VaultPage() {
             {!couple?.hidden_vault_password_hash ? (
               <div className="max-w-sm mx-auto py-10 px-4">
                 <div className="p-5 rounded-2xl bg-surface border border-border/70 shadow-sm space-y-4 text-center">
-                  <div className="h-14 w-14 rounded-full bg-primary/10 text-primary flex items-center justify-center mx-auto shadow-xs">
-                    <ShieldCheck className="h-7 w-7" />
+                  <div className="h-12 w-12 rounded-full bg-primary/10 text-primary flex items-center justify-center mx-auto shadow-xs">
+                    <ShieldCheck className="h-6 w-6" />
                   </div>
-                  <div>
-                    <h3 className="text-base font-bold text-appText">Buat Sandi Hidden Vault Berdua</h3>
-                    <p className="text-xs text-appText-light mt-1 leading-relaxed">
-                      Sandi ini khusus untuk ruang rahasia kalian berdua (berbeda dari passcode aplikasi) dan berlaku untuk kamu maupun {partnerDisplayName || "pasanganmu"}.
-                    </p>
-                  </div>
+                  <h3 className="text-base font-bold text-appText">Buat Sandi Hidden Vault</h3>
 
                   <form onSubmit={handleSetupHiddenPassword} className="space-y-3 text-left">
                     <div className="relative">
                       <input
                         type={showSetupPassword ? "text" : "password"}
-                        placeholder="Buat sandi kuat..."
+                        placeholder="Buat sandi kuat"
                         value={setupPassword}
                         onChange={(e) => setSetupPassword(e.target.value)}
                         className="w-full bg-surface-muted/60 border border-border/80 rounded-xl pl-3 pr-10 py-2.5 text-sm text-appText focus:outline-hidden focus:ring-1 focus:ring-primary"
@@ -1514,7 +1503,7 @@ export default function VaultPage() {
 
                     <input
                       type={showSetupPassword ? "text" : "password"}
-                      placeholder="Ulangi sandi kuat..."
+                      placeholder="Ulangi sandi"
                       value={setupConfirmPassword}
                       onChange={(e) => setSetupConfirmPassword(e.target.value)}
                       className="w-full bg-surface-muted/60 border border-border/80 rounded-xl px-3 py-2.5 text-sm text-appText focus:outline-hidden focus:ring-1 focus:ring-primary"
@@ -1529,34 +1518,29 @@ export default function VaultPage() {
                       disabled={!setupStrength.isValid || !setupConfirmPassword}
                       className="w-full text-xs"
                     >
-                      Simpan Sandi &amp; Buka
+                      Simpan &amp; Buka
                     </Button>
                   </form>
                 </div>
               </div>
             ) : !isHiddenUnlocked ? (
               <div className="max-w-xs mx-auto py-12 px-4 text-center space-y-4">
-                <div className="h-14 w-14 rounded-full bg-primary/10 text-primary flex items-center justify-center mx-auto shadow-sm">
-                  <Lock className="h-7 w-7" />
+                <div className="h-12 w-12 rounded-full bg-primary/10 text-primary flex items-center justify-center mx-auto shadow-xs">
+                  <Lock className="h-6 w-6" />
                 </div>
-                <div>
-                  <h3 className="text-base font-bold text-appText">Hidden Vault Terkunci</h3>
-                  <p className="text-xs text-appText-light mt-1 leading-relaxed">
-                    Masukkan sandi khusus Hidden Vault berdua untuk melihat &amp; mengelola foto/video rahasia.
-                  </p>
-                </div>
+                <h3 className="text-base font-bold text-appText">Hidden Vault</h3>
 
                 {cooldownSecondsLeft > 0 && (
                   <div className="px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/30 text-xs font-medium text-status-error">
-                    Terlalu banyak percobaan salah. Tunggu {cooldownSecondsLeft} detik.
+                    Tunggu {cooldownSecondsLeft} detik.
                   </div>
                 )}
 
-                <form onSubmit={handleUnlockHidden} className="space-y-3 pt-1">
+                <form onSubmit={handleUnlockHidden} className="space-y-3">
                   <div className="relative">
                     <input
                       type={showHiddenPassword ? "text" : "password"}
-                      placeholder="Masukkan sandi Hidden Vault..."
+                      placeholder="Masukkan sandi"
                       value={hiddenPasswordInput}
                       onChange={(e) => setHiddenPasswordInput(e.target.value)}
                       disabled={cooldownSecondsLeft > 0}
@@ -1581,7 +1565,7 @@ export default function VaultPage() {
                     disabled={!hiddenPasswordInput || cooldownSecondsLeft > 0}
                     className="w-full text-xs"
                   >
-                    Buka Hidden Vault
+                    Buka
                   </Button>
                 </form>
               </div>
@@ -1642,17 +1626,14 @@ export default function VaultPage() {
                 )}
 
                 {hiddenItems.length === 0 ? (
-                  <div className="text-center py-20 px-4">
-                    <div className="h-14 w-14 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-3 text-primary">
+                  <div className="text-center py-16 px-4 space-y-4">
+                    <div className="h-14 w-14 rounded-full bg-primary/10 flex items-center justify-center mx-auto text-primary">
                       <ShieldCheck className="h-7 w-7" />
                     </div>
-                    <p className="text-sm font-semibold text-appText">Hidden Vault Masih Kosong</p>
-                    <p className="text-xs text-appText-light mt-1 mb-5 max-w-xs mx-auto leading-relaxed">
-                      Foto &amp; video rahasia di sini tersimpan aman di penyimpanan privat dan hanya bisa dibuka berdua dengan {partnerDisplayName || "pasanganmu"}.
-                    </p>
+                    <p className="text-sm font-semibold text-appText">Hidden Vault Kosong</p>
                     <Button size="sm" variant="primary" onClick={() => setUploadModalOpen(true)} className="text-xs gap-1.5 px-4">
                       <Plus className="h-3.5 w-3.5" />
-                      <span>Unggah ke Hidden Vault</span>
+                      <span>Unggah</span>
                     </Button>
                   </div>
                 ) : (
@@ -1786,7 +1767,7 @@ export default function VaultPage() {
                     </div>
 
                     <div className="text-center py-6 text-[11px] text-appText-light font-medium">
-                      {photoCount} Foto{videoCount > 0 ? `, ${videoCount} Video` : ""} Rahasia • Privat Berdua
+                      {photoCount} Foto{videoCount > 0 ? `, ${videoCount} Video` : ""}
                     </div>
                   </div>
                 )}
@@ -1885,7 +1866,7 @@ export default function VaultPage() {
               type="text"
               value={captionInput}
               onChange={(e) => setCaptionInput(e.target.value)}
-              placeholder="Tulis cerita singkat momen ini... (opsional)"
+              placeholder="Keterangan (opsional)"
               className="w-full bg-surface-muted/60 border border-border/80 rounded-xl px-3 py-2 text-xs text-appText focus:outline-hidden focus:ring-1 focus:ring-primary placeholder:text-appText-light/60"
             />
 

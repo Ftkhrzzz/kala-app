@@ -626,10 +626,7 @@ export default function SettingsPage() {
       <div className="max-w-xl mx-auto space-y-4 pb-8">
         {/* Header */}
         <div className="flex items-center justify-between px-1">
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-appText">Pengaturan</h1>
-            <p className="text-xs text-appText-light">Kelola profil, tampilan, dan privasi akunmu</p>
-          </div>
+          <h1 className="text-xl font-bold tracking-tight text-appText">Pengaturan</h1>
         </div>
 
         {/* Quick Profile Summary Card */}
@@ -676,7 +673,6 @@ export default function SettingsPage() {
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm font-bold text-appText truncate">Profil Kamu</h3>
-                  <p className="text-[11px] text-appText-light truncate">Foto profil & nama akun</p>
                 </div>
               </div>
               <ChevronDown
@@ -786,9 +782,6 @@ export default function SettingsPage() {
                       {partner ? "Terhubung" : "Belum"}
                     </span>
                   </div>
-                  <p className="text-[11px] text-appText-light truncate">
-                    {partner ? `Panggilan sayang untuk ${partnerDisplayName}` : "Kode undangan & hubungkan pasangan"}
-                  </p>
                 </div>
               </div>
               <ChevronDown
@@ -827,7 +820,7 @@ export default function SettingsPage() {
                         </div>
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-appText truncate">{partnerDisplayName}</p>
-                          <p className="text-[11px] text-status-success">Ruang privat aktif ✓</p>
+                          <p className="text-[11px] text-status-success">Terhubung</p>
                         </div>
                       </div>
                       <Button variant="tertiary" size="sm" onClick={handleUnlink} isLoading={isUnlinking} className="text-[11px] text-appText-light hover:text-status-danger shrink-0">
@@ -837,12 +830,7 @@ export default function SettingsPage() {
 
                     {/* Panggilan Sayang */}
                     <div className="space-y-2 pt-1">
-                      <div>
-                        <p className="text-xs font-semibold text-appText">Panggilan sayang</p>
-                        <p className="text-[11px] text-appText-light">
-                          Nama yang kamu pakai untuk memanggil {partner.username} di ponselmu.
-                        </p>
-                      </div>
+                      <p className="text-xs font-semibold text-appText">Panggilan sayang</p>
                       <form onSubmit={handleSavePartnerNickname} className="flex gap-2">
                         <input
                           value={partnerNicknameInput}
@@ -898,7 +886,6 @@ export default function SettingsPage() {
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm font-bold text-appText truncate">Tema Aplikasi</h3>
-                  <p className="text-[11px] text-appText-light truncate">Warna tema, nama apk, logo, & latar</p>
                 </div>
               </div>
               <ChevronDown
@@ -950,9 +937,6 @@ export default function SettingsPage() {
                         : "Nonaktif"}
                     </span>
                   </div>
-                  <p className="text-[11px] text-appText-light truncate">
-                    Pelukan, Heart Battery, Deep Talk, &amp; Tagihan Denda
-                  </p>
                 </div>
               </div>
               <ChevronDown
@@ -964,15 +948,10 @@ export default function SettingsPage() {
             </button>
 
             {activeMenu === "notifications" && (
-              <div className="px-4 pb-4 pt-2 border-t border-border/50 space-y-3 animate-in fade-in duration-200">
-                <p className="text-xs text-appText-light leading-relaxed pt-1">
-                  Kirim notifikasi ke layar HP saat aplikasi ditutup khusus untuk kabar penting:
-                  pelukan darurat, Heart Battery rendah / balasan perhatian, cerita baru, Deep Talk, serta janji &amp; tagihan denda.
-                </p>
-
+              <div className="px-4 pb-4 pt-3 border-t border-border/50 space-y-3 animate-in fade-in duration-200">
                 {pushStatus === "denied" && (
                   <p className="text-[11px] text-status-error bg-rose-500/10 border border-rose-500/25 rounded-xl p-2.5">
-                    Izin notifikasi diblokir di browser/HP. Aktifkan izin notifikasi di pengaturan browser atau Pengaturan HP untuk situs ini.
+                    Izin notifikasi diblokir. Aktifkan di pengaturan browser/HP untuk situs ini.
                   </p>
                 )}
 
@@ -984,7 +963,7 @@ export default function SettingsPage() {
 
                 {pushStatus === "unsupported" && (
                   <p className="text-[11px] text-appText-light bg-surface-muted/70 border border-border/60 rounded-xl p-2.5">
-                    Perangkat/browser ini belum mendukung Web Push. Di iPhone (iOS 16.4+), pasang dulu Kala ke Home Screen lalu buka dari ikonnya.
+                    Browser ini belum mendukung Web Push. Di iPhone, pasang dulu Kala ke Home Screen.
                   </p>
                 )}
 
@@ -1036,9 +1015,6 @@ export default function SettingsPage() {
                     )}
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-appText">Suara Interaksi</p>
-                      <p className="text-[11px] text-appText-light truncate">
-                        Bunyi khas untuk pelukan, baterai &amp; notif penting
-                      </p>
                     </div>
                   </div>
                   <button
@@ -1055,7 +1031,7 @@ export default function SettingsPage() {
                 </div>
 
                 <p className="text-[10px] text-appText-light leading-relaxed">
-                  Khusus iPhone (iOS 16.4+), pastikan Kala dibuka dari ikon Home Screen agar notifikasi HP muncul.
+                  Untuk iPhone, buka dari Home Screen agar notif muncul.
                 </p>
               </div>
             )}
@@ -1074,7 +1050,6 @@ export default function SettingsPage() {
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm font-bold text-appText truncate">Keamanan & Privasi</h3>
-                  <p className="text-[11px] text-appText-light truncate">Passcode 6-angka & kunci cadangan</p>
                 </div>
               </div>
               <ChevronDown
@@ -1086,10 +1061,7 @@ export default function SettingsPage() {
             </button>
 
             {activeMenu === "security" && (
-              <div className="px-4 pb-4 pt-1 border-t border-border/50 space-y-3 animate-in fade-in duration-200">
-                <p className="text-xs text-appText-light pt-2">
-                  Atur passcode untuk mengunci ruang privat aplikasi saat ditinggalkan.
-                </p>
+              <div className="px-4 pb-4 pt-3 border-t border-border/50 space-y-3 animate-in fade-in duration-200">
                 <form onSubmit={handleUpdateSecurity} className="space-y-3">
                   <input
                     type="password"
@@ -1137,7 +1109,6 @@ export default function SettingsPage() {
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm font-bold text-appText truncate">Akun & Sesi</h3>
-                  <p className="text-[11px] text-appText-light truncate">Kunci aplikasi & keluar dari akun</p>
                 </div>
               </div>
               <ChevronDown

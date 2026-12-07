@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/client";
 import { TimeCapsule, BucketListItem } from "@/types/database";
+import { isLocalDemoActive, LOCAL_DEMO_BUCKET_ITEMS } from "@/lib/localDemo";
 
 export async function getTimeCapsules(coupleId: string): Promise<TimeCapsule[]> {
   const supabase = createClient();
@@ -61,6 +62,7 @@ export async function deleteTimeCapsule(id: string): Promise<void> {
 }
 
 export async function getBucketList(coupleId: string): Promise<BucketListItem[]> {
+  if (isLocalDemoActive()) return LOCAL_DEMO_BUCKET_ITEMS;
   const supabase = createClient();
   const { data, error } = await supabase
     .from("bucket_list_items")

@@ -100,23 +100,17 @@ export default function WishlistPage() {
     <AppShell>
       <div className="space-y-4 max-w-lg mx-auto pb-8">
         {/* Header */}
-        <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-2.5">
-            <Link
-              href="/features"
-              className="p-2 -ml-2 rounded-full text-appText-light hover:text-appText hover:bg-surface/80 active:scale-95 transition-all"
-            >
-              <ChevronLeft className="h-5 w-5" />
-            </Link>
-            <div>
-              <h1 className="text-xl font-bold tracking-tight text-appText">
-                Wishlist
-              </h1>
-              <p className="text-xs text-appText-light">
-                Daftar impian &amp; rencana kita berdua
-              </p>
-            </div>
-          </div>
+        <div className="flex items-center gap-2 px-1">
+          <Link
+            href="/features"
+            className="p-2 -ml-2 rounded-full text-appText-light hover:text-appText hover:bg-surface/80 active:scale-95 transition-all"
+            aria-label="Kembali"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </Link>
+          <h1 className="text-xl font-bold tracking-tight text-appText">
+            Wishlist
+          </h1>
         </div>
 
         {/* Wishlist Card Container */}
@@ -136,7 +130,7 @@ export default function WishlistPage() {
           <form onSubmit={handleAddBucket} className="flex items-center gap-2">
             <input
               type="text"
-              placeholder="Tulis wishlist baru berdua..."
+              placeholder="Tulis wishlist..."
               value={newBucketText}
               onChange={(e) => setNewBucketText(e.target.value)}
               className="flex-1 min-w-0 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-appText placeholder:text-appText-muted/70 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all"
@@ -156,8 +150,8 @@ export default function WishlistPage() {
           {/* List Wishlist */}
           <div className="space-y-1.5 pt-1">
             {bucketItems.length === 0 ? (
-              <p className="text-xs text-appText-muted text-center py-6 italic">
-                Belum ada wishlist. Tulis wishlist pertamamu di atas!
+              <p className="text-xs text-appText-muted text-center py-6">
+                Belum ada wishlist.
               </p>
             ) : (
               bucketItems.map((item) => (

@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/client";
 import { CoupleStory, CouplePost, StoryReaction, PostComment } from "@/types/database";
 import { uploadPublicMedia, isCloudinaryUrl, deleteFromCloudinary } from "@/lib/cloudinary";
 import { notifyPartnerPush } from "@/services/push";
+import { isLocalDemoActive } from "@/lib/localDemo";
 
 // Helper event to notify listeners of feed updates
 export function notifyFeedUpdated(): void {
@@ -58,6 +59,7 @@ export async function cleanupExpiredStories(coupleId: string): Promise<void> {
 }
 
 export async function getActiveStories(coupleId: string): Promise<CoupleStory[]> {
+  if (isLocalDemoActive()) return [];
   void cleanupExpiredStories(coupleId);
 
   const supabase = createClient();

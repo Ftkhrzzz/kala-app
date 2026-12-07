@@ -8,7 +8,8 @@ import { useAuth } from "@/context/AuthContext";
 import { useCustomization } from "@/context/CustomizationContext";
 import { AppBrandIcon } from "@/components/shared/AppBrandIcon";
 import { useToast } from "@/components/ui/Toast";
-import { Loader2, ShieldCheck } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { isLocalDevHost, enableLocalDemo } from "@/lib/localDemo";
 
 interface GoogleAuthScreenProps {
   mode: "login" | "register";
@@ -36,12 +37,23 @@ const GoogleIcon: React.FC<{ className?: string }> = ({ className = "h-5 w-5" })
 );
 
 export const GoogleAuthScreen: React.FC<GoogleAuthScreenProps> = ({ mode }) => {
-  const { user, loading } = useAuth();
+  const { user, loading, refreshUserData } = useAuth();
   const { customization } = useCustomization();
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [showLocalDemo, setShowLocalDemo] = useState(false);
   const router = useRouter();
   const toast = useToast();
   const supabase = createClient();
+
+  useEffect(() => {
+    setShowLocalDemo(isLocalDevHost());
+  }, []);
+
+  const handleLocalDemoLogin = async () => {
+    enableLocalDemo();
+    await refreshUserData();
+    window.location.href = "/";
+  };
 
   const isRegister = mode === "register";
   const isWallpaper = customization.bgMode === "image" && Boolean(customization.customBgImage);
@@ -95,7 +107,7 @@ export const GoogleAuthScreen: React.FC<GoogleAuthScreenProps> = ({ mode }) => {
 
   return (
     <div
-      className={`min-h-screen flex flex-col items-center justify-center p-5 relative ${
+      className={`min-h-[100dvh] flex flex-col items-center justify-center px-6 py-10 relative ${
         isWallpaper ? "bg-transparent" : "bg-background"
       }`}
     >
@@ -106,38 +118,25 @@ export const GoogleAuthScreen: React.FC<GoogleAuthScreenProps> = ({ mode }) => {
         />
       )}
 
-      <div className="relative z-10 w-full max-w-sm">
-        {/* Brand Header */}
-        <div className="text-center mb-7">
-          <div className="inline-flex mb-3">
-            <AppBrandIcon
-              logo={customization.logo}
-              className="h-14 w-14 rounded-2xl bg-gradient-to-tr from-primary to-accent flex items-center justify-center text-white shadow-lg"
-              iconClassName="h-8 w-8"
-            />
-          </div>
+      <div className="relative z-10 w-full max-w-xs space-y-6">
+        {/* Minimal Brand Header */}
+        <div className="flex flex-col items-center text-center">
+          <AppBrandIcon
+            logo={customization.logo}
+            className="h-16 w-16 rounded-2xl bg-gradient-to-tr from-primary to-accent flex items-center justify-center text-white shadow-md mb-3"
+            iconClassName="h-8 w-8"
+          />
           <h1 className="text-2xl font-bold tracking-tight text-appText">
             {customization.appName || "Kala"}
           </h1>
-          <p className="text-xs text-appText-light mt-1">
-            {customization.tagline || "Ruang privat eksklusif berdua."}
-          </p>
         </div>
 
-        {/* Simple Auth Card */}
-        <div className="rounded-3xl bg-surface border border-border/80 shadow-modal p-6 sm:p-7 space-y-5">
-          <div className="text-center space-y-1.5">
-            <h2 className="text-lg font-bold text-appText">
-              {isRegister ? "Buat Akun Baru" : "Masuk ke Ruang Berdua"}
-            </h2>
-            <p className="text-xs text-appText-light leading-relaxed">
-              {isRegister
-                ? "Daftar cepat dengan Google, lalu hubungkan dengan pasanganmu."
-                : "Masuk dengan akun Google yang terhubung dengan pasanganmu."}
-            </p>
-          </div>
+        {/* Minimal Auth Card */}
+        <div className="rounded-3xl bg-surface border border-border/80 shadow-modal p-6 space-y-4">
+          <h2 className="text-center text-base font-bold text-appText">
+            {isRegister ? "Buat Akun" : "Masuk"}
+          </h2>
 
-          {/* Primary Google Action */}
           <button
             type="button"
             onClick={handleGoogleAuth}
@@ -151,22 +150,14 @@ export const GoogleAuthScreen: React.FC<GoogleAuthScreenProps> = ({ mode }) => {
             )}
             <span>
               {isGoogleLoading
-                ? "Menghubungkan Google..."
+                ? "Menghubungkan..."
                 : isRegister
                 ? "Daftar dengan Google"
                 : "Lanjutkan dengan Google"}
             </span>
           </button>
 
-          {isRegister && (
-            <p className="text-[11px] text-appText-light text-center leading-relaxed px-2">
-              Passcode 6-angka dapat diatur setelah masuk di menu{" "}
-              <span className="font-medium text-appText">Pengaturan</span>.
-            </p>
-          )}
-
-          {/* Switch between Login & Register */}
-          <p className="text-center text-xs text-appText-light pt-1">
+          <p className="text-center text-xs text-appText-light">
             {isRegister ? (
               <>
                 Sudah punya akun?{" "}
@@ -178,17 +169,21 @@ export const GoogleAuthScreen: React.FC<GoogleAuthScreenProps> = ({ mode }) => {
               <>
                 Belum punya akun?{" "}
                 <Link href="/register" className="font-semibold text-primary hover:underline">
-                  Buat akun
+                  Daftar
                 </Link>
               </>
             )}
           </p>
-        </div>
 
-        {/* Minimal Privacy Note */}
-        <div className="flex items-center justify-center gap-1.5 text-[11px] text-appText-light mt-5">
-          <ShieldCheck className="h-3.5 w-3.5 text-primary/70" />
-          <span>Privat & aman dengan Passcode 6-angka</span>
+          {showLocalDemo && (
+            <button
+              type="button"
+              onClick={handleLocalDemoLogin}
+              className="w-full py-2.5 px-4 rounded-2xl border border-dashed border-primary/40 bg-primary/5 hover:bg-primary/10 text-primary font-semibold text-xs transition-all active:scale-[0.98] cursor-pointer"
+            >
+              Masuk Akun Demo (Localhost)
+            </button>
+          )}
         </div>
       </div>
     </div>

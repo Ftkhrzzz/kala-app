@@ -5,6 +5,14 @@ import { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { Profile, Couple } from "@/types/database";
 import { getCurrentUserProfile, verifyPasscode, verifyTextKey } from "@/services/auth";
+import {
+  isLocalDemoActive,
+  disableLocalDemo,
+  LOCAL_DEMO_USER,
+  LOCAL_DEMO_PROFILE,
+  LOCAL_DEMO_PARTNER,
+  LOCAL_DEMO_COUPLE,
+} from "@/lib/localDemo";
 
 interface AuthContextType {
   user: User | null;
@@ -34,6 +42,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const supabase = createClient();
 
   const refreshUserData = useCallback(async () => {
+    if (isLocalDemoActive()) {
+      setUser(LOCAL_DEMO_USER);
+      setProfile(LOCAL_DEMO_PROFILE);
+      setPartner(LOCAL_DEMO_PARTNER);
+      setCouple(LOCAL_DEMO_COUPLE);
+      return;
+    }
     try {
       const { profile: p, partner: part, couple: c } = await getCurrentUserProfile();
       setProfile(p);
@@ -50,6 +65,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   useEffect(() => {
+    if (isLocalDemoActive()) {
+      setUser(LOCAL_DEMO_USER);
+      setProfile(LOCAL_DEMO_PROFILE);
+      setPartner(LOCAL_DEMO_PARTNER);
+      setCouple(LOCAL_DEMO_COUPLE);
+      setIsUnlocked(true);
+      setLoading(false);
+      return;
+    }
+
     // Initial session check
     supabase.auth
       .getUser()
@@ -116,6 +141,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signOut = async () => {
+    if (isLocalDemoActive()) {
+      disableLocalDemo();
+      setUser(null);
+      setProfile(null);
+      setPartner(null);
+      setCouple(null);
+      setIsUnlocked(false);
+      return;
+    }
     await supabase.auth.signOut();
     setUser(null);
     setProfile(null);

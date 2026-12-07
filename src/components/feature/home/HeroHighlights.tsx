@@ -20,12 +20,10 @@ import { useToast } from "@/components/ui/Toast";
 import { HeartFillIcon } from "@/components/ui/HeartFillIcon";
 import { StoryViewerModal } from "@/components/feature/feed/StoryViewerModal";
 import {
-  Sparkles,
   ChevronLeft,
   ChevronRight,
   Plus,
-  Star,
-  Check,
+  Heart,
   X,
   Image as ImageIcon,
   Camera,
@@ -342,20 +340,17 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
           </>
         ) : (
           /* Empty State */
-          <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-br from-surface via-primary/5 to-surface">
-            <div className="h-12 w-12 rounded-full bg-primary/10 text-primary flex items-center justify-center mb-3">
-              <ImageIcon className="h-6 w-6" />
+          <div className="absolute inset-0 flex flex-col items-center justify-center p-5 text-center bg-gradient-to-br from-surface via-primary/5 to-surface">
+            <div className="h-11 w-11 rounded-full bg-primary/10 text-primary flex items-center justify-center mb-2">
+              <ImageIcon className="h-5 w-5" />
             </div>
             <h3 className="text-sm font-semibold text-appText">
-              Belum Ada Foto Sorotan
+              Belum Ada Sorotan
             </h3>
-            <p className="text-xs text-appText-light mt-0.5 max-w-xs">
-              Pilih momen favorit berdua untuk ditampilkan di slide utama Beranda.
-            </p>
             <div className="flex gap-2 mt-3">
               <Button size="sm" variant="primary" onClick={openManageModal} className="text-xs gap-1.5">
-                <Star className="h-3.5 w-3.5" />
-                <span>Pilih dari Galeri</span>
+                <Heart className="h-3.5 w-3.5" />
+                <span>Pilih Foto</span>
               </Button>
             </div>
           </div>
@@ -394,11 +389,6 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
                 <p className="text-sm font-bold text-appText truncate">
                   {partnerDisplayName}
                 </p>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="text-xs text-appText-light font-medium">
-                    {partnerLoveTank ? "Sudah update hari ini" : "Belum update hari ini"}
-                  </span>
-                </div>
               </div>
             </div>
 
@@ -551,7 +541,7 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
                 >
                   <MessageCircleHeart className="h-3.5 w-3.5" />
                   <span>
-                    {partnerMood?.note ? "Balas Catatan" : "Kirim Perhatian"}
+                    {partnerMood?.note ? "Balas" : "Sapa"}
                   </span>
                 </button>
               </div>
@@ -563,45 +553,48 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
       {/* 3. Manage Highlights Modal */}
       {isManageModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <div className="relative w-full max-w-md rounded-2xl bg-surface border border-border p-5 shadow-xl space-y-4 max-h-[85vh] flex flex-col">
-            <div className="flex items-center justify-between pb-1 border-b border-border/60">
-              <div className="flex items-center gap-2">
-                <Star className="h-4 w-4 text-amber-400 fill-amber-400" />
-                <h3 className="font-semibold text-sm text-appText">
-                  Kelola Foto Sorotan Beranda
-                </h3>
-              </div>
+          <div
+            className="relative w-full max-w-md rounded-2xl border border-border p-5 shadow-xl space-y-4 max-h-[85vh] flex flex-col"
+            style={{ backgroundColor: "var(--color-surface-solid, #FFFFFF)" }}
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-border/60">
+              <h3 className="font-semibold text-sm text-appText">
+                Sorotan Beranda
+              </h3>
               <button
                 type="button"
                 onClick={() => setIsManageModalOpen(false)}
-                className="text-appText-light hover:text-appText p-1"
+                className="text-appText-light hover:text-appText p-1 cursor-pointer"
                 aria-label="Tutup"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="flex items-center justify-between text-xs text-appText-light">
-              <span>Klik tanda ⭐ pada foto untuk menampilkan di Beranda.</span>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleDirectUpload}
-                className="hidden"
-              />
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => fileInputRef.current?.click()}
-                isLoading={isUploading}
-                className="text-xs gap-1 shrink-0"
-              >
-                <Camera className="h-3.5 w-3.5" />
-                <span>Upload Baru</span>
-              </Button>
-            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleDirectUpload}
+              className="hidden"
+            />
+
+            {allVaultPhotos.length > 0 && (
+              <div className="flex items-center justify-between gap-2 text-xs text-appText-light">
+                <span>Ketuk foto untuk tampilkan di Beranda.</span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  isLoading={isUploading}
+                  className="text-xs gap-1 shrink-0"
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  <span>Upload Baru</span>
+                </Button>
+              </div>
+            )}
 
             {/* Photos Grid */}
             <div className="flex-1 overflow-y-auto space-y-2 pr-1 min-h-[220px]">
@@ -610,18 +603,19 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
                   Memuat foto...
                 </div>
               ) : allVaultPhotos.length === 0 ? (
-                <div className="py-12 text-center space-y-2">
+                <div className="py-14 text-center space-y-3">
                   <p className="text-xs text-appText-light">
-                    Belum ada foto di galeri bersama.
+                    Belum ada foto di galeri.
                   </p>
                   <Button
                     size="sm"
                     variant="primary"
+                    isLoading={isUploading}
                     onClick={() => fileInputRef.current?.click()}
                     className="text-xs gap-1"
                   >
                     <Plus className="h-3.5 w-3.5" />
-                    <span>Upload Foto Pertama</span>
+                    <span>Upload Foto</span>
                   </Button>
                 </div>
               ) : (
@@ -632,7 +626,7 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
                       onClick={() => handleToggleHighlight(photo)}
                       className={`relative aspect-square rounded-xl overflow-hidden cursor-pointer border-2 transition-all ${
                         photo.is_highlight
-                          ? "border-primary ring-2 ring-primary/20 scale-[0.98]"
+                          ? "border-accent ring-2 ring-accent/25 scale-[0.98]"
                           : "border-border/60 opacity-80 hover:opacity-100"
                       }`}
                     >
@@ -645,15 +639,15 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
                       <div
                         className={`absolute top-1.5 right-1.5 h-6 w-6 rounded-full flex items-center justify-center shadow-xs transition-colors ${
                           photo.is_highlight
-                            ? "bg-primary text-white"
-                            : "bg-black/40 text-white/80"
+                            ? "bg-accent text-white"
+                            : "bg-black/45 text-white/85"
                         }`}
                       >
-                        {photo.is_highlight ? (
-                          <Check className="h-3.5 w-3.5" />
-                        ) : (
-                          <Star className="h-3 w-3" />
-                        )}
+                        <Heart
+                          className={`h-3.5 w-3.5 ${
+                            photo.is_highlight ? "fill-white text-white" : ""
+                          }`}
+                        />
                       </div>
                     </div>
                   ))}
