@@ -189,6 +189,8 @@ export const LOCAL_DEMO_BUCKET_ITEMS: BucketListItem[] = [
     creator_id: "demo-user-1",
     item_text: "Piknik sore berdua",
     is_completed: false,
+    completed_by_id: null,
+    completed_at: null,
     created_at: NOW_ISO,
   },
 ];
