@@ -20,6 +20,7 @@ import {
   ChevronLeft,
 } from "lucide-react";
 import confetti from "canvas-confetti";
+import { playSound } from "@/lib/sound";
 
 export default function WishlistPage() {
   const { couple } = useAuth();
@@ -70,13 +71,14 @@ export default function WishlistPage() {
         prev.map((b) => (b.id === item.id ? { ...b, is_completed: nextStatus } : b))
       );
       if (nextStatus) {
+        playSound("success");
         confetti({
           particleCount: 80,
           spread: 60,
           origin: { y: 0.6 },
           colors: ["#10B981", "#8B5CF6", "#EC4899"],
         });
-        toast.success("Satu wishlist terwujud! 🎉");
+        toast.success("Satu wishlist terwujud.");
       }
     } catch {
       toast.error("Gagal memperbarui status.");

@@ -147,8 +147,8 @@ export async function sendTestPushToSelf(): Promise<{
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      title: "Tes Notifikasi Kala",
-      body: "Notifikasi HP aktif! Kabar penting dari pasanganmu akan muncul di sini.",
+      title: "Notifikasi aktif",
+      body: "Notifikasi HP siap digunakan",
       url: "/settings",
       tag: "kala-test",
       selfTest: true,

@@ -114,10 +114,8 @@ export async function createStory(
   if (error) throw new Error(error.message);
   notifyFeedUpdated();
   notifyPartnerPush({
-    title: "Cerita Baru ✨",
-    body: caption?.trim()
-      ? `Cerita baru: "${caption.trim()}"`
-      : "Pasanganmu baru saja membagikan cerita baru",
+    title: "Cerita baru",
+    body: caption?.trim() || "Pasanganmu mengunggah cerita baru",
     url: "/",
     tag: "kala-story",
   });

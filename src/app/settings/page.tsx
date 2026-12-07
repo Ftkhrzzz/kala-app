@@ -37,8 +37,15 @@ import {
   Bell,
   BellOff,
   Send,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { ThemeCustomizationCard } from "@/components/feature/settings/ThemeCustomizationCard";
+import {
+  isSoundEnabled,
+  setSoundEnabled as persistSoundEnabled,
+  playSound,
+} from "@/lib/sound";
 import {
   getPushStatus,
   subscribeToPush,
@@ -341,6 +348,7 @@ export default function SettingsPage() {
   const [pushStatus, setPushStatus] = useState<PushStatus>("unsubscribed");
   const [isTogglingPush, setIsTogglingPush] = useState(false);
   const [isSendingTestPush, setIsSendingTestPush] = useState(false);
+  const [soundEnabled, setSoundEnabledState] = useState(true);
 
   // Accordion Menu State (Grouped / Dibungkus menu)
   type SettingsMenu = "profile" | "partner" | "theme" | "notifications" | "security" | "account" | null;
@@ -371,7 +379,17 @@ export default function SettingsPage() {
 
   useEffect(() => {
     getPushStatus().then(setPushStatus).catch(() => {});
+    setSoundEnabledState(isSoundEnabled());
   }, []);
+
+  const handleToggleSound = () => {
+    const next = !soundEnabled;
+    persistSoundEnabled(next);
+    setSoundEnabledState(next);
+    if (next) {
+      playSound("notify");
+    }
+  };
 
   const handleTogglePush = async () => {
     setIsTogglingPush(true);
@@ -1005,6 +1023,34 @@ export default function SettingsPage() {
                       <span>Tes</span>
                     </Button>
                   )}
+                </div>
+
+                {/* Suara Interaksi */}
+                <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-surface-muted/60 border border-border/60">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {soundEnabled ? (
+                      <Volume2 className="h-4 w-4 text-primary shrink-0" />
+                    ) : (
+                      <VolumeX className="h-4 w-4 text-appText-light shrink-0" />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-appText">Suara Interaksi</p>
+                      <p className="text-[11px] text-appText-light truncate">
+                        Bunyi khas untuk pelukan, baterai &amp; notif penting
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleToggleSound}
+                    className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors shrink-0 cursor-pointer ${
+                      soundEnabled
+                        ? "bg-primary text-white"
+                        : "bg-surface border border-border text-appText-light"
+                    }`}
+                  >
+                    {soundEnabled ? "Aktif" : "Mati"}
+                  </button>
                 </div>
 
                 <p className="text-[10px] text-appText-light leading-relaxed">

@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { getActiveHugRequest, acknowledgeHugRequest, completeHugRequest } from "@/services/hug";
 import { notifyPartnerPush } from "@/services/push";
+import { playSound } from "@/lib/sound";
 import { getActiveSession } from "@/services/cooldown";
 import { getTodayMoodAndLoveTank } from "@/services/mood";
 import { getPledgeInvoices } from "@/services/pledges";
@@ -88,10 +89,11 @@ export default function HomePage() {
     try {
       await acknowledgeHugRequest(activeHug.id);
       setActiveHug(null);
+      playSound("hug");
       const myName = profile?.username || "Pasanganmu";
       notifyPartnerPush({
-        title: "Pelukan Balik ❤️",
-        body: `${myName} memelukmu balik dengan hangat!`,
+        title: "Pelukan balik",
+        body: `${myName} memelukmu balik`,
         url: "/",
         tag: "kala-hug",
       });
@@ -104,7 +106,7 @@ export default function HomePage() {
       if (typeof window !== "undefined" && "vibrate" in navigator) {
         navigator.vibrate([200, 100, 200]);
       }
-      toast.success(`Pelukan hangat terkirim balik ke ${partnerDisplayName}! ❤️`);
+      toast.success(`Pelukan terkirim balik ke ${partnerDisplayName}.`);
       window.dispatchEvent(new CustomEvent("kala_hug_resolved"));
     } catch {
       toast.error("Gagal merespons pelukan.");
@@ -116,6 +118,7 @@ export default function HomePage() {
     try {
       await completeHugRequest(activeHug.id);
       setActiveHug(null);
+      playSound("hug");
       confetti({
         particleCount: 110,
         spread: 75,
@@ -125,7 +128,7 @@ export default function HomePage() {
       if (typeof window !== "undefined" && "vibrate" in navigator) {
         navigator.vibrate([150, 80, 150]);
       }
-      toast.success(`Pelukan hangat dari ${partnerDisplayName} selesai dinikmati! 🥰`);
+      toast.success(`Pelukan dari ${partnerDisplayName} selesai.`);
       window.dispatchEvent(new CustomEvent("kala_hug_resolved"));
     } catch {
       toast.error("Gagal menyelesaikan sesi pelukan.");

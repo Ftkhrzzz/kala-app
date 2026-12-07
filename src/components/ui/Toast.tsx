@@ -103,9 +103,10 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 }
               }}
               className={cn(
-                "pointer-events-auto flex items-start gap-2.5 py-2.5 px-3.5 rounded-2xl bg-surface/95 backdrop-blur-md shadow-md border border-border/80 text-xs font-medium text-appText transition-all cursor-pointer select-none w-full max-w-[340px]",
+                "pointer-events-auto flex items-start gap-2.5 py-2.5 px-3.5 rounded-2xl shadow-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-appText transition-all cursor-pointer select-none w-full max-w-[340px]",
                 "animate-in fade-in slide-in-from-top-2 duration-200 active:scale-98"
               )}
+              style={{ backgroundColor: "var(--color-surface-solid, #FFFFFF)" }}
             >
               {icons[t.type]}
               <div className="min-w-0 flex-1 leading-snug">

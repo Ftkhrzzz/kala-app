@@ -224,7 +224,7 @@ export function CreateStoryModal({ onClose, onCreated }: CreateStoryModalProps) 
         mediaType === "video" ? maxClipDuration : undefined,
         mediaType === "video" ? startTime : undefined
       );
-      toast.success("Cerita berhasil dibagikan! 🎉");
+      toast.success("Cerita berhasil dibagikan.");
       onCreated?.();
       onClose();
     } catch {

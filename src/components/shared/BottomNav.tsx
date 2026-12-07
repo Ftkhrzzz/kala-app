@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import { sendHugRequest, getActiveHugRequest, acknowledgeHugRequest } from "@/services/hug";
 import { notifyPartnerPush } from "@/services/push";
+import { playSound } from "@/lib/sound";
 import { HugRequest } from "@/types/database";
 import { useToast } from "@/components/ui/Toast";
 import confetti from "canvas-confetti";
@@ -114,17 +115,18 @@ export const BottomNav: React.FC = () => {
         if (typeof window !== "undefined" && "vibrate" in navigator) {
           navigator.vibrate([200, 100, 200]);
         }
+        playSound("hug");
         if (hugId) {
           await acknowledgeHugRequest(hugId);
         }
         const myName = profile?.username || "Pasanganmu";
         notifyPartnerPush({
-          title: "Pelukan Balik ❤️",
-          body: `${myName} memelukmu balik dengan hangat!`,
+          title: "Pelukan balik",
+          body: `${myName} memelukmu balik`,
           url: "/",
           tag: "kala-hug",
         });
-        toast.success(`Pelukan hangat terkirim balik ke ${partnerDisplayName}! ❤️`);
+        toast.success(`Pelukan terkirim balik ke ${partnerDisplayName}.`);
         window.dispatchEvent(new CustomEvent("kala_hug_resolved"));
         setTimeout(() => setHugSentAnim(false), 2000);
         return;
@@ -141,15 +143,16 @@ export const BottomNav: React.FC = () => {
       if (typeof window !== "undefined" && "vibrate" in navigator) {
         navigator.vibrate([150, 80, 150]);
       }
+      playSound("hug");
       await sendHugRequest(couple.id, profile?.id);
       const myName = profile?.username || "Pasanganmu";
       notifyPartnerPush({
-        title: "Butuh Pelukan 🤍",
-        body: `${myName} sedang butuh pelukan hangat darimu`,
+        title: "Butuh pelukan",
+        body: `${myName} butuh pelukan darimu`,
         url: "/",
         tag: "kala-hug",
       });
-      toast.success(`Pelukan hangat terkirim ke ponsel ${partnerDisplayName}!`);
+      toast.success(`Pelukan terkirim ke ${partnerDisplayName}.`);
       setTimeout(() => setHugSentAnim(false), 2000);
     } catch (err: unknown) {
       setHugSentAnim(false);

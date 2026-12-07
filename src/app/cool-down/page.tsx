@@ -30,6 +30,7 @@ import {
   confirmInvoicePaid,
 } from "@/services/pledges";
 import { notifyPartnerPush } from "@/services/push";
+import { playSound } from "@/lib/sound";
 import {
   CoolDownSession,
   ReconciliationLog,
@@ -307,8 +308,8 @@ export default function CoolDownPage() {
       setIssueTopic("");
       const myName = profile?.username || "Pasanganmu";
       notifyPartnerPush({
-        title: "Ajakan Deep Talk 💬",
-        body: `${myName} mengajakmu Deep Talk: "${topicForPush}"`,
+        title: "Deep Talk",
+        body: `${myName} mengajak diskusi: ${topicForPush}`,
         url: "/cool-down",
         tag: "kala-cooldown",
       });
@@ -396,7 +397,7 @@ export default function CoolDownPage() {
         const myName = profile?.username || "Pasanganmu";
         notifyPartnerPush({
           title: "Deep Talk",
-          body: `${myName} sudah menyetujui kesepakatan Deep Talk`,
+          body: `${myName} menyetujui kesepakatan`,
           url: "/cool-down",
           tag: "kala-cooldown",
         });
@@ -405,6 +406,7 @@ export default function CoolDownPage() {
       const pId = partner?.id;
       const bothSigned = myId && pId && (targetId === myId ? updated.signatures[pId]?.signed : updated.signatures[myId]?.signed);
       if (bothSigned) {
+        playSound("success");
         confetti({ particleCount: 120, spread: 80, origin: { y: 0.6 } });
         toast.success("Kalian berdua sepakat! Siap dikunci.");
       } else {
@@ -433,8 +435,8 @@ export default function CoolDownPage() {
       setShowCompromiseForm(false);
       const myName = profile?.username || "Pasanganmu";
       notifyPartnerPush({
-        title: "Usulan Kompromi",
-        body: `${myName} mengirim usulan kompromi di Deep Talk`,
+        title: "Deep Talk",
+        body: `${myName} mengirim usulan kompromi`,
         url: "/cool-down",
         tag: "kala-cooldown",
       });
@@ -465,6 +467,7 @@ export default function CoolDownPage() {
       setActiveSession(null);
       setLogs((prev) => [newLog, ...prev]);
       setMainTab("archive");
+      playSound("success");
       confetti({ particleCount: 100, spread: 70, origin: { y: 0.5 } });
       toast.success("Kesepakatan berhasil dikunci ke Arsip!");
     } catch (err: unknown) {
@@ -526,8 +529,8 @@ export default function CoolDownPage() {
       setSelectedPledgeToDelete(null);
       const myName = profile?.username || "Pasanganmu";
       notifyPartnerPush({
-        title: "Pengajuan Hapus Janji",
-        body: `${myName} mengajukan penghapusan janji bersama`,
+        title: "Hapus janji",
+        body: `${myName} mengajukan hapus janji`,
         url: "/cool-down?tab=pledges",
         tag: "kala-pledge",
       });
@@ -593,8 +596,8 @@ export default function CoolDownPage() {
       confetti({ particleCount: 70, spread: 50, origin: { y: 0.6 } });
       const myName = profile?.username || "Pasanganmu";
       notifyPartnerPush({
-        title: "Tagihan Denda Janji",
-        body: `${myName} mengirim tagihan denda Rp ${amount.toLocaleString("id-ID")}`,
+        title: "Tagihan denda",
+        body: `${myName} menagih Rp ${amount.toLocaleString("id-ID")}`,
         url: "/cool-down?tab=pledges",
         tag: "kala-pledge",
       });
@@ -626,16 +629,17 @@ export default function CoolDownPage() {
         await payInstallment(couple.id, profile.id, amount, true);
         const myName = profile?.username || "Pasanganmu";
         notifyPartnerPush({
-          title: "Klaim Bayar Denda",
-          body: `${myName} mengklaim sudah membayar Rp ${amount.toLocaleString("id-ID")}`,
+          title: "Pembayaran denda",
+          body: `${myName} klaim bayar Rp ${amount.toLocaleString("id-ID")}`,
           url: "/cool-down?tab=pledges",
           tag: "kala-pledge",
         });
-        toast.success(`Konfirmasi pembayaran Rp ${amount.toLocaleString("id-ID")} terkirim ke ${partnerDisplayName}!`);
+        toast.success(`Konfirmasi pembayaran Rp ${amount.toLocaleString("id-ID")} terkirim ke ${partnerDisplayName}.`);
       } else {
         await payInstallment(couple.id, partner.id, amount, false);
+        playSound("success");
         confetti({ particleCount: 80, spread: 60, origin: { y: 0.6 } });
-        toast.success(`Pembayaran Rp ${amount.toLocaleString("id-ID")} berhasil dicatat!`);
+        toast.success(`Pembayaran Rp ${amount.toLocaleString("id-ID")} berhasil dicatat.`);
       }
       setPaymentModalOpen(false);
       const updated = await getPledgeInvoices(couple.id);
@@ -651,8 +655,9 @@ export default function CoolDownPage() {
     if (!couple?.id || !partner?.id) return;
     try {
       await payInstallment(couple.id, partner.id, totalReceivable, false);
+      playSound("success");
       confetti({ particleCount: 90, spread: 60, origin: { y: 0.6 } });
-      toast.success("Denda resmi ditandai Lunas!");
+      toast.success("Denda resmi ditandai lunas.");
       const updated = await getPledgeInvoices(couple.id);
       setInvoices(updated);
     } catch {

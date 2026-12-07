@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/components/ui/Toast";
+import { playSound } from "@/lib/sound";
 
 const TABLE_EVENT_MAP: Record<string, string> = {
   mood_entries: "kala_thread_updated",
@@ -64,11 +65,12 @@ export function useCoupleRealtime() {
             row.requester_id &&
             row.requester_id !== user.id
           ) {
+            playSound("hug");
             if (typeof window !== "undefined" && "vibrate" in navigator) {
               navigator.vibrate([150, 70, 150]);
             }
             if (currentPath !== "/") {
-              toastRef.current.notify(`${name} butuh pelukan hangat 🤍`, {
+              toastRef.current.notify(`${name} butuh pelukan darimu`, {
                 href: "/",
                 type: "info",
               });
@@ -77,13 +79,15 @@ export function useCoupleRealtime() {
             table === "hug_requests" &&
             payload.eventType === "UPDATE" &&
             row.status === "acknowledged" &&
-            row.requester_id === user.id &&
-            currentPath !== "/"
+            row.requester_id === user.id
           ) {
-            toastRef.current.notify(`${name} memelukmu balik 🫂❤️`, {
-              href: "/",
-              type: "success",
-            });
+            playSound("hug");
+            if (currentPath !== "/") {
+              toastRef.current.notify(`${name} memelukmu balik`, {
+                href: "/",
+                type: "success",
+              });
+            }
           } else if (
             table === "cool_down_sessions" &&
             payload.eventType === "INSERT" &&
@@ -91,7 +95,8 @@ export function useCoupleRealtime() {
             row.started_by_id !== user.id &&
             !currentPath.startsWith("/cool-down")
           ) {
-            toastRef.current.notify(`${name} mengajakmu Deep Talk 💬`, {
+            playSound("notify");
+            toastRef.current.notify(`${name} mengajakmu Deep Talk`, {
               href: "/cool-down",
               type: "info",
             });
@@ -100,6 +105,7 @@ export function useCoupleRealtime() {
             payload.eventType === "INSERT" &&
             row.target_user_id === user.id
           ) {
+            playSound("notify");
             toastRef.current.notify(`Tagihan denda baru dari ${name}`, {
               href: "/cool-down?tab=pledges",
               type: "warning",
@@ -110,7 +116,8 @@ export function useCoupleRealtime() {
             row.status === "claimed" &&
             row.issuer_id === user.id
           ) {
-            toastRef.current.notify(`${name} mengklaim sudah membayar denda`, {
+            playSound("notify");
+            toastRef.current.notify(`${name} klaim sudah bayar denda`, {
               href: "/cool-down?tab=pledges",
               type: "info",
             });
@@ -120,7 +127,8 @@ export function useCoupleRealtime() {
             row.receiver_id === user.id &&
             currentPath !== "/"
           ) {
-            toastRef.current.notify(`Balasan perhatian baru dari ${name} 💌`, {
+            playSound("notify");
+            toastRef.current.notify(`Balasan baru dari ${name}`, {
               href: "/",
               type: "info",
             });
@@ -130,7 +138,8 @@ export function useCoupleRealtime() {
             row.user_id &&
             row.user_id !== user.id
           ) {
-            toastRef.current.notify(`${name} membagikan cerita baru ✨`, {
+            playSound("notify");
+            toastRef.current.notify(`${name} mengunggah cerita baru`, {
               href: "/",
               type: "info",
             });

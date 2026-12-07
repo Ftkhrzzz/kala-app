@@ -443,7 +443,7 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
           customBgImage: finalBgUrl,
           isWallpaperDark: isDark,
         });
-        toast.success("✨ Wallpaper dipasang & tersinkron ke akun!");
+        toast.success("Wallpaper dipasang & tersinkron ke akun.");
         if (bgFileInputRef.current) bgFileInputRef.current.value = "";
       };
       img.src = reader.result as string;
@@ -460,7 +460,7 @@ export const ThemeCustomizationCard: React.FC<{ embedded?: boolean }> = () => {
         isWallpaperDark: isDark,
         themeColor: autoTheme,
       });
-      toast.success("✨ Warna desain & kontras berhasil diselaraskan!");
+      toast.success("Warna desain & kontras berhasil diselaraskan.");
     } catch {
       toast.error("Gagal menyelaraskan warna otomatis.");
     }
