@@ -10,18 +10,31 @@ import { useToast } from "@/components/ui/Toast";
 import {
   getVaultFolders,
   createVaultFolder,
+  renameVaultFolder,
+  deleteVaultFolder,
   getVaultItems,
   uploadVaultFile,
   getVaultMediaUrl,
   getPublicMediaUrl,
   deleteVaultItem,
+  deleteMultipleVaultItems,
   toggleHighlightVaultItem,
+  moveVaultItemToFolder,
+  moveMultipleVaultItemsToFolder,
+  getHiddenVaultSignedUrls,
+  setHiddenVaultPassword,
+  verifyHiddenVaultPassword,
+  validateStrongHiddenPassword,
 } from "@/services/vault";
+import { getOptimizedMediaUrl } from "@/lib/cloudinary";
+import {
+  downloadSingleOriginalMedia,
+  downloadMultipleOriginalMediaAsZip,
+} from "@/lib/mediaDownload";
 import { VaultFolder, VaultItem } from "@/types/database";
 import { formatDateIndo } from "@/lib/utils";
 import {
   Lock,
-  Unlock,
   Plus,
   Folder,
   Trash2,
@@ -33,18 +46,46 @@ import {
   UploadCloud,
   FolderPlus,
   Users,
+  Pencil,
+  FolderInput,
+  Check,
+  Download,
+  CheckSquare,
+  Unlock,
+  Eye,
+  EyeOff,
+  ShieldCheck,
+  KeyRound,
 } from "lucide-react";
 
 type VaultTab = "all" | "favorites" | "videos" | "albums" | "hidden";
 
 export default function VaultPage() {
-  const { couple, profile, partner, partnerDisplayName, unlockWithPasscode } = useAuth();
+  const { couple, profile, partnerDisplayName, refreshUserData } = useAuth();
   const [activeTab, setActiveTab] = useState<VaultTab>("all");
 
-  // Hidden Vault unlock state
+  // Hidden Vault unlock, setup, change password & signed URL state
   const [isHiddenUnlocked, setIsHiddenUnlocked] = useState(false);
-  const [passcodeInput, setPasscodeInput] = useState("");
+  const [hiddenSignedUrls, setHiddenSignedUrls] = useState<Record<string, string>>({});
+  const [hiddenPasswordInput, setHiddenPasswordInput] = useState("");
+  const [showHiddenPassword, setShowHiddenPassword] = useState(false);
   const [isUnlocking, setIsUnlocking] = useState(false);
+
+  const [setupPassword, setSetupPassword] = useState("");
+  const [setupConfirmPassword, setSetupConfirmPassword] = useState("");
+  const [showSetupPassword, setShowSetupPassword] = useState(false);
+  const [isSettingHiddenPassword, setIsSettingHiddenPassword] = useState(false);
+
+  const [changePasswordModalOpen, setChangePasswordModalOpen] = useState(false);
+  const [currentPasswordInput, setCurrentPasswordInput] = useState("");
+  const [changeNewPassword, setChangeNewPassword] = useState("");
+  const [changeConfirmPassword, setChangeConfirmPassword] = useState("");
+  const [showChangePassword, setShowChangePassword] = useState(false);
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+
+  const [failedUnlockAttempts, setFailedUnlockAttempts] = useState(0);
+  const [unlockCooldownUntil, setUnlockCooldownUntil] = useState(0);
+  const [cooldownSecondsLeft, setCooldownSecondsLeft] = useState(0);
 
   // Data
   const [folders, setFolders] = useState<VaultFolder[]>([]);
@@ -66,11 +107,41 @@ export default function VaultPage() {
   const [newFolderName, setNewFolderName] = useState("");
   const [isCreatingFolder, setIsCreatingFolder] = useState(false);
 
+  // Rename folder modal
+  const [renamingFolder, setRenamingFolder] = useState<VaultFolder | null>(null);
+  const [renameFolderInput, setRenameFolderInput] = useState("");
+  const [isRenamingFolder, setIsRenamingFolder] = useState(false);
+
+  // Move single item to album modal
+  const [movingItem, setMovingItem] = useState<VaultItem | null>(null);
+  const [isMovingItem, setIsMovingItem] = useState(false);
+
+  // Pick existing photos into album modal
+  const [pickPhotosModalOpen, setPickPhotosModalOpen] = useState(false);
+  const [selectedPickIds, setSelectedPickIds] = useState<string[]>([]);
+  const [isMovingBatch, setIsMovingBatch] = useState(false);
+
   // iOS-style Fullscreen Viewer
   const [viewingItem, setViewingItem] = useState<VaultItem | null>(null);
   const [viewingUrl, setViewingUrl] = useState<string>("");
+  const [isDownloadingSingle, setIsDownloadingSingle] = useState(false);
+
+  // Multi-select mode (Pilih banyak untuk Download / Pindah Album / Hapus)
+  const [isSelectMode, setIsSelectMode] = useState(false);
+  const [selectedItemIds, setSelectedItemIds] = useState<string[]>([]);
+  const [isBatchDownloading, setIsBatchDownloading] = useState(false);
+  const [isBatchDeleting, setIsBatchDeleting] = useState(false);
+  const [batchMoveModalOpen, setBatchMoveModalOpen] = useState(false);
+  const [isBatchMoving, setIsBatchMoving] = useState(false);
 
   const toast = useToast();
+
+  const loadHiddenItemsWithUrls = useCallback(async (coupleId: string) => {
+    const allHidden = await getVaultItems(coupleId, null, true);
+    setHiddenItems(allHidden);
+    const urls = await getHiddenVaultSignedUrls(allHidden.map((i) => i.file_path));
+    setHiddenSignedUrls(urls);
+  }, []);
 
   const loadData = useCallback(async () => {
     if (!couple?.id) return;
@@ -84,15 +155,14 @@ export default function VaultPage() {
       setPublicItems(allPublic);
 
       if (isHiddenUnlocked) {
-        const allHidden = await getVaultItems(couple.id, null, true);
-        setHiddenItems(allHidden);
+        await loadHiddenItemsWithUrls(couple.id);
       }
     } catch (err) {
       console.error("Error loading vault data:", err);
     } finally {
       setIsLoading(false);
     }
-  }, [couple?.id, isHiddenUnlocked]);
+  }, [couple?.id, isHiddenUnlocked, loadHiddenItemsWithUrls]);
 
   useEffect(() => {
     loadData();
@@ -100,36 +170,132 @@ export default function VaultPage() {
     return () => window.removeEventListener("kala_vault_updated", loadData);
   }, [loadData]);
 
-  // Tab switch
+  const lockHiddenVault = useCallback(
+    (showToast: boolean = false) => {
+      setIsHiddenUnlocked(false);
+      setHiddenItems([]);
+      setHiddenSignedUrls({});
+      setHiddenPasswordInput("");
+      setViewingItem((prev) => (prev?.is_hidden ? null : prev));
+      setIsSelectMode(false);
+      setSelectedItemIds([]);
+      if (showToast) {
+        toast.success("Hidden Vault dikunci kembali.");
+      }
+    },
+    [toast]
+  );
+
+  // Auto-lock Hidden Vault saat aplikasi/tab browser disembunyikan
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden" && isHiddenUnlocked) {
+        lockHiddenVault(false);
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+  }, [isHiddenUnlocked, lockHiddenVault]);
+
+  // Countdown cooldown jika salah password berulang kali
+  useEffect(() => {
+    if (unlockCooldownUntil <= Date.now()) {
+      setCooldownSecondsLeft(0);
+      return;
+    }
+
+    const updateCountdown = () => {
+      const remaining = Math.ceil((unlockCooldownUntil - Date.now()) / 1000);
+      if (remaining <= 0) {
+        setCooldownSecondsLeft(0);
+        setUnlockCooldownUntil(0);
+        setFailedUnlockAttempts(0);
+      } else {
+        setCooldownSecondsLeft(remaining);
+      }
+    };
+
+    updateCountdown();
+    const timer = setInterval(updateCountdown, 1000);
+    return () => clearInterval(timer);
+  }, [unlockCooldownUntil]);
+
+  // Tab switch (auto-lock ketika keluar dari tab hidden)
   const handleTabSwitch = (tab: VaultTab) => {
+    if (activeTab === "hidden" && tab !== "hidden" && isHiddenUnlocked) {
+      lockHiddenVault(false);
+    }
     setActiveTab(tab);
     setSelectedFolder(null);
     if (tab === "hidden" && !isHiddenUnlocked) {
-      setPasscodeInput("");
+      setHiddenPasswordInput("");
     }
   };
 
-  // Unlock hidden vault
+  // Setup sandi kuat Hidden Vault pertama kali (dipakai berdua)
+  const handleSetupHiddenPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!couple?.id) return;
+
+    const strength = validateStrongHiddenPassword(setupPassword);
+    if (!strength.isValid) {
+      toast.error("Sandi harus minimal 8 karakter dengan huruf besar, huruf kecil, angka, dan simbol.");
+      return;
+    }
+    if (setupPassword !== setupConfirmPassword) {
+      toast.error("Konfirmasi sandi tidak cocok.");
+      return;
+    }
+
+    setIsSettingHiddenPassword(true);
+    try {
+      await setHiddenVaultPassword(couple.id, setupPassword);
+      await refreshUserData();
+      setIsHiddenUnlocked(true);
+      setSetupPassword("");
+      setSetupConfirmPassword("");
+      await loadHiddenItemsWithUrls(couple.id);
+      toast.success("Sandi Hidden Vault berdua berhasil dibuat & dibuka!");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal menyimpan sandi Hidden Vault");
+    } finally {
+      setIsSettingHiddenPassword(false);
+    }
+  };
+
+  // Unlock hidden vault dengan sandi kuat bersama
   const handleUnlockHidden = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!profile?.passcode_hash) {
-      setIsHiddenUnlocked(true);
+    if (!couple?.hidden_vault_password_hash) return;
+    if (cooldownSecondsLeft > 0) {
+      toast.error(`Terlalu banyak percobaan. Tunggu ${cooldownSecondsLeft} detik.`);
       return;
     }
 
     setIsUnlocking(true);
     try {
-      const isValid = await unlockWithPasscode(passcodeInput);
+      const isValid = await verifyHiddenVaultPassword(
+        hiddenPasswordInput,
+        couple.hidden_vault_password_hash
+      );
       if (isValid) {
         setIsHiddenUnlocked(true);
-        setPasscodeInput("");
+        setHiddenPasswordInput("");
+        setFailedUnlockAttempts(0);
+        setUnlockCooldownUntil(0);
         toast.success("Hidden Vault dibuka.");
         if (couple?.id) {
-          const allHidden = await getVaultItems(couple.id, null, true);
-          setHiddenItems(allHidden);
+          await loadHiddenItemsWithUrls(couple.id);
         }
       } else {
-        toast.error("Passcode salah.");
+        const nextAttempts = failedUnlockAttempts + 1;
+        setFailedUnlockAttempts(nextAttempts);
+        if (nextAttempts >= 5) {
+          setUnlockCooldownUntil(Date.now() + 30000);
+          toast.error("Salah 5 kali. Coba lagi dalam 30 detik.");
+        } else {
+          toast.error(`Sandi salah. Sisa percobaan sebelum jeda: ${5 - nextAttempts}x.`);
+        }
       }
     } finally {
       setIsUnlocking(false);
@@ -137,9 +303,48 @@ export default function VaultPage() {
   };
 
   const handleLockHidden = () => {
-    setIsHiddenUnlocked(false);
+    lockHiddenVault(true);
     setActiveTab("all");
-    toast.success("Hidden Vault dikunci kembali.");
+  };
+
+  // Ubah sandi Hidden Vault
+  const handleChangeHiddenPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!couple?.id || !couple.hidden_vault_password_hash) return;
+
+    const currentValid = await verifyHiddenVaultPassword(
+      currentPasswordInput,
+      couple.hidden_vault_password_hash
+    );
+    if (!currentValid) {
+      toast.error("Sandi saat ini salah.");
+      return;
+    }
+
+    const strength = validateStrongHiddenPassword(changeNewPassword);
+    if (!strength.isValid) {
+      toast.error("Sandi baru harus minimal 8 karakter dengan huruf besar, huruf kecil, angka, dan simbol.");
+      return;
+    }
+    if (changeNewPassword !== changeConfirmPassword) {
+      toast.error("Konfirmasi sandi baru tidak cocok.");
+      return;
+    }
+
+    setIsChangingPassword(true);
+    try {
+      await setHiddenVaultPassword(couple.id, changeNewPassword);
+      await refreshUserData();
+      setChangePasswordModalOpen(false);
+      setCurrentPasswordInput("");
+      setChangeNewPassword("");
+      setChangeConfirmPassword("");
+      toast.success("Sandi Hidden Vault berhasil diperbarui!");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal memperbarui sandi");
+    } finally {
+      setIsChangingPassword(false);
+    }
   };
 
   // Upload handler (mendukung multiple files foto & video)
@@ -205,8 +410,11 @@ export default function VaultPage() {
 
   // Open item in viewer
   const openViewer = async (item: VaultItem) => {
+    setViewingUrl("");
     setViewingItem(item);
-    const url = await getVaultMediaUrl(item.file_path, item.is_hidden);
+    const url = item.is_hidden
+      ? hiddenSignedUrls[item.file_path] || (await getVaultMediaUrl(item.file_path, true))
+      : await getVaultMediaUrl(item.file_path, false);
     setViewingUrl(url);
   };
 
@@ -237,6 +445,213 @@ export default function VaultPage() {
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Gagal menghapus";
       toast.error(msg);
+    }
+  };
+
+  // Rename album
+  const openRenameModal = (folder: VaultFolder, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    setRenamingFolder(folder);
+    setRenameFolderInput(folder.name);
+  };
+
+  const handleRenameFolder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!renamingFolder || !renameFolderInput.trim()) return;
+    setIsRenamingFolder(true);
+    try {
+      const updated = await renameVaultFolder(renamingFolder.id, renameFolderInput);
+      if (selectedFolder?.id === updated.id) {
+        setSelectedFolder(updated);
+      }
+      setRenamingFolder(null);
+      setRenameFolderInput("");
+      toast.success("Nama album diperbarui!");
+      await loadData();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal mengubah nama album");
+    } finally {
+      setIsRenamingFolder(false);
+    }
+  };
+
+  // Delete album (keep items in Semua)
+  const handleDeleteFolder = async (folder: VaultFolder, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+    if (!confirm(`Hapus album "${folder.name}"? Foto & video di dalamnya tetap aman di tab Semua.`)) {
+      return;
+    }
+    try {
+      await deleteVaultFolder(folder.id);
+      if (selectedFolder?.id === folder.id) {
+        setSelectedFolder(null);
+      }
+      toast.success("Album dihapus.");
+      await loadData();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal menghapus album");
+    }
+  };
+
+  // Move single item to album
+  const handleMoveItemToFolder = async (folderId: string | null) => {
+    if (!movingItem) return;
+    setIsMovingItem(true);
+    try {
+      await moveVaultItemToFolder(movingItem.id, folderId);
+      setPublicItems((prev) =>
+        prev.map((it) => (it.id === movingItem.id ? { ...it, folder_id: folderId } : it))
+      );
+      if (viewingItem && viewingItem.id === movingItem.id) {
+        setViewingItem({ ...viewingItem, folder_id: folderId });
+      }
+      setMovingItem(null);
+      const targetName = publicFolders.find((f) => f.id === folderId)?.name;
+      toast.success(targetName ? `Dipindahkan ke album "${targetName}"` : "Dikeluarkan dari album");
+      await loadData();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal memindahkan ke album");
+    } finally {
+      setIsMovingItem(false);
+    }
+  };
+
+  // Pick existing photos into current album
+  const togglePickPhoto = (id: string) => {
+    setSelectedPickIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleConfirmPickPhotos = async () => {
+    if (!selectedFolder || selectedPickIds.length === 0) return;
+    setIsMovingBatch(true);
+    try {
+      await moveMultipleVaultItemsToFolder(selectedPickIds, selectedFolder.id);
+      toast.success(`${selectedPickIds.length} item dipindahkan ke album!`);
+      setPickPhotosModalOpen(false);
+      setSelectedPickIds([]);
+      await loadData();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal memindahkan foto");
+    } finally {
+      setIsMovingBatch(false);
+    }
+  };
+
+  // Single Download (100% file asli)
+  const handleDownloadSingle = async (item: VaultItem) => {
+    setIsDownloadingSingle(true);
+    try {
+      const originalUrl = item.is_hidden
+        ? hiddenSignedUrls[item.file_path] ||
+          (viewingItem?.id === item.id ? viewingUrl : "") ||
+          (await getVaultMediaUrl(item.file_path, true))
+        : getPublicMediaUrl(item.file_path);
+      if (!originalUrl) throw new Error("URL media tidak tersedia");
+      const dateTag = item.created_at.slice(0, 10);
+      await downloadSingleOriginalMedia(
+        originalUrl,
+        `kala-${dateTag}-${item.id.slice(0, 6)}`,
+        item.file_type === "video"
+      );
+      toast.success("Mengunduh file kualitas asli...");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal mengunduh file");
+    } finally {
+      setIsDownloadingSingle(false);
+    }
+  };
+
+  // Multi-select mode handlers
+  useEffect(() => {
+    setIsSelectMode(false);
+    setSelectedItemIds([]);
+  }, [activeTab, selectedFolder]);
+
+  const toggleSelectItem = (id: string) => {
+    setSelectedItemIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleBatchDownload = async () => {
+    const selected = currentDisplayedItems.filter((i) => selectedItemIds.includes(i.id));
+    if (selected.length === 0) return;
+
+    setIsBatchDownloading(true);
+    try {
+      if (selected.length === 1) {
+        await handleDownloadSingle(selected[0]);
+      } else {
+        const resolved = await Promise.all(
+          selected.map(async (item, idx) => {
+            const url = item.is_hidden
+              ? hiddenSignedUrls[item.file_path] || (await getVaultMediaUrl(item.file_path, true))
+              : getPublicMediaUrl(item.file_path);
+            return {
+              url,
+              filenameBase: `kala-${item.created_at.slice(0, 10)}-${idx + 1}`,
+              isVideo: item.file_type === "video",
+            };
+          })
+        );
+        const valid = resolved.filter((r) => Boolean(r.url));
+        await downloadMultipleOriginalMediaAsZip(
+          valid,
+          `kala-kenangan-${new Date().toISOString().slice(0, 10)}.zip`
+        );
+        toast.success(`${valid.length} file asli berhasil diunduh (.zip)!`);
+      }
+      setIsSelectMode(false);
+      setSelectedItemIds([]);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal mengunduh file pilihan");
+    } finally {
+      setIsBatchDownloading(false);
+    }
+  };
+
+  const handleBatchDelete = async () => {
+    const selected = currentDisplayedItems.filter((i) => selectedItemIds.includes(i.id));
+    if (selected.length === 0) return;
+    if (!confirm(`Hapus ${selected.length} item terpilih secara permanen dari Kenangan?`)) {
+      return;
+    }
+
+    setIsBatchDeleting(true);
+    try {
+      await deleteMultipleVaultItems(selected);
+      toast.success(`${selected.length} item dihapus.`);
+      setIsSelectMode(false);
+      setSelectedItemIds([]);
+      await loadData();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal menghapus item pilihan");
+    } finally {
+      setIsBatchDeleting(false);
+    }
+  };
+
+  const handleBatchMoveToFolder = async (folderId: string | null) => {
+    if (selectedItemIds.length === 0) return;
+    setIsBatchMoving(true);
+    try {
+      await moveMultipleVaultItemsToFolder(selectedItemIds, folderId);
+      const targetName = publicFolders.find((f) => f.id === folderId)?.name;
+      toast.success(
+        targetName
+          ? `${selectedItemIds.length} item dipindahkan ke album "${targetName}"`
+          : `${selectedItemIds.length} item dikeluarkan dari album`
+      );
+      setBatchMoveModalOpen(false);
+      setIsSelectMode(false);
+      setSelectedItemIds([]);
+      await loadData();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal memindahkan ke album");
+    } finally {
+      setIsBatchMoving(false);
     }
   };
 
@@ -271,6 +686,41 @@ export default function VaultPage() {
 
   const photoCount = currentDisplayedItems.filter((i) => i.file_type !== "video").length;
   const videoCount = currentDisplayedItems.filter((i) => i.file_type === "video").length;
+  const canUseSelectMode =
+    currentDisplayedItems.length > 0 &&
+    !(activeTab === "albums" && !selectedFolder) &&
+    !(activeTab === "hidden" && !isHiddenUnlocked);
+  const isAllSelected =
+    currentDisplayedItems.length > 0 &&
+    selectedItemIds.length === currentDisplayedItems.length;
+
+  const setupStrength = validateStrongHiddenPassword(setupPassword);
+  const changeStrength = validateStrongHiddenPassword(changeNewPassword);
+
+  const renderStrengthChecklist = (check: ReturnType<typeof validateStrongHiddenPassword>) => {
+    const rules = [
+      { ok: check.minLength, label: "Min. 8 karakter" },
+      { ok: check.hasUpper, label: "Huruf besar (A-Z)" },
+      { ok: check.hasLower, label: "Huruf kecil (a-z)" },
+      { ok: check.hasNumber, label: "Angka (0-9)" },
+      { ok: check.hasSymbol, label: "Simbol (!@#$...)" },
+    ];
+    return (
+      <div className="grid grid-cols-2 gap-1.5 text-left pt-1">
+        {rules.map((r) => (
+          <div
+            key={r.label}
+            className={`flex items-center gap-1.5 text-[11px] ${
+              r.ok ? "text-status-success font-medium" : "text-appText-light"
+            }`}
+          >
+            <Check className={`h-3 w-3 shrink-0 ${r.ok ? "opacity-100" : "opacity-30"}`} />
+            <span>{r.label}</span>
+          </div>
+        ))}
+      </div>
+    );
+  };
 
   return (
     <AppShell>
@@ -290,55 +740,188 @@ export default function VaultPage() {
           )}
 
           <div className="flex items-center gap-2">
-            {activeTab === "hidden" && isHiddenUnlocked && (
+            {activeTab === "hidden" && isHiddenUnlocked && !isSelectMode && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setChangePasswordModalOpen(true)}
+                  className="text-xs px-2.5 py-1 rounded-full bg-surface-muted text-appText-light hover:text-appText flex items-center gap-1 transition-colors cursor-pointer"
+                  title="Ubah Sandi Hidden Vault"
+                >
+                  <KeyRound className="h-3 w-3" />
+                  <span>Ubah Sandi</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLockHidden}
+                  className="text-xs px-2.5 py-1 rounded-full bg-surface-muted text-appText-light hover:text-appText flex items-center gap-1 transition-colors cursor-pointer"
+                >
+                  <Lock className="h-3 w-3" />
+                  <span>Kunci</span>
+                </button>
+              </>
+            )}
+
+            {canUseSelectMode && !isSelectMode && (
               <button
-                onClick={handleLockHidden}
-                className="text-xs px-2.5 py-1 rounded-full bg-surface-muted text-appText-light hover:text-appText flex items-center gap-1 transition-colors cursor-pointer"
+                type="button"
+                onClick={() => {
+                  setIsSelectMode(true);
+                  setSelectedItemIds([]);
+                }}
+                className="px-3 py-1 rounded-full bg-surface-muted hover:bg-border/60 text-xs font-semibold text-appText transition-colors cursor-pointer flex items-center gap-1"
               >
-                <Lock className="h-3 w-3" />
-                <span>Kunci</span>
+                <CheckSquare className="h-3.5 w-3.5 text-primary" />
+                <span>Pilih</span>
               </button>
             )}
 
-            <button
-              onClick={() => {
-                if (activeTab === "albums" && !selectedFolder) {
-                  setNewFolderModalOpen(true);
-                } else {
-                  setUploadModalOpen(true);
-                }
-              }}
-              title={activeTab === "albums" && !selectedFolder ? "Buat Album Baru" : "Tambah Foto"}
-              className="h-8 w-8 rounded-full bg-primary/10 hover:bg-primary/20 text-primary flex items-center justify-center transition-all active:scale-95 cursor-pointer shadow-2xs"
-            >
-              <Plus className="h-4 w-4" />
-            </button>
+            {isSelectMode && (
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedItemIds(
+                      isAllSelected ? [] : currentDisplayedItems.map((i) => i.id)
+                    )
+                  }
+                  className="px-2.5 py-1 rounded-full bg-surface-muted hover:bg-border/60 text-xs font-semibold text-primary transition-colors cursor-pointer"
+                >
+                  {isAllSelected ? "Kosongkan" : "Pilih Semua"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsSelectMode(false);
+                    setSelectedItemIds([]);
+                  }}
+                  className="px-3 py-1 rounded-full bg-primary text-white text-xs font-semibold hover:bg-primary-hover transition-colors cursor-pointer"
+                >
+                  Selesai
+                </button>
+              </>
+            )}
+
+            {!isSelectMode && !(activeTab === "hidden" && !isHiddenUnlocked) && (
+              <button
+                onClick={() => {
+                  if (activeTab === "albums" && !selectedFolder) {
+                    setNewFolderModalOpen(true);
+                  } else {
+                    setUploadModalOpen(true);
+                  }
+                }}
+                title={activeTab === "albums" && !selectedFolder ? "Buat Album Baru" : "Tambah Foto"}
+                className="h-8 w-8 rounded-full bg-primary/10 hover:bg-primary/20 text-primary flex items-center justify-center transition-all active:scale-95 cursor-pointer shadow-2xs"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            )}
           </div>
         </div>
 
+        {/* Batch Action Bar (Mode Pilih) */}
+        {isSelectMode && (
+          <div className="sticky top-0 z-20 p-2.5 rounded-2xl bg-surface border border-primary/30 shadow-sm flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-appText pl-1">
+              {selectedItemIds.length} dipilih
+            </span>
+            <div className="flex items-center gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={selectedItemIds.length === 0 || isBatchDownloading || isBatchDeleting}
+                isLoading={isBatchDownloading}
+                onClick={handleBatchDownload}
+                className="text-xs h-8 px-2.5 gap-1 rounded-xl"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Download</span>
+              </Button>
+              {activeTab !== "hidden" && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={selectedItemIds.length === 0 || isBatchDownloading || isBatchDeleting}
+                  onClick={() => setBatchMoveModalOpen(true)}
+                  className="text-xs h-8 px-2.5 gap-1 rounded-xl"
+                >
+                  <FolderInput className="h-3.5 w-3.5" />
+                  <span>Album</span>
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="sm"
+                variant="danger"
+                disabled={selectedItemIds.length === 0 || isBatchDownloading || isBatchDeleting}
+                isLoading={isBatchDeleting}
+                onClick={handleBatchDelete}
+                className="text-xs h-8 px-2.5 gap-1 rounded-xl"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Hapus</span>
+              </Button>
+            </div>
+          </div>
+        )}
+
         {/* Selected Album Title (if drilled down) */}
         {selectedFolder && (
-          <div className="flex items-center justify-between pb-1">
-            <div>
+          <div className="flex items-center justify-between gap-2 pb-1">
+            <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-primary">
-                <Users className="h-3 w-3" />
+                <Users className="h-3 w-3 shrink-0" />
                 <span>Album Bersama</span>
               </div>
-              <h2 className="text-xl font-bold text-appText">{selectedFolder.name}</h2>
+              <h2 className="text-xl font-bold text-appText truncate">{selectedFolder.name}</h2>
               <p className="text-xs text-appText-light">
                 {currentDisplayedItems.length} momen tersimpan • Dibagikan berdua
               </p>
             </div>
-            <button
-              onClick={() => {
-                setTargetFolderId(selectedFolder.id);
-                setUploadModalOpen(true);
-              }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary text-white text-xs font-semibold hover:bg-primary-hover active:scale-95 transition-all shadow-xs cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Tambah</span>
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedPickIds([]);
+                  setPickPhotosModalOpen(true);
+                }}
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-surface-muted hover:bg-border/60 text-appText text-xs font-medium transition-colors cursor-pointer"
+                title="Pilih foto dari galeri untuk dimasukkan ke album"
+              >
+                <FolderInput className="h-3.5 w-3.5 text-primary" />
+                <span>Pilih Foto</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openRenameModal(selectedFolder)}
+                className="h-8 w-8 rounded-full bg-surface-muted hover:bg-border/60 text-appText-light hover:text-appText flex items-center justify-center transition-colors cursor-pointer"
+                title="Ubah nama album"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDeleteFolder(selectedFolder)}
+                className="h-8 w-8 rounded-full bg-surface-muted hover:bg-red-500/15 text-appText-light hover:text-status-error flex items-center justify-center transition-colors cursor-pointer"
+                title="Hapus album"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTargetFolderId(selectedFolder.id);
+                  setUploadModalOpen(true);
+                }}
+                className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-primary text-white text-xs font-semibold hover:bg-primary-hover active:scale-95 transition-all shadow-xs cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Tambah</span>
+              </button>
+            </div>
           </div>
         )}
 
@@ -465,37 +1048,57 @@ export default function VaultPage() {
                 <div>
                   {/* 3-Column Apple Photos Square Grid */}
                   <div className="grid grid-cols-3 gap-0.5 sm:gap-1">
-                    {currentDisplayedItems.map((item) => (
-                      <div
-                        key={item.id}
-                        onClick={() => openViewer(item)}
-                        className="group relative aspect-square bg-surface-muted cursor-pointer overflow-hidden select-none active:opacity-85 transition-opacity"
-                      >
-                        {item.file_type === "video" ? (
-                          <div className="w-full h-full flex items-center justify-center bg-neutral-900 text-white">
-                            <Video className="h-6 w-6 text-white/80" />
-                            <span className="absolute bottom-1 right-1 text-[9px] bg-black/60 px-1 rounded text-white font-mono">
-                              VID
-                            </span>
-                          </div>
-                        ) : (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={getPublicMediaUrl(item.file_path)}
-                            alt={item.caption || "Foto"}
-                            className="w-full h-full object-cover"
-                            loading="lazy"
-                          />
-                        )}
+                    {currentDisplayedItems.map((item) => {
+                      const isSelected = selectedItemIds.includes(item.id);
+                      return (
+                        <div
+                          key={item.id}
+                          onClick={() =>
+                            isSelectMode ? toggleSelectItem(item.id) : openViewer(item)
+                          }
+                          className={`group relative aspect-square bg-surface-muted cursor-pointer overflow-hidden select-none active:opacity-85 transition-all ${
+                            isSelectMode && isSelected ? "ring-2 ring-primary ring-inset" : ""
+                          }`}
+                        >
+                          {item.file_type === "video" ? (
+                            <div className="w-full h-full flex items-center justify-center bg-neutral-900 text-white">
+                              <Video className="h-6 w-6 text-white/80" />
+                              <span className="absolute bottom-1 right-1 text-[9px] bg-black/60 px-1 rounded text-white font-mono">
+                                VID
+                              </span>
+                            </div>
+                          ) : (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={getOptimizedMediaUrl(getPublicMediaUrl(item.file_path), "thumb")}
+                              alt={item.caption || "Foto"}
+                              className="w-full h-full object-cover"
+                              loading="lazy"
+                            />
+                          )}
 
-                        {/* Highlight Heart Indicator */}
-                        {item.is_highlight && (
-                          <div className="absolute top-1 left-1 h-5 w-5 rounded-full bg-black/40 backdrop-blur-xs flex items-center justify-center">
-                            <Heart className="h-3 w-3 text-accent fill-accent" />
-                          </div>
-                        )}
-                      </div>
-                    ))}
+                          {/* Highlight Heart Indicator */}
+                          {item.is_highlight && (
+                            <div className="absolute top-1 left-1 h-5 w-5 rounded-full bg-black/40 backdrop-blur-xs flex items-center justify-center">
+                              <Heart className="h-3 w-3 text-accent fill-accent" />
+                            </div>
+                          )}
+
+                          {/* Multi-Select Checkbox Badge */}
+                          {isSelectMode && (
+                            <div
+                              className={`absolute top-1.5 right-1.5 h-5 w-5 rounded-full flex items-center justify-center border transition-colors shadow-xs ${
+                                isSelected
+                                  ? "bg-primary border-primary text-white"
+                                  : "bg-black/40 border-white/80 text-transparent"
+                              }`}
+                            >
+                              <Check className="h-3 w-3" />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
 
                   {/* Apple Photos Count Footer */}
@@ -519,7 +1122,10 @@ export default function VaultPage() {
               {publicFolders.map((f) => {
                 const folderItems = publicItems.filter((i) => i.folder_id === f.id);
                 const coverItem = folderItems[0];
-                const coverUrl = coverItem ? getPublicMediaUrl(coverItem.file_path) : null;
+                const coverUrl =
+                  coverItem && coverItem.file_type !== "video"
+                    ? getOptimizedMediaUrl(getPublicMediaUrl(coverItem.file_path), "thumb")
+                    : null;
 
                 return (
                   <div
@@ -541,9 +1147,29 @@ export default function VaultPage() {
                         </div>
                       )}
                     </div>
-                    <div className="pt-1.5 px-0.5">
-                      <p className="text-sm font-semibold text-appText truncate">{f.name}</p>
-                      <p className="text-[11px] text-appText-light">{folderItems.length} item • Bersama</p>
+                    <div className="pt-1.5 px-0.5 flex items-start justify-between gap-1">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-appText truncate">{f.name}</p>
+                        <p className="text-[11px] text-appText-light">{folderItems.length} item • Bersama</p>
+                      </div>
+                      <div className="flex items-center gap-0.5 shrink-0 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={(e) => openRenameModal(f, e)}
+                          className="p-1 rounded-lg text-appText-light hover:text-primary hover:bg-surface-muted transition-colors cursor-pointer"
+                          title="Ubah nama album"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => handleDeleteFolder(f, e)}
+                          className="p-1 rounded-lg text-appText-light hover:text-status-error hover:bg-red-500/10 transition-colors cursor-pointer"
+                          title="Hapus album"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -563,34 +1189,115 @@ export default function VaultPage() {
           </div>
         )}
 
-        {/* TAB 3: TERKUNCI (Apple Locked Hidden Vault) */}
+        {/* TAB 3: TERKUNCI (Hidden Vault Rahasia Berdua - Private Bucket) */}
         {!isLoading && activeTab === "hidden" && (
           <div>
-            {!isHiddenUnlocked ? (
-              <div className="max-w-xs mx-auto py-16 text-center space-y-4">
+            {!couple?.hidden_vault_password_hash ? (
+              <div className="max-w-sm mx-auto py-10 px-4">
+                <div className="p-5 rounded-2xl bg-surface border border-border/70 shadow-sm space-y-4 text-center">
+                  <div className="h-14 w-14 rounded-full bg-primary/10 text-primary flex items-center justify-center mx-auto shadow-xs">
+                    <ShieldCheck className="h-7 w-7" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-appText">Buat Sandi Hidden Vault Berdua</h3>
+                    <p className="text-xs text-appText-light mt-1 leading-relaxed">
+                      Sandi ini khusus untuk ruang rahasia kalian berdua (berbeda dari passcode aplikasi) dan berlaku untuk kamu maupun {partnerDisplayName || "pasanganmu"}.
+                    </p>
+                  </div>
+
+                  <form onSubmit={handleSetupHiddenPassword} className="space-y-3 text-left">
+                    <div className="relative">
+                      <input
+                        type={showSetupPassword ? "text" : "password"}
+                        placeholder="Buat sandi kuat..."
+                        value={setupPassword}
+                        onChange={(e) => setSetupPassword(e.target.value)}
+                        className="w-full bg-surface-muted/60 border border-border/80 rounded-xl pl-3 pr-10 py-2.5 text-sm text-appText focus:outline-hidden focus:ring-1 focus:ring-primary"
+                        autoFocus
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowSetupPassword((v) => !v)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-appText-light hover:text-appText p-1 cursor-pointer"
+                        tabIndex={-1}
+                      >
+                        {showSetupPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+
+                    {renderStrengthChecklist(setupStrength)}
+
+                    <input
+                      type={showSetupPassword ? "text" : "password"}
+                      placeholder="Ulangi sandi kuat..."
+                      value={setupConfirmPassword}
+                      onChange={(e) => setSetupConfirmPassword(e.target.value)}
+                      className="w-full bg-surface-muted/60 border border-border/80 rounded-xl px-3 py-2.5 text-sm text-appText focus:outline-hidden focus:ring-1 focus:ring-primary"
+                      required
+                    />
+
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      size="sm"
+                      isLoading={isSettingHiddenPassword}
+                      disabled={!setupStrength.isValid || !setupConfirmPassword}
+                      className="w-full text-xs"
+                    >
+                      Simpan Sandi &amp; Buka
+                    </Button>
+                  </form>
+                </div>
+              </div>
+            ) : !isHiddenUnlocked ? (
+              <div className="max-w-xs mx-auto py-12 px-4 text-center space-y-4">
                 <div className="h-14 w-14 rounded-full bg-primary/10 text-primary flex items-center justify-center mx-auto shadow-sm">
                   <Lock className="h-7 w-7" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-appText">Album Ini Terkunci</h3>
-                  <p className="text-xs text-appText-light mt-1">
-                    Masukkan passcode 6-digit akun Anda untuk melihat foto privat.
+                  <h3 className="text-base font-bold text-appText">Hidden Vault Terkunci</h3>
+                  <p className="text-xs text-appText-light mt-1 leading-relaxed">
+                    Masukkan sandi khusus Hidden Vault berdua untuk melihat &amp; mengelola foto/video rahasia.
                   </p>
                 </div>
 
-                <form onSubmit={handleUnlockHidden} className="space-y-3 pt-2">
-                  <input
-                    type="password"
-                    maxLength={6}
-                    placeholder="••••••"
-                    value={passcodeInput}
-                    onChange={(e) => setPasscodeInput(e.target.value.replace(/\D/g, ""))}
-                    className="w-full text-center font-mono text-2xl tracking-widest bg-surface-muted/60 border border-border/80 rounded-xl py-2 text-appText focus:outline-hidden focus:ring-1 focus:ring-primary"
-                    autoFocus
-                    required
-                  />
-                  <Button type="submit" variant="primary" size="sm" isLoading={isUnlocking} className="w-full text-xs">
-                    Buka Album
+                {cooldownSecondsLeft > 0 && (
+                  <div className="px-3 py-2 rounded-xl bg-red-500/10 border border-red-500/30 text-xs font-medium text-status-error">
+                    Terlalu banyak percobaan salah. Tunggu {cooldownSecondsLeft} detik.
+                  </div>
+                )}
+
+                <form onSubmit={handleUnlockHidden} className="space-y-3 pt-1">
+                  <div className="relative">
+                    <input
+                      type={showHiddenPassword ? "text" : "password"}
+                      placeholder="Masukkan sandi Hidden Vault..."
+                      value={hiddenPasswordInput}
+                      onChange={(e) => setHiddenPasswordInput(e.target.value)}
+                      disabled={cooldownSecondsLeft > 0}
+                      className="w-full bg-surface-muted/60 border border-border/80 rounded-xl pl-3 pr-10 py-2.5 text-sm text-appText focus:outline-hidden focus:ring-1 focus:ring-primary disabled:opacity-50"
+                      autoFocus
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowHiddenPassword((v) => !v)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-appText-light hover:text-appText p-1 cursor-pointer"
+                      tabIndex={-1}
+                    >
+                      {showHiddenPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    size="sm"
+                    isLoading={isUnlocking}
+                    disabled={!hiddenPasswordInput || cooldownSecondsLeft > 0}
+                    className="w-full text-xs"
+                  >
+                    Buka Hidden Vault
                   </Button>
                 </form>
               </div>
@@ -598,36 +1305,73 @@ export default function VaultPage() {
               <div>
                 {hiddenItems.length === 0 ? (
                   <div className="text-center py-20 px-4">
-                    <p className="text-sm font-semibold text-appText">Hidden Vault Kosong</p>
-                    <p className="text-xs text-appText-light mt-0.5 mb-4">
-                      Foto di sini hanya dapat dilihat oleh kamu sendiri.
+                    <div className="h-14 w-14 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-3 text-primary">
+                      <ShieldCheck className="h-7 w-7" />
+                    </div>
+                    <p className="text-sm font-semibold text-appText">Hidden Vault Masih Kosong</p>
+                    <p className="text-xs text-appText-light mt-1 mb-5 max-w-xs mx-auto leading-relaxed">
+                      Foto &amp; video rahasia di sini tersimpan aman di penyimpanan privat dan hanya bisa dibuka berdua dengan {partnerDisplayName || "pasanganmu"}.
                     </p>
-                    <Button size="sm" variant="secondary" onClick={() => setUploadModalOpen(true)} className="text-xs">
-                      Unggah Foto Pribadi
+                    <Button size="sm" variant="primary" onClick={() => setUploadModalOpen(true)} className="text-xs gap-1.5 px-4">
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Unggah ke Hidden Vault</span>
                     </Button>
                   </div>
                 ) : (
                   <div>
                     <div className="grid grid-cols-3 gap-0.5 sm:gap-1">
-                      {hiddenItems.map((item) => (
-                        <div
-                          key={item.id}
-                          onClick={() => openViewer(item)}
-                          className="relative aspect-square bg-surface-muted cursor-pointer overflow-hidden active:opacity-85 transition-opacity"
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={getPublicMediaUrl(item.file_path)}
-                            alt={item.caption || "Privat"}
-                            className="w-full h-full object-cover"
-                            loading="lazy"
-                          />
-                        </div>
-                      ))}
+                      {hiddenItems.map((item) => {
+                        const isSelected = selectedItemIds.includes(item.id);
+                        const signedSrc = hiddenSignedUrls[item.file_path];
+                        return (
+                          <div
+                            key={item.id}
+                            onClick={() =>
+                              isSelectMode ? toggleSelectItem(item.id) : openViewer(item)
+                            }
+                            className={`relative aspect-square bg-surface-muted cursor-pointer overflow-hidden select-none active:opacity-85 transition-all ${
+                              isSelectMode && isSelected ? "ring-2 ring-primary ring-inset" : ""
+                            }`}
+                          >
+                            {item.file_type === "video" ? (
+                              <div className="w-full h-full flex items-center justify-center bg-neutral-900 text-white">
+                                <Video className="h-6 w-6 text-white/80" />
+                                <span className="absolute bottom-1 right-1 text-[9px] bg-black/60 px-1 rounded text-white font-mono">
+                                  VID
+                                </span>
+                              </div>
+                            ) : signedSrc ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={signedSrc}
+                                alt={item.caption || "Privat"}
+                                className="w-full h-full object-cover"
+                                loading="lazy"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center bg-surface-muted text-appText-light">
+                                <ImageIcon className="h-5 w-5 opacity-40" />
+                              </div>
+                            )}
+
+                            {isSelectMode && (
+                              <div
+                                className={`absolute top-1.5 right-1.5 h-5 w-5 rounded-full flex items-center justify-center border transition-colors shadow-xs ${
+                                  isSelected
+                                    ? "bg-primary border-primary text-white"
+                                    : "bg-black/40 border-white/80 text-transparent"
+                                }`}
+                              >
+                                <Check className="h-3 w-3" />
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
 
                     <div className="text-center py-6 text-[11px] text-appText-light font-medium">
-                      {hiddenItems.length} Foto Pribadi
+                      {photoCount} Foto{videoCount > 0 ? `, ${videoCount} Video` : ""} Rahasia • Privat Berdua
                     </div>
                   </div>
                 )}
@@ -854,12 +1598,33 @@ export default function VaultPage() {
 
             {/* Media Content */}
             <div className="flex-1 flex items-center justify-center p-2 overflow-hidden">
-              {viewingItem.file_type === "video" ? (
-                <video src={viewingUrl} controls autoPlay className="max-h-[75vh] w-full" />
+              {viewingItem.is_hidden && !viewingUrl ? (
+                <Spinner size="md" />
+              ) : viewingItem.file_type === "video" ? (
+                <video
+                  src={
+                    viewingItem.is_hidden
+                      ? viewingUrl
+                      : getOptimizedMediaUrl(
+                          viewingUrl || getPublicMediaUrl(viewingItem.file_path),
+                          "view"
+                        )
+                  }
+                  controls
+                  autoPlay
+                  className="max-h-[75vh] w-full"
+                />
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
-                  src={viewingUrl || getPublicMediaUrl(viewingItem.file_path)}
+                  src={
+                    viewingItem.is_hidden
+                      ? viewingUrl
+                      : getOptimizedMediaUrl(
+                          viewingUrl || getPublicMediaUrl(viewingItem.file_path),
+                          "view"
+                        )
+                  }
                   alt={viewingItem.caption || "Foto"}
                   className="max-h-[75vh] max-w-full object-contain"
                 />
@@ -874,8 +1639,28 @@ export default function VaultPage() {
                 </p>
               )}
 
-              <div className="flex items-center justify-center gap-6 pt-1">
+              <div className="flex items-center justify-center gap-5 pt-1 flex-wrap">
                 <button
+                  type="button"
+                  disabled={isDownloadingSingle}
+                  onClick={() => handleDownloadSingle(viewingItem)}
+                  className="p-2 text-white/80 hover:text-white transition-colors flex items-center gap-1.5 text-xs cursor-pointer disabled:opacity-50"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>{isDownloadingSingle ? "Mengunduh..." : "Download"}</span>
+                </button>
+                {!viewingItem.is_hidden && (
+                  <button
+                    type="button"
+                    onClick={() => setMovingItem(viewingItem)}
+                    className="p-2 text-white/75 hover:text-white transition-colors flex items-center gap-1.5 text-xs cursor-pointer"
+                  >
+                    <FolderInput className="h-4 w-4" />
+                    <span>Pindah Album</span>
+                  </button>
+                )}
+                <button
+                  type="button"
                   onClick={() => handleDeleteItem(viewingItem)}
                   className="p-2 text-white/60 hover:text-red-400 transition-colors flex items-center gap-1.5 text-xs cursor-pointer"
                 >
@@ -886,6 +1671,312 @@ export default function VaultPage() {
             </div>
           </div>
         )}
+
+        {/* MODAL: Ubah Nama Album */}
+        <Modal
+          isOpen={Boolean(renamingFolder)}
+          onClose={() => setRenamingFolder(null)}
+          title="Ubah Nama Album"
+          maxWidth="sm"
+          footer={
+            <div className="flex items-center justify-end gap-2 w-full">
+              <Button
+                type="button"
+                variant="tertiary"
+                size="sm"
+                onClick={() => setRenamingFolder(null)}
+                disabled={isRenamingFolder}
+                className="text-xs"
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={handleRenameFolder}
+                isLoading={isRenamingFolder}
+                disabled={!renameFolderInput.trim()}
+                className="text-xs"
+              >
+                Simpan
+              </Button>
+            </div>
+          }
+        >
+          <form onSubmit={handleRenameFolder} className="py-2">
+            <input
+              type="text"
+              value={renameFolderInput}
+              onChange={(e) => setRenameFolderInput(e.target.value)}
+              placeholder="Nama album baru"
+              className="w-full bg-surface-muted/60 border border-border/80 rounded-xl px-3 py-2 text-sm text-appText focus:outline-hidden focus:ring-1 focus:ring-primary placeholder:text-appText-light/60"
+              autoFocus
+            />
+          </form>
+        </Modal>
+
+        {/* MODAL: Pindah ke Album (dari Fullscreen Viewer) */}
+        <Modal
+          isOpen={Boolean(movingItem)}
+          onClose={() => !isMovingItem && setMovingItem(null)}
+          title="Pindahkan ke Album"
+          maxWidth="sm"
+        >
+          <div className="space-y-1.5 py-1 max-h-72 overflow-y-auto">
+            <button
+              type="button"
+              disabled={isMovingItem}
+              onClick={() => handleMoveItemToFolder(null)}
+              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+                movingItem?.folder_id === null
+                  ? "border-primary bg-primary/10 text-primary font-semibold"
+                  : "border-border/60 bg-surface-muted/40 hover:bg-surface-muted text-appText"
+              }`}
+            >
+              <span>Tanpa Album (Hanya di Semua)</span>
+              {movingItem?.folder_id === null && <Check className="h-4 w-4" />}
+            </button>
+
+            {publicFolders.map((f) => {
+              const isCurrent = movingItem?.folder_id === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  disabled={isMovingItem}
+                  onClick={() => handleMoveItemToFolder(f.id)}
+                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-xs font-medium transition-colors cursor-pointer ${
+                    isCurrent
+                      ? "border-primary bg-primary/10 text-primary font-semibold"
+                      : "border-border/60 bg-surface-muted/40 hover:bg-surface-muted text-appText"
+                  }`}
+                >
+                  <span className="flex items-center gap-2 truncate">
+                    <Folder className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{f.name}</span>
+                  </span>
+                  {isCurrent && <Check className="h-4 w-4 shrink-0" />}
+                </button>
+              );
+            })}
+          </div>
+        </Modal>
+
+        {/* MODAL: Pilih Foto Galeri untuk Dimasukkan ke Album */}
+        <Modal
+          isOpen={pickPhotosModalOpen}
+          onClose={() => {
+            if (!isMovingBatch) {
+              setPickPhotosModalOpen(false);
+              setSelectedPickIds([]);
+            }
+          }}
+          title={selectedFolder ? `Pilih Foto untuk "${selectedFolder.name}"` : "Pilih Foto"}
+          maxWidth="md"
+          footer={
+            <div className="flex items-center justify-end gap-2 w-full">
+              <Button
+                type="button"
+                variant="tertiary"
+                size="sm"
+                onClick={() => {
+                  setPickPhotosModalOpen(false);
+                  setSelectedPickIds([]);
+                }}
+                disabled={isMovingBatch}
+                className="text-xs"
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={handleConfirmPickPhotos}
+                isLoading={isMovingBatch}
+                disabled={selectedPickIds.length === 0}
+                className="text-xs"
+              >
+                Masukkan ({selectedPickIds.length})
+              </Button>
+            </div>
+          }
+        >
+          {(() => {
+            const availableItems = publicItems.filter((i) => i.folder_id !== selectedFolder?.id);
+            if (availableItems.length === 0) {
+              return (
+                <p className="text-xs text-appText-light text-center py-8">
+                  Semua foto &amp; video sudah berada di album ini.
+                </p>
+              );
+            }
+            return (
+              <div className="grid grid-cols-3 gap-1.5 max-h-80 overflow-y-auto py-1">
+                {availableItems.map((item) => {
+                  const isSelected = selectedPickIds.includes(item.id);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => togglePickPhoto(item.id)}
+                      className={`relative aspect-square rounded-lg overflow-hidden bg-surface-muted border-2 transition-all cursor-pointer ${
+                        isSelected ? "border-primary ring-2 ring-primary/30" : "border-transparent"
+                      }`}
+                    >
+                      {item.file_type === "video" ? (
+                        <div className="w-full h-full flex items-center justify-center bg-neutral-900 text-white">
+                          <Video className="h-5 w-5 text-white/80" />
+                        </div>
+                      ) : (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={getOptimizedMediaUrl(getPublicMediaUrl(item.file_path), "thumb")}
+                          alt={item.caption || "Foto"}
+                          className="w-full h-full object-cover"
+                          loading="lazy"
+                        />
+                      )}
+                      <div
+                        className={`absolute top-1.5 right-1.5 h-5 w-5 rounded-full flex items-center justify-center border transition-colors ${
+                          isSelected
+                            ? "bg-primary border-primary text-white"
+                            : "bg-black/40 border-white/70 text-transparent"
+                        }`}
+                      >
+                        <Check className="h-3 w-3" />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()}
+        </Modal>
+
+        {/* MODAL: Pindah Massal dari Mode Pilih */}
+        <Modal
+          isOpen={batchMoveModalOpen}
+          onClose={() => !isBatchMoving && setBatchMoveModalOpen(false)}
+          title={`Pindahkan ${selectedItemIds.length} Item ke Album`}
+          maxWidth="sm"
+        >
+          <div className="space-y-1.5 py-1 max-h-72 overflow-y-auto">
+            <button
+              type="button"
+              disabled={isBatchMoving}
+              onClick={() => handleBatchMoveToFolder(null)}
+              className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl border border-border/60 bg-surface-muted/40 hover:bg-surface-muted text-xs font-medium text-appText transition-colors cursor-pointer"
+            >
+              <span>Tanpa Album (Hanya di Semua)</span>
+            </button>
+
+            {publicFolders.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                disabled={isBatchMoving}
+                onClick={() => handleBatchMoveToFolder(f.id)}
+                className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl border border-border/60 bg-surface-muted/40 hover:bg-surface-muted text-xs font-medium text-appText transition-colors cursor-pointer"
+              >
+                <Folder className="h-4 w-4 shrink-0" />
+                <span className="truncate">{f.name}</span>
+              </button>
+            ))}
+          </div>
+        </Modal>
+
+        {/* MODAL: Ubah Sandi Hidden Vault */}
+        <Modal
+          isOpen={changePasswordModalOpen}
+          onClose={() => {
+            if (!isChangingPassword) {
+              setChangePasswordModalOpen(false);
+              setCurrentPasswordInput("");
+              setChangeNewPassword("");
+              setChangeConfirmPassword("");
+            }
+          }}
+          title="Ubah Sandi Hidden Vault"
+          maxWidth="sm"
+          footer={
+            <div className="flex items-center justify-end gap-2 w-full">
+              <Button
+                type="button"
+                variant="tertiary"
+                size="sm"
+                onClick={() => {
+                  setChangePasswordModalOpen(false);
+                  setCurrentPasswordInput("");
+                  setChangeNewPassword("");
+                  setChangeConfirmPassword("");
+                }}
+                disabled={isChangingPassword}
+                className="text-xs"
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={handleChangeHiddenPassword}
+                isLoading={isChangingPassword}
+                disabled={
+                  !currentPasswordInput ||
+                  !changeStrength.isValid ||
+                  !changeConfirmPassword
+                }
+                className="text-xs"
+              >
+                Simpan Sandi
+              </Button>
+            </div>
+          }
+        >
+          <form onSubmit={handleChangeHiddenPassword} className="space-y-3 py-1">
+            <div className="relative">
+              <input
+                type={showChangePassword ? "text" : "password"}
+                placeholder="Sandi Hidden Vault saat ini"
+                value={currentPasswordInput}
+                onChange={(e) => setCurrentPasswordInput(e.target.value)}
+                className="w-full bg-surface-muted/60 border border-border/80 rounded-xl pl-3 pr-10 py-2 text-sm text-appText focus:outline-hidden focus:ring-1 focus:ring-primary"
+                autoFocus
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowChangePassword((v) => !v)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-appText-light hover:text-appText p-1 cursor-pointer"
+                tabIndex={-1}
+              >
+                {showChangePassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+
+            <input
+              type={showChangePassword ? "text" : "password"}
+              placeholder="Sandi baru yang kuat"
+              value={changeNewPassword}
+              onChange={(e) => setChangeNewPassword(e.target.value)}
+              className="w-full bg-surface-muted/60 border border-border/80 rounded-xl px-3 py-2 text-sm text-appText focus:outline-hidden focus:ring-1 focus:ring-primary"
+              required
+            />
+
+            {renderStrengthChecklist(changeStrength)}
+
+            <input
+              type={showChangePassword ? "text" : "password"}
+              placeholder="Ulangi sandi baru"
+              value={changeConfirmPassword}
+              onChange={(e) => setChangeConfirmPassword(e.target.value)}
+              className="w-full bg-surface-muted/60 border border-border/80 rounded-xl px-3 py-2 text-sm text-appText focus:outline-hidden focus:ring-1 focus:ring-primary"
+              required
+            />
+          </form>
+        </Modal>
       </div>
     </AppShell>
   );

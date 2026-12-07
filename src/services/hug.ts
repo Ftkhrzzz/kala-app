@@ -1,16 +1,20 @@
 import { createClient } from "@/lib/supabase/client";
 import { HugRequest } from "@/types/database";
 
-export async function sendHugRequest(coupleId: string): Promise<HugRequest> {
+export async function sendHugRequest(coupleId: string, requesterId?: string): Promise<HugRequest> {
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error("Pengguna belum login");
+  let userId = requesterId;
+  if (!userId) {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error("Pengguna belum login");
+    userId = user.id;
+  }
 
   const { data, error } = await supabase
     .from("hug_requests")
     .insert({
       couple_id: coupleId,
-      requester_id: user.id,
+      requester_id: userId,
       status: "pending",
     })
     .select()

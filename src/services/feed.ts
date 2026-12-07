@@ -13,7 +13,52 @@ export function notifyFeedUpdated(): void {
 // 1. STORIES (CERITA)
 // ==============================================================================
 
+let storyCleanupInFlight = false;
+let lastStoryCleanupAt = 0;
+const STORY_CLEANUP_COOLDOWN_MS = 60 * 1000;
+
+export async function cleanupExpiredStories(coupleId: string): Promise<void> {
+  if (storyCleanupInFlight || Date.now() - lastStoryCleanupAt < STORY_CLEANUP_COOLDOWN_MS) {
+    return;
+  }
+
+  storyCleanupInFlight = true;
+  lastStoryCleanupAt = Date.now();
+
+  try {
+    const supabase = createClient();
+    const now = new Date().toISOString();
+    const { data: expired, error } = await supabase
+      .from("couple_stories")
+      .select("id, media_url")
+      .eq("couple_id", coupleId)
+      .lte("expires_at", now);
+
+    if (error || !expired || expired.length === 0) return;
+
+    await Promise.allSettled(
+      expired
+        .filter((s) => s.media_url && isCloudinaryUrl(s.media_url))
+        .map((s) => deleteFromCloudinary(s.media_url))
+    );
+
+    await supabase
+      .from("couple_stories")
+      .delete()
+      .in(
+        "id",
+        expired.map((s) => s.id)
+      );
+  } catch (err) {
+    console.warn("Background story cleanup error:", err);
+  } finally {
+    storyCleanupInFlight = false;
+  }
+}
+
 export async function getActiveStories(coupleId: string): Promise<CoupleStory[]> {
+  void cleanupExpiredStories(coupleId);
+
   const supabase = createClient();
   const now = new Date().toISOString();
   const { data, error } = await supabase
@@ -110,6 +155,16 @@ export async function reactToStory(
 
 export async function deleteStory(storyId: string): Promise<void> {
   const supabase = createClient();
+  const { data: story } = await supabase
+    .from("couple_stories")
+    .select("media_url")
+    .eq("id", storyId)
+    .maybeSingle();
+
+  if (story?.media_url && isCloudinaryUrl(story.media_url)) {
+    await deleteFromCloudinary(story.media_url);
+  }
+
   const { error } = await supabase.from("couple_stories").delete().eq("id", storyId);
   if (error) throw new Error(error.message);
   notifyFeedUpdated();

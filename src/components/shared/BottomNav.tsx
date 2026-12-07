@@ -98,9 +98,6 @@ export const BottomNav: React.FC = () => {
       // If there's an incoming hug or pulsing reminder, prioritize hugging back
       if (pendingIncomingHug || isHugPulsing) {
         const hugId = pendingIncomingHug?.id;
-        if (hugId) {
-          await acknowledgeHugRequest(hugId);
-        }
         setHugSentAnim(true);
         setIsHugPulsing(false);
         setPendingIncomingHug(null);
@@ -116,14 +113,16 @@ export const BottomNav: React.FC = () => {
         if (typeof window !== "undefined" && "vibrate" in navigator) {
           navigator.vibrate([200, 100, 200]);
         }
+        if (hugId) {
+          await acknowledgeHugRequest(hugId);
+        }
         toast.success(`Pelukan hangat terkirim balik ke ${partnerDisplayName}! ❤️`);
         window.dispatchEvent(new CustomEvent("kala_hug_resolved"));
         setTimeout(() => setHugSentAnim(false), 2000);
         return;
       }
 
-      // Normal one-click send hug
-      await sendHugRequest(couple.id);
+      // Normal one-click send hug: feedback langsung instan sebelum request selesai
       setHugSentAnim(true);
       confetti({
         particleCount: 90,
@@ -134,9 +133,11 @@ export const BottomNav: React.FC = () => {
       if (typeof window !== "undefined" && "vibrate" in navigator) {
         navigator.vibrate([150, 80, 150]);
       }
+      await sendHugRequest(couple.id, profile?.id);
       toast.success(`Pelukan hangat terkirim ke ponsel ${partnerDisplayName}!`);
       setTimeout(() => setHugSentAnim(false), 2000);
     } catch (err: unknown) {
+      setHugSentAnim(false);
       const msg = err instanceof Error ? err.message : "Gagal mengirim pelukan";
       toast.error(msg);
     } finally {

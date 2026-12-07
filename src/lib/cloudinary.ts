@@ -87,6 +87,33 @@ export function isCloudinaryUrl(url?: string | null): boolean {
   return Boolean(url && url.includes("res.cloudinary.com"));
 }
 
+export function getOptimizedMediaUrl(
+  url: string,
+  preset: "thumb" | "view" | "original" = "original"
+): string {
+  if (!url || preset === "original" || !isCloudinaryUrl(url)) {
+    return url;
+  }
+
+  if (url.includes("/image/upload/")) {
+    const transform =
+      preset === "thumb"
+        ? "w_600,c_limit,f_auto,q_auto"
+        : "w_1920,c_limit,f_auto,q_auto:best";
+    return url.replace("/image/upload/", `/image/upload/${transform}/`);
+  }
+
+  if (url.includes("/video/upload/")) {
+    const transform =
+      preset === "thumb"
+        ? "w_600,c_limit,f_auto,q_auto"
+        : "f_auto,q_auto";
+    return url.replace("/video/upload/", `/video/upload/${transform}/`);
+  }
+
+  return url;
+}
+
 export async function deleteFromCloudinary(url: string): Promise<void> {
   if (!isCloudinaryUrl(url)) return;
 

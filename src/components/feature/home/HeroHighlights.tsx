@@ -10,6 +10,7 @@ import {
   uploadVaultFile,
   getPublicMediaUrl,
 } from "@/services/vault";
+import { getOptimizedMediaUrl } from "@/lib/cloudinary";
 import { getTodayPartnerThread, createPartnerThread } from "@/services/mood";
 import { getActiveStories } from "@/services/feed";
 import { Button } from "@/components/ui/Button";
@@ -275,7 +276,7 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={getPublicMediaUrl(photo.file_path)}
+                    src={getOptimizedMediaUrl(getPublicMediaUrl(photo.file_path), "view")}
                     alt="Foto Sorotan"
                     className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none select-none"
                     draggable={false}
@@ -626,7 +627,7 @@ export const HeroHighlights: React.FC<HeroHighlightsProps> = ({
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={getPublicMediaUrl(photo.file_path)}
+                        src={getOptimizedMediaUrl(getPublicMediaUrl(photo.file_path), "thumb")}
                         alt={photo.caption || "Foto"}
                         className="h-full w-full object-cover"
                       />

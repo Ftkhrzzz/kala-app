@@ -30,11 +30,15 @@ CREATE TABLE IF NOT EXISTS public.couples (
     user1_nickname_for_user2 TEXT,
     user2_nickname_for_user1 TEXT,
     active_cooldown_session_id UUID,
+    hidden_vault_password_hash TEXT,
     created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
     CONSTRAINT unique_couple UNIQUE (user1_id, user2_id),
     CONSTRAINT different_users CHECK (user1_id <> user2_id)
 );
+
+ALTER TABLE public.couples
+    ADD COLUMN IF NOT EXISTS hidden_vault_password_hash TEXT;
 
 -- 3. VAULT FOLDERS
 CREATE TABLE IF NOT EXISTS public.vault_folders (
@@ -286,12 +290,10 @@ USING (public.is_couple_member(couple_id));
 
 -- Vault Items Policies
 DROP POLICY IF EXISTS "Public vault items viewable by couple; hidden only by uploader" ON public.vault_items;
-CREATE POLICY "Public vault items viewable by couple; hidden only by uploader"
+DROP POLICY IF EXISTS "Vault items viewable by couple members" ON public.vault_items;
+CREATE POLICY "Vault items viewable by couple members"
 ON public.vault_items FOR SELECT
-USING (
-    public.is_couple_member(couple_id) AND
-    (is_hidden = FALSE OR uploader_id = auth.uid())
-);
+USING (public.is_couple_member(couple_id));
 
 DROP POLICY IF EXISTS "Vault items insertable by couple members" ON public.vault_items;
 CREATE POLICY "Vault items insertable by couple members"
@@ -302,12 +304,17 @@ WITH CHECK (
 );
 
 DROP POLICY IF EXISTS "Vault items editable/deletable by uploader" ON public.vault_items;
-CREATE POLICY "Vault items editable/deletable by uploader"
-ON public.vault_items FOR ALL
-USING (
-    public.is_couple_member(couple_id) AND
-    uploader_id = auth.uid()
-);
+DROP POLICY IF EXISTS "Public vault items updatable by couple members" ON public.vault_items;
+DROP POLICY IF EXISTS "Vault items updatable by couple members" ON public.vault_items;
+CREATE POLICY "Vault items updatable by couple members"
+ON public.vault_items FOR UPDATE
+USING (public.is_couple_member(couple_id))
+WITH CHECK (public.is_couple_member(couple_id));
+
+DROP POLICY IF EXISTS "Vault items deletable by couple members" ON public.vault_items;
+CREATE POLICY "Vault items deletable by couple members"
+ON public.vault_items FOR DELETE
+USING (public.is_couple_member(couple_id));
 
 -- Mood Entries Policies
 DROP POLICY IF EXISTS "Mood entries viewable by couple members" ON public.mood_entries;

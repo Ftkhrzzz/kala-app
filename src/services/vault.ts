@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/client";
 import { VaultFolder, VaultItem } from "@/types/database";
 import { APP_CONFIG } from "@/lib/constants";
 import { uploadPublicMedia, isCloudinaryUrl, deleteFromCloudinary } from "@/lib/cloudinary";
+import { hashString } from "@/lib/utils";
 
 export async function getVaultFolders(coupleId: string): Promise<VaultFolder[]> {
   const supabase = createClient();
@@ -172,6 +173,47 @@ export async function deleteVaultItem(
   if (error) throw new Error(error.message);
 }
 
+export async function deleteMultipleVaultItems(items: VaultItem[]): Promise<void> {
+  if (items.length === 0) return;
+
+  const supabase = createClient();
+  const bucketPaths: Record<string, string[]> = {};
+
+  await Promise.all(
+    items.map(async (item) => {
+      if (!item.is_hidden && isCloudinaryUrl(item.file_path)) {
+        await deleteFromCloudinary(item.file_path);
+      } else {
+        const bucket = item.is_hidden
+          ? APP_CONFIG.storage.hiddenVaultBucket
+          : APP_CONFIG.storage.publicVaultBucket;
+        const publicPrefix = `/storage/v1/object/public/${bucket}/`;
+        const storageKey = item.file_path.includes(publicPrefix)
+          ? item.file_path.split(publicPrefix)[1]
+          : item.file_path;
+        if (!bucketPaths[bucket]) bucketPaths[bucket] = [];
+        bucketPaths[bucket].push(storageKey);
+      }
+    })
+  );
+
+  await Promise.all(
+    Object.entries(bucketPaths).map(([bucket, paths]) =>
+      supabase.storage.from(bucket).remove(paths)
+    )
+  );
+
+  const { error } = await supabase
+    .from("vault_items")
+    .delete()
+    .in(
+      "id",
+      items.map((i) => i.id)
+    );
+
+  if (error) throw new Error(error.message);
+}
+
 export async function getHighlightVaultItems(coupleId: string): Promise<VaultItem[]> {
   const supabase = createClient();
   const { data, error } = await supabase
@@ -197,5 +239,150 @@ export async function toggleHighlightVaultItem(
     .eq("id", itemId);
 
   if (error) throw new Error(error.message);
+}
+
+export async function renameVaultFolder(
+  folderId: string,
+  newName: string
+): Promise<VaultFolder> {
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("vault_folders")
+    .update({ name: newName.trim() })
+    .eq("id", folderId)
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+  return data as VaultFolder;
+}
+
+export async function deleteVaultFolder(folderId: string): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase
+    .from("vault_folders")
+    .delete()
+    .eq("id", folderId);
+
+  if (error) throw new Error(error.message);
+}
+
+export async function moveVaultItemToFolder(
+  itemId: string,
+  folderId: string | null
+): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase
+    .from("vault_items")
+    .update({ folder_id: folderId })
+    .eq("id", itemId);
+
+  if (error) throw new Error(error.message);
+}
+
+export async function moveMultipleVaultItemsToFolder(
+  itemIds: string[],
+  folderId: string | null
+): Promise<void> {
+  if (itemIds.length === 0) return;
+  const supabase = createClient();
+  const { error } = await supabase
+    .from("vault_items")
+    .update({ folder_id: folderId })
+    .in("id", itemIds);
+
+  if (error) throw new Error(error.message);
+}
+
+export interface HiddenPasswordCheck {
+  minLength: boolean;
+  hasUpper: boolean;
+  hasLower: boolean;
+  hasNumber: boolean;
+  hasSymbol: boolean;
+  isValid: boolean;
+}
+
+export function validateStrongHiddenPassword(password: string): HiddenPasswordCheck {
+  const trimmed = password.trim();
+  const minLength = trimmed.length >= 8;
+  const hasUpper = /[A-Z]/.test(trimmed);
+  const hasLower = /[a-z]/.test(trimmed);
+  const hasNumber = /[0-9]/.test(trimmed);
+  const hasSymbol = /[^A-Za-z0-9\s]/.test(trimmed);
+  return {
+    minLength,
+    hasUpper,
+    hasLower,
+    hasNumber,
+    hasSymbol,
+    isValid: minLength && hasUpper && hasLower && hasNumber && hasSymbol,
+  };
+}
+
+export async function setHiddenVaultPassword(
+  coupleId: string,
+  password: string
+): Promise<string> {
+  const check = validateStrongHiddenPassword(password);
+  if (!check.isValid) {
+    throw new Error(
+      "Sandi wajib minimal 8 karakter dengan kombinasi huruf besar, huruf kecil, angka, dan simbol."
+    );
+  }
+
+  const supabase = createClient();
+  const passwordHash = await hashString(password);
+  const { error } = await supabase
+    .from("couples")
+    .update({ hidden_vault_password_hash: passwordHash })
+    .eq("id", coupleId);
+
+  if (error) throw new Error(error.message);
+  return passwordHash;
+}
+
+export async function verifyHiddenVaultPassword(
+  password: string,
+  expectedHash: string
+): Promise<boolean> {
+  const candidateHash = await hashString(password);
+  return candidateHash === expectedHash;
+}
+
+export async function getHiddenVaultSignedUrls(
+  filePaths: string[]
+): Promise<Record<string, string>> {
+  const result: Record<string, string> = {};
+  if (filePaths.length === 0) return result;
+
+  const storageKeys: string[] = [];
+  for (const path of filePaths) {
+    if (path.startsWith("http") || path.startsWith("blob:") || path.startsWith("data:")) {
+      result[path] = path;
+    } else if (path) {
+      storageKeys.push(path);
+    }
+  }
+
+  if (storageKeys.length === 0) return result;
+
+  const supabase = createClient();
+  const { data, error } = await supabase.storage
+    .from(APP_CONFIG.storage.hiddenVaultBucket)
+    .createSignedUrls(storageKeys, 3600);
+
+  if (error || !data) {
+    console.error("Failed to generate hidden vault signed URLs:", error);
+    return result;
+  }
+
+  for (const entry of data) {
+    if (entry.path && entry.signedUrl) {
+      result[entry.path] = entry.signedUrl;
+    }
+  }
+
+  return result;
 }
 
