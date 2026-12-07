@@ -31,6 +31,9 @@ CREATE TABLE IF NOT EXISTS public.couples (
     user2_nickname_for_user1 TEXT,
     active_cooldown_session_id UUID,
     hidden_vault_password_hash TEXT,
+    pending_hidden_password_hash TEXT,
+    hidden_password_change_requested_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    hidden_password_change_requested_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
     CONSTRAINT unique_couple UNIQUE (user1_id, user2_id),
@@ -38,7 +41,10 @@ CREATE TABLE IF NOT EXISTS public.couples (
 );
 
 ALTER TABLE public.couples
-    ADD COLUMN IF NOT EXISTS hidden_vault_password_hash TEXT;
+    ADD COLUMN IF NOT EXISTS hidden_vault_password_hash TEXT,
+    ADD COLUMN IF NOT EXISTS pending_hidden_password_hash TEXT,
+    ADD COLUMN IF NOT EXISTS hidden_password_change_requested_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS hidden_password_change_requested_at TIMESTAMPTZ;
 
 -- 3. VAULT FOLDERS
 CREATE TABLE IF NOT EXISTS public.vault_folders (

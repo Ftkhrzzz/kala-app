@@ -342,6 +342,64 @@ export async function setHiddenVaultPassword(
   return passwordHash;
 }
 
+export async function requestChangeHiddenVaultPassword(
+  coupleId: string,
+  newPassword: string,
+  requesterId: string
+): Promise<void> {
+  const check = validateStrongHiddenPassword(newPassword);
+  if (!check.isValid) {
+    throw new Error(
+      "Sandi wajib minimal 8 karakter dengan kombinasi huruf besar, huruf kecil, angka, dan simbol."
+    );
+  }
+
+  const supabase = createClient();
+  const pendingHash = await hashString(newPassword);
+  const { error } = await supabase
+    .from("couples")
+    .update({
+      pending_hidden_password_hash: pendingHash,
+      hidden_password_change_requested_by: requesterId,
+      hidden_password_change_requested_at: new Date().toISOString(),
+    })
+    .eq("id", coupleId);
+
+  if (error) throw new Error(error.message);
+}
+
+export async function cancelChangeHiddenVaultPassword(coupleId: string): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase
+    .from("couples")
+    .update({
+      pending_hidden_password_hash: null,
+      hidden_password_change_requested_by: null,
+      hidden_password_change_requested_at: null,
+    })
+    .eq("id", coupleId);
+
+  if (error) throw new Error(error.message);
+}
+
+export async function approveChangeHiddenVaultPassword(
+  coupleId: string,
+  pendingHash: string
+): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase
+    .from("couples")
+    .update({
+      hidden_vault_password_hash: pendingHash,
+      pending_hidden_password_hash: null,
+      hidden_password_change_requested_by: null,
+      hidden_password_change_requested_at: null,
+    })
+    .eq("id", coupleId);
+
+  if (error) throw new Error(error.message);
+}
+
 export async function verifyHiddenVaultPassword(
   password: string,
   expectedHash: string

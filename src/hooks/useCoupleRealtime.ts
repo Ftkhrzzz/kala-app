@@ -173,8 +173,24 @@ export function useCoupleRealtime() {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "couples" },
-        () => {
+        (payload) => {
           refreshUserData();
+          if (payload.eventType === "UPDATE") {
+            const row = (payload.new || {}) as Record<string, unknown>;
+            const oldRow = (payload.old || {}) as Record<string, unknown>;
+            if (
+              row.hidden_password_change_requested_by &&
+              row.hidden_password_change_requested_by !== user.id &&
+              oldRow.hidden_password_change_requested_by !==
+                row.hidden_password_change_requested_by
+            ) {
+              playSound("notify");
+              toastRef.current.notify(
+                `${partnerNameRef.current} mengajukan ganti sandi Hidden Vault`,
+                { href: "/vault", type: "warning" }
+              );
+            }
+          }
         }
       )
       .subscribe();

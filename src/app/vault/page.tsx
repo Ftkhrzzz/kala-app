@@ -25,6 +25,9 @@ import {
   setHiddenVaultPassword,
   verifyHiddenVaultPassword,
   validateStrongHiddenPassword,
+  requestChangeHiddenVaultPassword,
+  cancelChangeHiddenVaultPassword,
+  approveChangeHiddenVaultPassword,
   requestDeleteHiddenVaultItems,
   cancelDeleteHiddenVaultItems,
   confirmDeleteHiddenVaultItems,
@@ -139,6 +142,7 @@ export default function VaultPage() {
   const [isBatchDownloading, setIsBatchDownloading] = useState(false);
   const [isBatchDeleting, setIsBatchDeleting] = useState(false);
   const [isProcessingHiddenDelete, setIsProcessingHiddenDelete] = useState(false);
+  const [isProcessingPasswordApproval, setIsProcessingPasswordApproval] = useState(false);
   const [batchMoveModalOpen, setBatchMoveModalOpen] = useState(false);
   const [isBatchMoving, setIsBatchMoving] = useState(false);
 
@@ -308,10 +312,15 @@ export default function VaultPage() {
     setActiveTab("all");
   };
 
-  // Ubah sandi Hidden Vault
+  // Ubah sandi Hidden Vault (Ajukan ke pasangan -> aktif setelah disetujui berdua)
   const handleChangeHiddenPassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!couple?.id || !couple.hidden_vault_password_hash) return;
+    if (!couple?.id || !couple.hidden_vault_password_hash || !profile?.id) return;
+
+    if (couple.pending_hidden_password_hash && couple.hidden_password_change_requested_by) {
+      toast.error("Masih ada pengajuan ganti sandi yang menunggu persetujuan.");
+      return;
+    }
 
     const currentValid = await verifyHiddenVaultPassword(
       currentPasswordInput,
@@ -334,17 +343,63 @@ export default function VaultPage() {
 
     setIsChangingPassword(true);
     try {
-      await setHiddenVaultPassword(couple.id, changeNewPassword);
+      await requestChangeHiddenVaultPassword(couple.id, changeNewPassword, profile.id);
       await refreshUserData();
+      const myName = profile.username || "Pasanganmu";
+      notifyPartnerPush({
+        title: "Ganti sandi Hidden Vault",
+        body: `${myName} mengajukan ganti sandi`,
+        url: "/vault",
+        tag: "kala-hidden-pw",
+      });
       setChangePasswordModalOpen(false);
       setCurrentPasswordInput("");
       setChangeNewPassword("");
       setChangeConfirmPassword("");
-      toast.success("Sandi Hidden Vault berhasil diperbarui!");
+      toast.success(`Pengajuan ganti sandi dikirim ke ${partnerDisplayName || "pasangan"}.`);
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Gagal memperbarui sandi");
+      toast.error(err instanceof Error ? err.message : "Gagal mengajukan ganti sandi");
     } finally {
       setIsChangingPassword(false);
+    }
+  };
+
+  const handleApprovePasswordChange = async () => {
+    if (!couple?.id || !couple.pending_hidden_password_hash) return;
+    if (
+      !confirm(
+        `Setujui pergantian sandi Hidden Vault? Pastikan kamu sudah tahu sandi barunya dari ${
+          partnerDisplayName || "pasanganmu"
+        }.`
+      )
+    ) {
+      return;
+    }
+
+    setIsProcessingPasswordApproval(true);
+    try {
+      await approveChangeHiddenVaultPassword(couple.id, couple.pending_hidden_password_hash);
+      await refreshUserData();
+      playSound("success");
+      toast.success("Sandi Hidden Vault berhasil diganti.");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal menyetujui ganti sandi");
+    } finally {
+      setIsProcessingPasswordApproval(false);
+    }
+  };
+
+  const handleCancelPasswordChange = async () => {
+    if (!couple?.id) return;
+    setIsProcessingPasswordApproval(true);
+    try {
+      await cancelChangeHiddenVaultPassword(couple.id);
+      await refreshUserData();
+      toast.success("Pengajuan ganti sandi dibatalkan.");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal membatalkan pengajuan");
+    } finally {
+      setIsProcessingPasswordApproval(false);
     }
   };
 
@@ -880,6 +935,14 @@ export default function VaultPage() {
     selectedHiddenItems.every(
       (i) => Boolean(i.delete_requested_by) && i.delete_requested_by !== profile?.id
     );
+
+  const hasPendingPasswordChange = Boolean(
+    couple?.pending_hidden_password_hash && couple?.hidden_password_change_requested_by
+  );
+  const isPasswordChangeByPartner =
+    hasPendingPasswordChange && couple?.hidden_password_change_requested_by !== profile?.id;
+  const isPasswordChangeByMe =
+    hasPendingPasswordChange && couple?.hidden_password_change_requested_by === profile?.id;
 
   const setupStrength = validateStrongHiddenPassword(setupPassword);
   const changeStrength = validateStrongHiddenPassword(changeNewPassword);
@@ -1524,6 +1587,60 @@ export default function VaultPage() {
               </div>
             ) : (
               <div>
+                {/* Banner Persetujuan Ganti Sandi Hidden Vault */}
+                {isPasswordChangeByPartner && (
+                  <div className="mb-3 p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 space-y-2">
+                    <p className="text-xs font-medium text-appText leading-snug">
+                      <span className="font-bold">
+                        {partnerDisplayName || "Pasangan"}
+                      </span>{" "}
+                      mengajukan ganti sandi Hidden Vault. Pastikan kamu sudah tahu sandi barunya
+                      sebelum menyetujui.
+                    </p>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        disabled={isProcessingPasswordApproval}
+                        onClick={handleCancelPasswordChange}
+                        className="text-xs h-7 px-3 rounded-xl"
+                      >
+                        Tolak
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="primary"
+                        isLoading={isProcessingPasswordApproval}
+                        onClick={handleApprovePasswordChange}
+                        className="text-xs h-7 px-3 rounded-xl font-semibold"
+                      >
+                        Setujui Ganti Sandi
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {isPasswordChangeByMe && (
+                  <div className="mb-3 px-3 py-2 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="flex items-center gap-1.5 text-appText min-w-0">
+                      <KeyRound className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                      <span>
+                        Menunggu persetujuan {partnerDisplayName || "pasangan"} untuk ganti sandi
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      disabled={isProcessingPasswordApproval}
+                      onClick={handleCancelPasswordChange}
+                      className="text-xs font-semibold text-status-error hover:underline shrink-0 cursor-pointer"
+                    >
+                      Batalkan
+                    </button>
+                  </div>
+                )}
+
                 {hiddenItems.length === 0 ? (
                   <div className="text-center py-20 px-4">
                     <div className="h-14 w-14 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-3 text-primary">
@@ -2256,18 +2373,23 @@ export default function VaultPage() {
                 onClick={handleChangeHiddenPassword}
                 isLoading={isChangingPassword}
                 disabled={
+                  hasPendingPasswordChange ||
                   !currentPasswordInput ||
                   !changeStrength.isValid ||
                   !changeConfirmPassword
                 }
                 className="text-xs"
               >
-                Simpan Sandi
+                Ajukan Ganti Sandi
               </Button>
             </div>
           }
         >
           <form onSubmit={handleChangeHiddenPassword} className="space-y-3 py-1">
+            <p className="text-[11px] text-appText-light leading-relaxed">
+              Sandi baru hanya akan aktif setelah disetujui oleh{" "}
+              {partnerDisplayName || "pasanganmu"}.
+            </p>
             <div className="relative">
               <input
                 type={showChangePassword ? "text" : "password"}

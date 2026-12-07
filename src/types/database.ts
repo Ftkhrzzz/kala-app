@@ -29,6 +29,9 @@ export interface Couple {
   user2_nickname_for_user1?: string | null;
   active_cooldown_session_id: string | null;
   hidden_vault_password_hash?: string | null;
+  pending_hidden_password_hash?: string | null;
+  hidden_password_change_requested_by?: string | null;
+  hidden_password_change_requested_at?: string | null;
   created_at: string;
   updated_at: string;
 }
