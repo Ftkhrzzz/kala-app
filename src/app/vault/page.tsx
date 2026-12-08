@@ -30,6 +30,7 @@ import {
   requestDeleteHiddenVaultItems,
   cancelDeleteHiddenVaultItems,
   confirmDeleteHiddenVaultItems,
+  migrateHiddenVaultToR2,
 } from "@/services/vault";
 import { getOptimizedMediaUrl, getVideoThumbnailUrl } from "@/lib/cloudinary";
 import {
@@ -151,6 +152,7 @@ export default function VaultPage() {
   const [isBatchDeleting, setIsBatchDeleting] = useState(false);
   const [isProcessingHiddenDelete, setIsProcessingHiddenDelete] = useState(false);
   const [isProcessingPasswordApproval, setIsProcessingPasswordApproval] = useState(false);
+  const [isMigratingR2, setIsMigratingR2] = useState(false);
   const [batchMoveModalOpen, setBatchMoveModalOpen] = useState(false);
   const [isBatchMoving, setIsBatchMoving] = useState(false);
 
@@ -946,6 +948,28 @@ export default function VaultPage() {
       (i) => Boolean(i.delete_requested_by) && i.delete_requested_by !== profile?.id
     );
 
+  const legacySupabaseHiddenCount = hiddenItems.filter(
+    (i) => i.is_hidden && !i.file_path.startsWith("r2:") && !i.file_path.startsWith("http")
+  ).length;
+
+  const handleMigrateToR2 = async () => {
+    if (!couple?.id) return;
+    setIsMigratingR2(true);
+    try {
+      const res = await migrateHiddenVaultToR2(couple.id);
+      await loadHiddenItemsWithUrls(couple.id);
+      if (res.failed > 0) {
+        toast.error(`${res.migrated} dipindah, ${res.failed} gagal dipindah ke R2.`);
+      } else {
+        toast.success(`${res.migrated} file berhasil dipindahkan ke Cloudflare R2.`);
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal memindahkan file ke R2");
+    } finally {
+      setIsMigratingR2(false);
+    }
+  };
+
   const hasPendingPasswordChange = Boolean(
     couple?.pending_hidden_password_hash && couple?.hidden_password_change_requested_by
   );
@@ -1631,6 +1655,24 @@ export default function VaultPage() {
                     >
                       Batalkan
                     </button>
+                  </div>
+                )}
+
+                {legacySupabaseHiddenCount > 0 && (
+                  <div className="mb-3 px-3 py-2.5 rounded-2xl bg-primary/10 border border-primary/25 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-appText font-medium">
+                      {legacySupabaseHiddenCount} file lama masih di Supabase
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="primary"
+                      isLoading={isMigratingR2}
+                      onClick={handleMigrateToR2}
+                      className="text-xs h-7 px-3 rounded-xl font-semibold shrink-0"
+                    >
+                      Pindah ke R2
+                    </Button>
                   </div>
                 )}
 

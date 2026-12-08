@@ -2,7 +2,12 @@ import { createClient } from "@/lib/supabase/client";
 import { VaultFolder, VaultItem } from "@/types/database";
 import { APP_CONFIG } from "@/lib/constants";
 import { uploadPublicMedia, isCloudinaryUrl, deleteFromCloudinary } from "@/lib/cloudinary";
+import { compressImageIfNeeded } from "@/lib/imageCompress";
 import { hashString } from "@/lib/utils";
+
+function isR2Path(filePath: string): boolean {
+  return filePath.startsWith("r2:");
+}
 
 export async function getVaultFolders(coupleId: string): Promise<VaultFolder[]> {
   const supabase = createClient();
@@ -75,16 +80,51 @@ export async function uploadVaultFile(
 
   let storedPath: string;
   if (isHidden) {
-    // Hidden Vault tetap menggunakan bucket privat Supabase + Signed URL
-    const { error: uploadError } = await supabase.storage
-      .from(APP_CONFIG.storage.hiddenVaultBucket)
-      .upload(fileName, file, {
-        cacheControl: "3600",
-        upsert: false,
-      });
+    // Kompresi foto halus di browser (video tetap kualitas asli)
+    const fileToUpload =
+      fileType === "image" ? await compressImageIfNeeded(file) : file;
+    const uploadExt = fileToUpload.name.split(".").pop() || fileExt || "bin";
+    const uploadName = `${coupleId}/${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${uploadExt}`;
 
-    if (uploadError) throw new Error(`Upload file gagal: ${uploadError.message}`);
-    storedPath = fileName;
+    // Prioritaskan Cloudflare R2 privat (Presigned URL); fallback ke Supabase jika R2 belum disetel
+    const presignRes = await fetch("/api/r2/presign-upload", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        coupleId,
+        fileExt: uploadExt,
+        contentType: fileToUpload.type || "application/octet-stream",
+      }),
+    });
+
+    if (presignRes.ok) {
+      const presignData = await presignRes.json();
+      if (presignData?.configured && presignData?.uploadUrl && presignData?.storedPath) {
+        const putRes = await fetch(presignData.uploadUrl, {
+          method: "PUT",
+          headers: {
+            "Content-Type": fileToUpload.type || "application/octet-stream",
+          },
+          body: fileToUpload,
+        });
+        if (!putRes.ok) {
+          throw new Error("Upload ke Cloudflare R2 gagal");
+        }
+        storedPath = presignData.storedPath;
+      } else {
+        const { error: uploadError } = await supabase.storage
+          .from(APP_CONFIG.storage.hiddenVaultBucket)
+          .upload(uploadName, fileToUpload, {
+            cacheControl: "3600",
+            upsert: false,
+          });
+        if (uploadError) throw new Error(`Upload file gagal: ${uploadError.message}`);
+        storedPath = uploadName;
+      }
+    } else {
+      const errJson = await presignRes.json().catch(() => ({}));
+      throw new Error(errJson?.error || "Gagal menyiapkan upload Hidden Vault");
+    }
   } else {
     // Vault Umum menggunakan Cloudinary (dengan fallback ke Supabase public_vault)
     storedPath = await uploadPublicMedia(file, `kala/vault/${coupleId}`, fileName);
@@ -131,7 +171,11 @@ export async function getVaultMediaUrl(
     : APP_CONFIG.storage.publicVaultBucket;
 
   if (isHidden) {
-    // For hidden vault, generate signed URL for 1 hour
+    if (isR2Path(filePath)) {
+      const urls = await getHiddenVaultSignedUrls([filePath]);
+      return urls[filePath] || "";
+    }
+    // For legacy Supabase hidden vault, generate signed URL for 1 hour
     const { data, error } = await supabase.storage
       .from(bucket)
       .createSignedUrl(filePath, 3600);
@@ -150,8 +194,14 @@ export async function deleteVaultItem(
   isHidden: boolean = false
 ): Promise<void> {
   const supabase = createClient();
-  // Delete from storage (Cloudinary untuk Vault Umum, Supabase untuk Hidden Vault/legacy)
-  if (!isHidden && isCloudinaryUrl(filePath)) {
+  // Delete from storage (R2 untuk Hidden Vault baru, Cloudinary untuk Vault Umum, Supabase untuk legacy)
+  if (isHidden && isR2Path(filePath)) {
+    await fetch("/api/r2/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ paths: [filePath] }),
+    });
+  } else if (!isHidden && isCloudinaryUrl(filePath)) {
     await deleteFromCloudinary(filePath);
   } else {
     const bucket = isHidden
@@ -178,10 +228,13 @@ export async function deleteMultipleVaultItems(items: VaultItem[]): Promise<void
 
   const supabase = createClient();
   const bucketPaths: Record<string, string[]> = {};
+  const r2Paths: string[] = [];
 
   await Promise.all(
     items.map(async (item) => {
-      if (!item.is_hidden && isCloudinaryUrl(item.file_path)) {
+      if (item.is_hidden && isR2Path(item.file_path)) {
+        r2Paths.push(item.file_path);
+      } else if (!item.is_hidden && isCloudinaryUrl(item.file_path)) {
         await deleteFromCloudinary(item.file_path);
       } else {
         const bucket = item.is_hidden
@@ -196,6 +249,14 @@ export async function deleteMultipleVaultItems(items: VaultItem[]): Promise<void
       }
     })
   );
+
+  if (r2Paths.length > 0) {
+    await fetch("/api/r2/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ paths: r2Paths }),
+    });
+  }
 
   await Promise.all(
     Object.entries(bucketPaths).map(([bucket, paths]) =>
@@ -414,34 +475,74 @@ export async function getHiddenVaultSignedUrls(
   const result: Record<string, string> = {};
   if (filePaths.length === 0) return result;
 
-  const storageKeys: string[] = [];
+  const r2Paths: string[] = [];
+  const supabaseKeys: string[] = [];
+
   for (const path of filePaths) {
     if (path.startsWith("http") || path.startsWith("blob:") || path.startsWith("data:")) {
       result[path] = path;
+    } else if (isR2Path(path)) {
+      r2Paths.push(path);
     } else if (path) {
-      storageKeys.push(path);
+      supabaseKeys.push(path);
     }
   }
 
-  if (storageKeys.length === 0) return result;
+  await Promise.all([
+    r2Paths.length > 0
+      ? fetch("/api/r2/presign-view", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ paths: r2Paths }),
+        })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (data?.urls && typeof data.urls === "object") {
+              Object.assign(result, data.urls);
+            }
+          })
+          .catch(() => {})
+      : Promise.resolve(),
+    supabaseKeys.length > 0
+      ? (async () => {
+          const supabase = createClient();
+          const { data, error } = await supabase.storage
+            .from(APP_CONFIG.storage.hiddenVaultBucket)
+            .createSignedUrls(supabaseKeys, 3600);
 
-  const supabase = createClient();
-  const { data, error } = await supabase.storage
-    .from(APP_CONFIG.storage.hiddenVaultBucket)
-    .createSignedUrls(storageKeys, 3600);
-
-  if (error || !data) {
-    console.error("Failed to generate hidden vault signed URLs:", error);
-    return result;
-  }
-
-  for (const entry of data) {
-    if (entry.path && entry.signedUrl) {
-      result[entry.path] = entry.signedUrl;
-    }
-  }
+          if (error || !data) {
+            console.error("Failed to generate legacy hidden vault signed URLs:", error);
+            return;
+          }
+          for (const entry of data) {
+            if (entry.path && entry.signedUrl) {
+              result[entry.path] = entry.signedUrl;
+            }
+          }
+        })()
+      : Promise.resolve(),
+  ]);
 
   return result;
+}
+
+export async function migrateHiddenVaultToR2(
+  coupleId: string
+): Promise<{ migrated: number; failed: number; total: number }> {
+  const res = await fetch("/api/r2/migrate-supabase", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ coupleId }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error || "Gagal memindahkan file ke Cloudflare R2");
+  }
+  return {
+    migrated: Number(data?.migrated || 0),
+    failed: Number(data?.failed || 0),
+    total: Number(data?.total || 0),
+  };
 }
 
 export async function requestDeleteHiddenVaultItems(

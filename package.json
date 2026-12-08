@@ -10,6 +10,8 @@
     "test": "node --experimental-strip-types --test tests/utils.test.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1186.0",
+    "@aws-sdk/s3-request-presigner": "^3.1186.0",
     "@ducanh2912/next-pwa": "^10.2.9",
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.48.1",
