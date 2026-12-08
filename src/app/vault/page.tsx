@@ -2116,13 +2116,15 @@ export default function VaultPage() {
             <div className="fixed inset-0 z-[70] bg-black text-white select-none animate-in fade-in duration-150">
             {/* Top Bar */}
             <div
-              className={`absolute top-0 inset-x-0 z-20 flex items-center justify-between p-4 pt-safe bg-gradient-to-b from-black/80 via-black/40 to-transparent transition-opacity duration-200 ${
-                isViewerUiHidden ? "opacity-0 pointer-events-none" : "opacity-100"
+              className={`absolute top-0 inset-x-0 z-20 flex items-center justify-between p-4 pt-safe bg-gradient-to-b from-black/80 via-black/40 to-transparent transition-opacity duration-200 pointer-events-none ${
+                isViewerUiHidden ? "opacity-0" : "opacity-100"
               }`}
             >
               <button
                 onClick={closeViewer}
-                className="h-9 w-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer"
+                className={`h-9 w-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer ${
+                  isViewerUiHidden ? "pointer-events-none" : "pointer-events-auto"
+                }`}
               >
                 <X className="h-5 w-5" />
               </button>
@@ -2147,7 +2149,9 @@ export default function VaultPage() {
               {!viewingItem.is_hidden && viewingItem.file_type !== "video" ? (
                 <button
                   onClick={() => handleToggleHighlight(viewingItem)}
-                  className="h-9 w-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer"
+                  className={`h-9 w-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer ${
+                    isViewerUiHidden ? "pointer-events-none" : "pointer-events-auto"
+                  }`}
                   title="Favorit"
                 >
                   <Heart
@@ -2172,6 +2176,7 @@ export default function VaultPage() {
                 }
               }}
               onTouchStart={(e) => {
+                if ((e.target as HTMLElement)?.closest("video")) return;
                 const t = e.touches[0];
                 if (t) {
                   viewerTouchStartRef.current = { x: t.clientX, y: t.clientY };
@@ -2179,6 +2184,7 @@ export default function VaultPage() {
                 }
               }}
               onTouchEnd={(e) => {
+                if ((e.target as HTMLElement)?.closest("video")) return;
                 const start = viewerTouchStartRef.current;
                 viewerTouchStartRef.current = null;
                 const t = e.changedTouches[0];
@@ -2234,9 +2240,9 @@ export default function VaultPage() {
                         )
                   }
                   controls
-                  autoPlay
                   playsInline
-                  className="max-h-[82dvh] w-full"
+                  preload="metadata"
+                  className="relative z-30 max-h-[68dvh] max-w-full w-auto"
                 />
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -2262,8 +2268,8 @@ export default function VaultPage() {
 
             {/* Bottom Bar */}
             <div
-              className={`absolute bottom-0 inset-x-0 z-20 p-4 pb-safe space-y-3 bg-gradient-to-t from-black/90 via-black/55 to-transparent transition-opacity duration-200 ${
-                isViewerUiHidden ? "opacity-0 pointer-events-none" : "opacity-100"
+              className={`absolute bottom-0 inset-x-0 z-20 p-4 pb-safe space-y-3 bg-gradient-to-t from-black/90 via-black/55 to-transparent transition-opacity duration-200 pointer-events-none ${
+                isViewerUiHidden ? "opacity-0" : "opacity-100"
               }`}
             >
               {viewingItem.caption && (
@@ -2272,7 +2278,11 @@ export default function VaultPage() {
                 </p>
               )}
 
-              <div className="flex items-center justify-center gap-5 pt-1 flex-wrap">
+              <div
+                className={`flex items-center justify-center gap-5 pt-1 flex-wrap ${
+                  isViewerUiHidden ? "pointer-events-none" : "pointer-events-auto"
+                }`}
+              >
                 <button
                   type="button"
                   disabled={isDownloadingSingle}

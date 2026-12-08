@@ -13,6 +13,29 @@ import {
 
 const SIGNED_URL_REUSE_TTL_MS = 45 * 60 * 1000; // Reuse presigned URL for 45 min (out of 60 min validity) so browser cache hits instantly
 
+const MIME_BY_EXT: Record<string, string> = {
+  mp4: "video/mp4",
+  mov: "video/quicktime",
+  m4v: "video/x-m4v",
+  webm: "video/webm",
+  "3gp": "video/3gpp",
+  mkv: "video/x-matroska",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+  heic: "image/heic",
+  heif: "image/heif",
+};
+
+function inferMimeType(file: File, ext: string): string {
+  if (file.type && file.type !== "application/octet-stream") {
+    return file.type;
+  }
+  return MIME_BY_EXT[ext.toLowerCase()] || "application/octet-stream";
+}
+
 function isR2Path(filePath: string): boolean {
   return filePath.startsWith("r2:");
 }
@@ -82,9 +105,11 @@ export async function uploadVaultFile(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Pengguna belum login");
 
-  const fileExt = file.name.split(".").pop();
-  const fileName = `${coupleId}/${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
-  const fileType: "image" | "video" = file.type.startsWith("video") ? "video" : "image";
+  const fileExt = file.name.split(".").pop() || "";
+  const fileName = `${coupleId}/${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${fileExt || "bin"}`;
+  const isVideoFile =
+    file.type.startsWith("video") || /^(mp4|mov|m4v|webm|3gp|mkv)$/i.test(fileExt);
+  const fileType: "image" | "video" = isVideoFile ? "video" : "image";
 
   let storedPath: string;
   if (isHidden) {
@@ -93,6 +118,7 @@ export async function uploadVaultFile(
       fileType === "image" ? await compressImageIfNeeded(file) : file;
     const uploadExt = fileToUpload.name.split(".").pop() || fileExt || "bin";
     const uploadName = `${coupleId}/${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${uploadExt}`;
+    const contentType = inferMimeType(fileToUpload, uploadExt);
 
     // Prioritaskan Cloudflare R2 privat (Presigned URL); fallback ke Supabase jika R2 belum disetel
     const presignRes = await fetch("/api/r2/presign-upload", {
@@ -101,7 +127,7 @@ export async function uploadVaultFile(
       body: JSON.stringify({
         coupleId,
         fileExt: uploadExt,
-        contentType: fileToUpload.type || "application/octet-stream",
+        contentType,
       }),
     });
 
@@ -111,7 +137,7 @@ export async function uploadVaultFile(
         const putRes = await fetch(presignData.uploadUrl, {
           method: "PUT",
           headers: {
-            "Content-Type": fileToUpload.type || "application/octet-stream",
+            "Content-Type": contentType,
           },
           body: fileToUpload,
         });

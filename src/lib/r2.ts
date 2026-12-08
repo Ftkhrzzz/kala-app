@@ -35,6 +35,25 @@ export function getR2BucketName(): string {
   return process.env.R2_BUCKET_NAME?.trim() || "kala-hidden-vault";
 }
 
+const CONTENT_TYPE_BY_EXT: Record<string, string> = {
+  mp4: "video/mp4",
+  mov: "video/quicktime",
+  m4v: "video/x-m4v",
+  webm: "video/webm",
+  "3gp": "video/3gpp",
+  mkv: "video/x-matroska",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  gif: "image/gif",
+};
+
+function guessContentTypeFromKey(key: string): string | undefined {
+  const ext = key.split(".").pop()?.toLowerCase();
+  return ext ? CONTENT_TYPE_BY_EXT[ext] : undefined;
+}
+
 export function getR2Client(): S3Client {
   if (!r2Client) {
     const accountId = process.env.R2_ACCOUNT_ID?.trim();
@@ -48,6 +67,8 @@ export function getR2Client(): S3Client {
     r2Client = new S3Client({
       region: "auto",
       endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+      requestChecksumCalculation: "WHEN_REQUIRED",
+      responseChecksumValidation: "WHEN_REQUIRED",
       credentials: {
         accessKeyId,
         secretAccessKey,
@@ -76,9 +97,12 @@ export async function createR2PresignedGetUrl(
   expiresInSeconds = 3600
 ): Promise<string> {
   const client = getR2Client();
+  const responseContentType = guessContentTypeFromKey(key);
   const command = new GetObjectCommand({
     Bucket: getR2BucketName(),
     Key: key,
+    ...(responseContentType ? { ResponseContentType: responseContentType } : {}),
+    ResponseContentDisposition: "inline",
   });
   return getSignedUrl(client, command, { expiresIn: expiresInSeconds });
 }
