@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -58,6 +58,7 @@ import {
   Image as ImageIcon,
   Heart,
   ChevronLeft,
+  ChevronRight,
   X,
   UploadCloud,
   FolderPlus,
@@ -144,6 +145,7 @@ export default function VaultPage() {
   const [viewingItem, setViewingItem] = useState<VaultItem | null>(null);
   const [viewingUrl, setViewingUrl] = useState<string>("");
   const [isDownloadingSingle, setIsDownloadingSingle] = useState(false);
+  const viewerTouchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   // Multi-select mode (Pilih banyak untuk Download / Pindah Album / Hapus)
   const [isSelectMode, setIsSelectMode] = useState(false);
@@ -479,14 +481,17 @@ export default function VaultPage() {
   };
 
   // Open item in viewer
-  const openViewer = async (item: VaultItem) => {
-    setViewingUrl("");
-    setViewingItem(item);
-    const url = item.is_hidden
-      ? hiddenSignedUrls[item.file_path] || (await getVaultMediaUrl(item.file_path, true))
-      : await getVaultMediaUrl(item.file_path, false);
-    setViewingUrl(url);
-  };
+  const openViewer = useCallback(
+    async (item: VaultItem) => {
+      setViewingUrl("");
+      setViewingItem(item);
+      const url = item.is_hidden
+        ? hiddenSignedUrls[item.file_path] || (await getVaultMediaUrl(item.file_path, true))
+        : await getVaultMediaUrl(item.file_path, false);
+      setViewingUrl(url);
+    },
+    [hiddenSignedUrls]
+  );
 
   // Toggle Highlight
   const handleToggleHighlight = async (item: VaultItem) => {
@@ -931,6 +936,40 @@ export default function VaultPage() {
   const isAllSelected =
     currentDisplayedItems.length > 0 &&
     selectedItemIds.length === currentDisplayedItems.length;
+
+  const viewingIndex = viewingItem
+    ? currentDisplayedItems.findIndex((i) => i.id === viewingItem.id)
+    : -1;
+  const hasPrevViewerItem = viewingIndex > 0;
+  const hasNextViewerItem =
+    viewingIndex >= 0 && viewingIndex < currentDisplayedItems.length - 1;
+
+  const navigateViewer = useCallback(
+    (direction: "prev" | "next") => {
+      if (viewingIndex < 0) return;
+      const nextIdx = direction === "prev" ? viewingIndex - 1 : viewingIndex + 1;
+      const nextItem = currentDisplayedItems[nextIdx];
+      if (nextItem) {
+        void openViewer(nextItem);
+      }
+    },
+    [viewingIndex, currentDisplayedItems, openViewer]
+  );
+
+  useEffect(() => {
+    if (!viewingItem) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") {
+        navigateViewer("prev");
+      } else if (e.key === "ArrowRight") {
+        navigateViewer("next");
+      } else if (e.key === "Escape") {
+        setViewingItem(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [viewingItem, navigateViewer]);
 
   const partnerHiddenDeleteRequests = hiddenItems.filter(
     (i) => Boolean(i.delete_requested_by) && i.delete_requested_by !== profile?.id
@@ -2016,6 +2055,12 @@ export default function VaultPage() {
               <div className="text-center">
                 <p className="text-xs font-semibold text-white/90">
                   {formatDateIndo(viewingItem.created_at)}
+                  {viewingIndex >= 0 && currentDisplayedItems.length > 1 && (
+                    <span className="text-white/55 font-normal">
+                      {" "}
+                      • {viewingIndex + 1}/{currentDisplayedItems.length}
+                    </span>
+                  )}
                 </p>
                 <p className="text-[10px] text-white/60">
                   {viewingItem.uploader_id === profile?.id
@@ -2043,12 +2088,55 @@ export default function VaultPage() {
               )}
             </div>
 
-            {/* Media Content */}
-            <div className="flex-1 flex items-center justify-center p-2 overflow-hidden">
+            {/* Media Content (Swipe Kiri/Kanan + Panah Desktop) */}
+            <div
+              className="relative flex-1 flex items-center justify-center p-2 overflow-hidden touch-pan-y"
+              onTouchStart={(e) => {
+                const t = e.touches[0];
+                if (t) {
+                  viewerTouchStartRef.current = { x: t.clientX, y: t.clientY };
+                }
+              }}
+              onTouchEnd={(e) => {
+                const start = viewerTouchStartRef.current;
+                viewerTouchStartRef.current = null;
+                const t = e.changedTouches[0];
+                if (!start || !t) return;
+                const dx = t.clientX - start.x;
+                const dy = t.clientY - start.y;
+                if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+                  if (dx < 0) navigateViewer("next");
+                  else navigateViewer("prev");
+                }
+              }}
+            >
+              {hasPrevViewerItem && (
+                <button
+                  type="button"
+                  onClick={() => navigateViewer("prev")}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 z-10 h-9 w-9 rounded-full bg-black/45 hover:bg-black/70 border border-white/15 flex items-center justify-center text-white transition-colors cursor-pointer"
+                  aria-label="Sebelumnya"
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+              )}
+
+              {hasNextViewerItem && (
+                <button
+                  type="button"
+                  onClick={() => navigateViewer("next")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 z-10 h-9 w-9 rounded-full bg-black/45 hover:bg-black/70 border border-white/15 flex items-center justify-center text-white transition-colors cursor-pointer"
+                  aria-label="Berikutnya"
+                >
+                  <ChevronRight className="h-5 w-5" />
+                </button>
+              )}
+
               {viewingItem.is_hidden && !viewingUrl ? (
                 <Spinner size="md" />
               ) : viewingItem.file_type === "video" ? (
                 <video
+                  key={viewingItem.id}
                   src={
                     viewingItem.is_hidden
                       ? viewingUrl
@@ -2064,6 +2152,7 @@ export default function VaultPage() {
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
+                  key={viewingItem.id}
                   src={
                     viewingItem.is_hidden
                       ? viewingUrl

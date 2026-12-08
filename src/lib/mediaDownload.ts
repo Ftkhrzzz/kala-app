@@ -152,6 +152,47 @@ function buildAttachmentFallbackUrl(url: string): string {
   return url;
 }
 
+function isMobileDevice(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+}
+
+function buildShareableFile(blob: Blob, filename: string, isVideo: boolean): File {
+  const mime =
+    blob.type && blob.type !== "application/octet-stream"
+      ? blob.type
+      : isVideo
+      ? "video/mp4"
+      : "image/jpeg";
+  return new File([blob], filename, { type: mime, lastModified: Date.now() });
+}
+
+async function tryNativeShareFiles(
+  files: File[]
+): Promise<"shared" | "aborted" | "unsupported"> {
+  if (!isMobileDevice()) return "unsupported";
+  if (
+    typeof navigator === "undefined" ||
+    typeof navigator.share !== "function" ||
+    typeof navigator.canShare !== "function"
+  ) {
+    return "unsupported";
+  }
+
+  try {
+    if (!navigator.canShare({ files })) {
+      return "unsupported";
+    }
+    await navigator.share({ files });
+    return "shared";
+  } catch (err: unknown) {
+    if (err instanceof Error && err.name === "AbortError") {
+      return "aborted";
+    }
+    return "unsupported";
+  }
+}
+
 export async function downloadSingleOriginalMedia(
   url: string,
   filenameBase: string,
@@ -162,7 +203,17 @@ export async function downloadSingleOriginalMedia(
     if (!res.ok) throw new Error("Fetch failed");
     const blob = await res.blob();
     const ext = guessFileExtension(url, res.headers.get("content-type"), isVideo);
-    triggerBlobDownload(blob, `${filenameBase}.${ext}`);
+    const filename = `${filenameBase}.${ext}`;
+
+    // Di HP (iOS/Android), buka Share Sheet agar bisa langsung pilih "Save Image / Save Video" ke Galeri
+    const shareResult = await tryNativeShareFiles([
+      buildShareableFile(blob, filename, isVideo),
+    ]);
+    if (shareResult === "shared" || shareResult === "aborted") {
+      return;
+    }
+
+    triggerBlobDownload(blob, filename);
   } catch {
     const fallbackUrl = buildAttachmentFallbackUrl(url);
     const a = document.createElement("a");
@@ -181,27 +232,43 @@ export async function downloadMultipleOriginalMediaAsZip(
   zipFilename: string = "kala-kenangan.zip"
 ): Promise<void> {
   const usedNames = new Map<string, number>();
-  const zipEntries: { name: string; data: Uint8Array }[] = [];
+  const downloaded: { name: string; blob: Blob; isVideo: boolean }[] = [];
 
   for (const item of items) {
     try {
       const res = await fetch(item.url);
       if (!res.ok) continue;
-      const buf = await res.arrayBuffer();
+      const blob = await res.blob();
       const ext = guessFileExtension(item.url, res.headers.get("content-type"), item.isVideo);
       const baseKey = `${item.filenameBase}.${ext}`;
       const count = usedNames.get(baseKey) || 0;
       usedNames.set(baseKey, count + 1);
       const finalName = count === 0 ? baseKey : `${item.filenameBase}-${count}.${ext}`;
-      zipEntries.push({ name: finalName, data: new Uint8Array(buf) });
+      downloaded.push({ name: finalName, blob, isVideo: item.isVideo });
     } catch {
       // Lewati item yang gagal diambil
     }
   }
 
-  if (zipEntries.length === 0) {
+  if (downloaded.length === 0) {
     throw new Error("Gagal mengunduh file asli.");
   }
+
+  // Di HP, kirim langsung file asli ke Share Sheet agar bisa disimpan sekaligus ke Galeri/Photos
+  const shareFiles = downloaded.map((d) =>
+    buildShareableFile(d.blob, d.name, d.isVideo)
+  );
+  const shareResult = await tryNativeShareFiles(shareFiles);
+  if (shareResult === "shared" || shareResult === "aborted") {
+    return;
+  }
+
+  const zipEntries: { name: string; data: Uint8Array }[] = await Promise.all(
+    downloaded.map(async (d) => ({
+      name: d.name,
+      data: new Uint8Array(await d.blob.arrayBuffer()),
+    }))
+  );
 
   const zipBlob = createStoreZip(zipEntries);
   triggerBlobDownload(zipBlob, zipFilename);
