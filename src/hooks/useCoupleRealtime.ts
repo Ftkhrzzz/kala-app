@@ -229,6 +229,18 @@ export function useCoupleRealtime() {
               href: "/vault",
               type: "warning",
             });
+          } else if (
+            table === "reconciliation_logs" &&
+            payload.eventType === "UPDATE" &&
+            row.delete_requested_by &&
+            row.delete_requested_by !== user.id &&
+            oldRow.delete_requested_by !== row.delete_requested_by
+          ) {
+            playSound("notify");
+            toastRef.current.notify(`${name} mengajukan hapus arsip Deep Talk`, {
+              href: "/cool-down?tab=archive",
+              type: "warning",
+            });
           }
         }
       );
@@ -260,6 +272,17 @@ export function useCoupleRealtime() {
               toastRef.current.notify(
                 `${partnerNameRef.current} mengajukan ganti sandi Hidden Vault`,
                 { href: "/vault", type: "warning" }
+              );
+            }
+            if (
+              row.unlink_requested_by &&
+              row.unlink_requested_by !== user.id &&
+              oldRow.unlink_requested_by !== row.unlink_requested_by
+            ) {
+              playSound("notify");
+              toastRef.current.notify(
+                `${partnerNameRef.current} mengajukan putuskan koneksi`,
+                { href: "/settings", type: "warning" }
               );
             }
           }

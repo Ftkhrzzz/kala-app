@@ -34,6 +34,8 @@ CREATE TABLE IF NOT EXISTS public.couples (
     pending_hidden_password_hash TEXT,
     hidden_password_change_requested_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
     hidden_password_change_requested_at TIMESTAMPTZ,
+    unlink_requested_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    unlink_requested_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
     CONSTRAINT unique_couple UNIQUE (user1_id, user2_id),
@@ -44,7 +46,9 @@ ALTER TABLE public.couples
     ADD COLUMN IF NOT EXISTS hidden_vault_password_hash TEXT,
     ADD COLUMN IF NOT EXISTS pending_hidden_password_hash TEXT,
     ADD COLUMN IF NOT EXISTS hidden_password_change_requested_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
-    ADD COLUMN IF NOT EXISTS hidden_password_change_requested_at TIMESTAMPTZ;
+    ADD COLUMN IF NOT EXISTS hidden_password_change_requested_at TIMESTAMPTZ,
+    ADD COLUMN IF NOT EXISTS unlink_requested_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS unlink_requested_at TIMESTAMPTZ;
 
 -- 3. VAULT FOLDERS
 CREATE TABLE IF NOT EXISTS public.vault_folders (
@@ -139,8 +143,14 @@ CREATE TABLE IF NOT EXISTS public.reconciliation_logs (
     couple_id UUID NOT NULL REFERENCES public.couples(id) ON DELETE CASCADE,
     agreement_text TEXT NOT NULL,
     resolved_by_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+    delete_requested_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    delete_requested_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL
 );
+
+ALTER TABLE public.reconciliation_logs
+    ADD COLUMN IF NOT EXISTS delete_requested_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    ADD COLUMN IF NOT EXISTS delete_requested_at TIMESTAMPTZ;
 
 -- 10. DATE WHEEL OPTIONS
 CREATE TABLE IF NOT EXISTS public.date_wheel_options (
@@ -392,6 +402,16 @@ CREATE POLICY "Reconciliation logs insertable by couple members"
 ON public.reconciliation_logs FOR INSERT
 WITH CHECK (public.is_couple_member(couple_id));
 
+DROP POLICY IF EXISTS "Reconciliation logs updatable by couple members" ON public.reconciliation_logs;
+CREATE POLICY "Reconciliation logs updatable by couple members"
+ON public.reconciliation_logs FOR UPDATE
+USING (public.is_couple_member(couple_id));
+
+DROP POLICY IF EXISTS "Reconciliation logs deletable by couple members" ON public.reconciliation_logs;
+CREATE POLICY "Reconciliation logs deletable by couple members"
+ON public.reconciliation_logs FOR DELETE
+USING (public.is_couple_member(couple_id));
+
 -- Date Wheel Policies
 DROP POLICY IF EXISTS "Date wheel options accessible by couple members" ON public.date_wheel_options;
 CREATE POLICY "Date wheel options accessible by couple members"
@@ -528,13 +548,31 @@ BEGIN
         RAISE EXCEPTION 'Cannot pair with yourself';
     END IF;
 
-    -- Check if either user is already paired
-    IF EXISTS (SELECT 1 FROM public.couples WHERE user1_id = current_user_id OR user2_id = current_user_id) THEN
+    -- Check if either user is currently paired
+    IF EXISTS (SELECT 1 FROM public.profiles WHERE id = current_user_id AND partner_id IS NOT NULL) THEN
         RAISE EXCEPTION 'You are already paired';
     END IF;
 
-    IF EXISTS (SELECT 1 FROM public.couples WHERE user1_id = target_partner_id OR user2_id = target_partner_id) THEN
+    IF EXISTS (SELECT 1 FROM public.profiles WHERE id = target_partner_id AND partner_id IS NOT NULL) THEN
         RAISE EXCEPTION 'Target partner is already paired';
+    END IF;
+
+    -- Reuse existing couple record between the same two users if re-pairing
+    SELECT id INTO existing_pair
+    FROM public.couples
+    WHERE (user1_id = current_user_id AND user2_id = target_partner_id)
+       OR (user1_id = target_partner_id AND user2_id = current_user_id)
+    LIMIT 1;
+
+    IF existing_pair IS NOT NULL THEN
+        UPDATE public.couples
+        SET unlink_requested_by = NULL, unlink_requested_at = NULL
+        WHERE id = existing_pair;
+
+        UPDATE public.profiles SET partner_id = target_partner_id WHERE id = current_user_id;
+        UPDATE public.profiles SET partner_id = current_user_id WHERE id = target_partner_id;
+
+        RETURN existing_pair;
     END IF;
 
     -- Create new couple
@@ -562,6 +600,53 @@ BEGIN
     RETURN new_couple_id;
 END;
 $$;
+
+CREATE OR REPLACE FUNCTION public.confirm_unlink_partner()
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    current_user_id UUID;
+    current_partner_id UUID;
+    couple_row public.couples%ROWTYPE;
+BEGIN
+    current_user_id := auth.uid();
+    IF current_user_id IS NULL THEN
+        RAISE EXCEPTION 'Not authenticated';
+    END IF;
+
+    SELECT partner_id INTO current_partner_id
+    FROM public.profiles
+    WHERE id = current_user_id;
+
+    IF current_partner_id IS NULL THEN
+        RAISE EXCEPTION 'Not currently paired';
+    END IF;
+
+    SELECT * INTO couple_row
+    FROM public.couples
+    WHERE (user1_id = current_user_id AND user2_id = current_partner_id)
+       OR (user1_id = current_partner_id AND user2_id = current_user_id)
+    LIMIT 1;
+
+    IF couple_row.id IS NULL THEN
+        RAISE EXCEPTION 'Couple record not found';
+    END IF;
+
+    IF couple_row.unlink_requested_by IS NULL OR couple_row.unlink_requested_by = current_user_id THEN
+        RAISE EXCEPTION 'Persetujuan pasangan diperlukan untuk memutuskan koneksi';
+    END IF;
+
+    UPDATE public.profiles SET partner_id = NULL WHERE id IN (current_user_id, current_partner_id);
+    UPDATE public.couples
+    SET unlink_requested_by = NULL, unlink_requested_at = NULL
+    WHERE id = couple_row.id;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.confirm_unlink_partner() TO authenticated;
 
 -- ==============================================================================
 -- ENABLE SUPABASE REALTIME REPLICATION (idempotent)

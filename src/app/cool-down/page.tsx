@@ -23,6 +23,9 @@ import {
   resolveCoolDownSession,
   cancelCoolDownSession,
   getReconciliationLogs,
+  requestDeleteReconciliationLog,
+  cancelDeleteReconciliationLog,
+  confirmDeleteReconciliationLog,
 } from "@/services/cooldown";
 import {
   getPledges,
@@ -208,6 +211,11 @@ export default function CoolDownPage() {
   // Delete Pledge Confirmation Modal
   const [deletePledgeModalOpen, setDeletePledgeModalOpen] = useState(false);
   const [selectedPledgeToDelete, setSelectedPledgeToDelete] = useState<CouplePledge | null>(null);
+
+  // Delete Archive Log Confirmation Modal
+  const [deleteLogModalOpen, setDeleteLogModalOpen] = useState(false);
+  const [selectedLogToDelete, setSelectedLogToDelete] = useState<ReconciliationLog | null>(null);
+  const [isProcessingLogDelete, setIsProcessingLogDelete] = useState(false);
 
   // Send Invoice Modal
   const [invoiceModalOpen, setInvoiceModalOpen] = useState(false);
@@ -585,6 +593,93 @@ export default function CoolDownPage() {
       toast.success("Janji telah resmi dihapus dengan persetujuan kedua pihak.");
     } catch {
       toast.error("Gagal menghapus janji.");
+    }
+  };
+
+  // ── Archive Log Mutual-Approval Delete Handlers ─────────
+
+  const syncArchiveLogsCache = (nextLogs: ReconciliationLog[]) => {
+    if (!couple?.id) return;
+    setCached<CoolDownCacheData>(cooldownCacheKey(couple.id), {
+      activeSession,
+      logs: nextLogs,
+      pledges,
+      invoices,
+    });
+  };
+
+  const handleInitiateDeleteLog = (log: ReconciliationLog) => {
+    setSelectedLogToDelete(log);
+    setDeleteLogModalOpen(true);
+  };
+
+  const handleConfirmRequestDeleteLog = async () => {
+    if (!selectedLogToDelete || !profile?.id) return;
+    setIsProcessingLogDelete(true);
+    try {
+      await requestDeleteReconciliationLog(selectedLogToDelete.id, profile.id);
+      const nextLogs = logs.map((l) =>
+        l.id === selectedLogToDelete.id
+          ? {
+              ...l,
+              delete_requested_by: profile.id,
+              delete_requested_at: new Date().toISOString(),
+            }
+          : l
+      );
+      setLogs(nextLogs);
+      syncArchiveLogsCache(nextLogs);
+      setDeleteLogModalOpen(false);
+      setSelectedLogToDelete(null);
+      notifyPartnerPush({
+        title: "Hapus arsip",
+        body: "{sender} mengajukan hapus arsip Deep Talk",
+        url: "/cool-down?tab=archive",
+        tag: "kala-cooldown",
+      });
+      toast.success(`Pengajuan hapus arsip dikirim ke ${partnerDisplayName}.`);
+    } catch {
+      toast.error("Gagal mengajukan hapus arsip.");
+    } finally {
+      setIsProcessingLogDelete(false);
+    }
+  };
+
+  const handleCancelDeleteLog = async (logId: string) => {
+    setIsProcessingLogDelete(true);
+    try {
+      await cancelDeleteReconciliationLog(logId);
+      const nextLogs = logs.map((l) =>
+        l.id === logId
+          ? { ...l, delete_requested_by: null, delete_requested_at: null }
+          : l
+      );
+      setLogs(nextLogs);
+      syncArchiveLogsCache(nextLogs);
+      toast.success("Pengajuan hapus arsip dibatalkan.");
+    } catch {
+      toast.error("Gagal membatalkan pengajuan.");
+    } finally {
+      setIsProcessingLogDelete(false);
+    }
+  };
+
+  const handleApproveDeleteLog = async (logId: string) => {
+    if (!profile?.id) return;
+    setIsProcessingLogDelete(true);
+    try {
+      await confirmDeleteReconciliationLog(logId, profile.id);
+      const nextLogs = logs.filter((l) => l.id !== logId);
+      setLogs(nextLogs);
+      syncArchiveLogsCache(nextLogs);
+      if (expandedLogId === logId) {
+        setExpandedLogId(null);
+      }
+      toast.success("Arsip berhasil dihapus dengan persetujuan berdua.");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal menghapus arsip.");
+    } finally {
+      setIsProcessingLogDelete(false);
     }
   };
 
@@ -1029,21 +1124,101 @@ export default function CoolDownPage() {
                   const isOpen = expandedLogId === log.id;
                   const firstLine = log.agreement_text.split("\n")[0] || "Kesepakatan";
                   const topic = firstLine.replace(/^Topik:\s*"|"$/g, "").replace(/^Topik:\s*/, "");
+                  const isDeleteRequestedByMe = log.delete_requested_by === profile?.id;
+                  const isDeleteRequestedByPartner = Boolean(
+                    log.delete_requested_by && log.delete_requested_by !== profile?.id
+                  );
+
                   return (
-                    <div key={log.id} className={`rounded-2xl border bg-surface overflow-hidden transition-all ${isOpen ? "border-primary/30 shadow-xs" : "border-border"}`}>
-                      <button type="button" onClick={() => setExpandedLogId(isOpen ? null : log.id)}
-                        className="w-full flex items-center justify-between gap-3 px-3.5 py-3 text-left">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="h-6 w-6 rounded-lg bg-status-success/10 text-status-success flex items-center justify-center shrink-0">
-                            <CheckCircle2 className="h-3.5 w-3.5" />
+                    <div
+                      key={log.id}
+                      className={`rounded-2xl border bg-surface overflow-hidden transition-all ${
+                        isDeleteRequestedByPartner
+                          ? "border-red-300 bg-red-50/30"
+                          : isDeleteRequestedByMe
+                          ? "border-amber-300/80"
+                          : isOpen
+                          ? "border-primary/30 shadow-xs"
+                          : "border-border"
+                      }`}
+                    >
+                      <div className="flex items-center gap-1 pr-2">
+                        <button
+                          type="button"
+                          onClick={() => setExpandedLogId(isOpen ? null : log.id)}
+                          className="flex-1 min-w-0 flex items-center justify-between gap-3 px-3.5 py-3 text-left"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="h-6 w-6 rounded-lg bg-status-success/10 text-status-success flex items-center justify-center shrink-0">
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-appText truncate">{topic || `Sesi #${logs.length - idx}`}</p>
+                              <p className="text-[10px] text-appText-light">{formatDateIndo(log.created_at)}</p>
+                            </div>
                           </div>
-                          <div className="min-w-0">
-                            <p className="text-xs font-semibold text-appText truncate">{topic || `Sesi #${logs.length - idx}`}</p>
-                            <p className="text-[10px] text-appText-light">{formatDateIndo(log.created_at)}</p>
+                          <ChevronRight className={`h-4 w-4 text-appText-light shrink-0 transition-transform duration-200 ${isOpen ? "rotate-90" : ""}`} />
+                        </button>
+
+                        {!log.delete_requested_by && (
+                          <button
+                            type="button"
+                            onClick={() => handleInitiateDeleteLog(log)}
+                            className="p-2 rounded-lg text-appText-light hover:text-status-error hover:bg-status-error/10 transition-colors shrink-0"
+                            title="Ajukan hapus arsip"
+                            aria-label="Ajukan hapus arsip"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+
+                      {isDeleteRequestedByMe && (
+                        <div className="mx-3 mb-2.5 p-2 rounded-xl bg-amber-50/70 border border-amber-200 text-xs flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] text-amber-800 flex items-center gap-1.5 min-w-0">
+                            <Clock className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                            <span>Menunggu persetujuan {partnerDisplayName}</span>
+                          </span>
+                          <button
+                            type="button"
+                            disabled={isProcessingLogDelete}
+                            onClick={() => handleCancelDeleteLog(log.id)}
+                            className="text-[11px] font-bold text-status-error hover:underline shrink-0"
+                          >
+                            Batal
+                          </button>
+                        </div>
+                      )}
+
+                      {isDeleteRequestedByPartner && (
+                        <div className="mx-3 mb-2.5 p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs space-y-2">
+                          <p className="text-[11px] font-bold text-red-800 flex items-center gap-1.5">
+                            <AlertCircle className="h-3.5 w-3.5 text-red-600 shrink-0" />
+                            <span>{partnerDisplayName} mengajukan hapus arsip ini</span>
+                          </p>
+                          <div className="flex items-center justify-end gap-2">
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              disabled={isProcessingLogDelete}
+                              onClick={() => handleCancelDeleteLog(log.id)}
+                              className="text-xs h-7 px-2.5 rounded-lg"
+                            >
+                              Tolak
+                            </Button>
+                            <Button
+                              variant="danger"
+                              size="sm"
+                              isLoading={isProcessingLogDelete}
+                              onClick={() => handleApproveDeleteLog(log.id)}
+                              className="text-xs h-7 px-2.5 rounded-lg font-bold"
+                            >
+                              Setujui Hapus
+                            </Button>
                           </div>
                         </div>
-                        <ChevronRight className={`h-4 w-4 text-appText-light shrink-0 transition-transform duration-200 ${isOpen ? "rotate-90" : ""}`} />
-                      </button>
+                      )}
+
                       {isOpen && (
                         <div className="px-3.5 pb-3.5 border-t border-border">
                           <p className="text-xs text-appText whitespace-pre-wrap leading-relaxed mt-3">{log.agreement_text}</p>
@@ -1530,6 +1705,35 @@ export default function CoolDownPage() {
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" size="sm" onClick={() => setCancelModalOpen(false)} className="rounded-xl text-xs">Kembali</Button>
             <Button type="button" variant="danger" size="sm" onClick={handleCancelSession} isLoading={isCancelling} className="rounded-xl text-xs font-bold">Ya, Batalkan</Button>
+          </div>
+        </Modal>
+
+        <Modal
+          isOpen={deleteLogModalOpen}
+          onClose={() => setDeleteLogModalOpen(false)}
+          title="Ajukan Hapus Arsip?"
+          description="Arsip tidak bisa dihapus sepihak. Pasangan harus menyetujui agar arsip ini dihapus."
+        >
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setDeleteLogModalOpen(false)}
+              className="rounded-xl text-xs"
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              onClick={handleConfirmRequestDeleteLog}
+              isLoading={isProcessingLogDelete}
+              className="rounded-xl text-xs font-bold"
+            >
+              Ajukan Hapus
+            </Button>
           </div>
         </Modal>
 

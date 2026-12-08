@@ -14,7 +14,9 @@ import {
   uploadAvatarFile,
   removeAvatarFile,
   pairWithInviteCode,
-  unlinkPartner,
+  requestUnlinkPartner,
+  cancelUnlinkPartner,
+  confirmUnlinkPartner,
   updateSecurityCredentials,
 } from "@/services/auth";
 import {
@@ -39,6 +41,8 @@ import {
   Send,
   Volume2,
   VolumeX,
+  Clock,
+  AlertCircle,
 } from "lucide-react";
 import { ThemeCustomizationCard } from "@/components/feature/settings/ThemeCustomizationCard";
 import {
@@ -51,6 +55,7 @@ import {
   subscribeToPush,
   unsubscribeFromPush,
   sendTestPushToSelf,
+  notifyPartnerPush,
   PushStatus,
 } from "@/services/push";
 import confetti from "canvas-confetti";
@@ -336,6 +341,7 @@ export default function SettingsPage() {
   const [partnerCodeInput, setPartnerCodeInput] = useState("");
   const [isPairing, setIsPairing] = useState(false);
   const [isUnlinking, setIsUnlinking] = useState(false);
+  const [unlinkModalOpen, setUnlinkModalOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
   // Security Credentials State
@@ -568,16 +574,56 @@ export default function SettingsPage() {
     }
   };
 
-  const handleUnlink = async () => {
-    if (!confirm("Apakah Anda yakin ingin memutuskan koneksi pasangan sementara? (Anda bisa menghubungkannya kembali kapan saja)")) {
-      return;
-    }
+  const isUnlinkRequestedByMe = Boolean(
+    couple?.unlink_requested_by && couple.unlink_requested_by === profile?.id
+  );
+  const isUnlinkRequestedByPartner = Boolean(
+    couple?.unlink_requested_by && couple.unlink_requested_by !== profile?.id
+  );
 
+  const handleRequestUnlink = async () => {
+    if (!couple?.id || !profile?.id) return;
     setIsUnlinking(true);
     try {
-      await unlinkPartner();
+      await requestUnlinkPartner(couple.id, profile.id);
       await refreshUserData();
-      toast.success("Koneksi pasangan diputuskan. Anda kini berada dalam status belum terhubung.");
+      setUnlinkModalOpen(false);
+      notifyPartnerPush({
+        title: "Putuskan koneksi",
+        body: "{sender} mengajukan putuskan koneksi",
+        url: "/settings",
+        tag: "kala-unlink",
+      });
+      toast.success(`Pengajuan putuskan koneksi dikirim ke ${partnerDisplayName}.`);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Gagal mengajukan pemutusan koneksi";
+      toast.error(msg);
+    } finally {
+      setIsUnlinking(false);
+    }
+  };
+
+  const handleCancelUnlink = async () => {
+    if (!couple?.id) return;
+    setIsUnlinking(true);
+    try {
+      await cancelUnlinkPartner(couple.id);
+      await refreshUserData();
+      toast.success("Pengajuan putuskan koneksi dibatalkan.");
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Gagal membatalkan pengajuan";
+      toast.error(msg);
+    } finally {
+      setIsUnlinking(false);
+    }
+  };
+
+  const handleApproveUnlink = async () => {
+    setIsUnlinking(true);
+    try {
+      await confirmUnlinkPartner();
+      await refreshUserData();
+      toast.success("Koneksi pasangan telah diputuskan atas persetujuan berdua.");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Gagal memutuskan koneksi";
       toast.error(msg);
@@ -772,12 +818,22 @@ export default function SettingsPage() {
                     <h3 className="text-sm font-bold text-appText truncate">Pasangan & Koneksi</h3>
                     <span
                       className={`text-[9px] font-semibold px-2 py-0.5 rounded-full ${
-                        partner
+                        isUnlinkRequestedByPartner
+                          ? "bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/25"
+                          : isUnlinkRequestedByMe
+                          ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25"
+                          : partner
                           ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25"
                           : "bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25"
                       }`}
                     >
-                      {partner ? "Terhubung" : "Belum"}
+                      {isUnlinkRequestedByPartner
+                        ? "Perlu Persetujuan"
+                        : isUnlinkRequestedByMe
+                        ? "Menunggu"
+                        : partner
+                        ? "Terhubung"
+                        : "Belum"}
                     </span>
                   </div>
                 </div>
@@ -821,10 +877,66 @@ export default function SettingsPage() {
                           <p className="text-[11px] text-status-success">Terhubung</p>
                         </div>
                       </div>
-                      <Button variant="tertiary" size="sm" onClick={handleUnlink} isLoading={isUnlinking} className="text-[11px] text-appText-light hover:text-status-danger shrink-0">
-                        Putuskan
-                      </Button>
+                      {!couple?.unlink_requested_by && (
+                        <Button
+                          variant="tertiary"
+                          size="sm"
+                          onClick={() => setUnlinkModalOpen(true)}
+                          disabled={isUnlinking}
+                          className="text-[11px] text-appText-light hover:text-status-danger shrink-0"
+                        >
+                          Putuskan
+                        </Button>
+                      )}
                     </div>
+
+                    {isUnlinkRequestedByMe && (
+                      <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200 text-xs flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] text-amber-800 flex items-center gap-1.5 min-w-0">
+                          <Clock className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                          <span>Menunggu persetujuan {partnerDisplayName} untuk memutus koneksi</span>
+                        </span>
+                        <button
+                          type="button"
+                          disabled={isUnlinking}
+                          onClick={handleCancelUnlink}
+                          className="text-[11px] font-bold text-status-error hover:underline shrink-0 cursor-pointer"
+                        >
+                          Batalkan
+                        </button>
+                      </div>
+                    )}
+
+                    {isUnlinkRequestedByPartner && (
+                      <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs space-y-2">
+                        <p className="text-[11px] font-bold text-red-800 flex items-center gap-1.5">
+                          <AlertCircle className="h-3.5 w-3.5 text-red-600 shrink-0" />
+                          <span>{partnerDisplayName} mengajukan putuskan koneksi</span>
+                        </p>
+                        <div className="flex items-center justify-end gap-2">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={isUnlinking}
+                            onClick={handleCancelUnlink}
+                            className="text-xs h-7 px-2.5 rounded-lg"
+                          >
+                            Tolak
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="danger"
+                            size="sm"
+                            isLoading={isUnlinking}
+                            onClick={handleApproveUnlink}
+                            className="text-xs h-7 px-2.5 rounded-lg font-bold"
+                          >
+                            Setujui Putuskan
+                          </Button>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Panggilan Sayang */}
                     <div className="space-y-2 pt-1">
@@ -1144,6 +1256,36 @@ export default function SettingsPage() {
           onSave={handleSaveCroppedAvatar}
           isSaving={isUploadingAvatar}
         />
+
+        {/* Modal Konfirmasi Putuskan Koneksi */}
+        <Modal
+          isOpen={unlinkModalOpen}
+          onClose={() => setUnlinkModalOpen(false)}
+          title="Ajukan Putuskan Koneksi?"
+          description="Koneksi tidak bisa diputuskan sepihak. Pasangan harus menyetujui terlebih dahulu."
+        >
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setUnlinkModalOpen(false)}
+              className="rounded-xl text-xs"
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              onClick={handleRequestUnlink}
+              isLoading={isUnlinking}
+              className="rounded-xl text-xs font-bold"
+            >
+              Ajukan Putuskan
+            </Button>
+          </div>
+        </Modal>
       </div>
   );
 }

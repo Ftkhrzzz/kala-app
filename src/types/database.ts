@@ -32,6 +32,8 @@ export interface Couple {
   pending_hidden_password_hash?: string | null;
   hidden_password_change_requested_by?: string | null;
   hidden_password_change_requested_at?: string | null;
+  unlink_requested_by?: string | null;
+  unlink_requested_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -207,6 +209,8 @@ export interface ReconciliationLog {
   couple_id: string;
   agreement_text: string;
   resolved_by_id: string;
+  delete_requested_by?: string | null;
+  delete_requested_at?: string | null;
   created_at: string;
 }
 

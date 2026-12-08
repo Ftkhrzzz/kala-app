@@ -173,3 +173,56 @@ export async function getReconciliationLogs(coupleId: string): Promise<Reconcili
   return (data as ReconciliationLog[]) || [];
 }
 
+export async function requestDeleteReconciliationLog(
+  logId: string,
+  userId: string
+): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase
+    .from("reconciliation_logs")
+    .update({
+      delete_requested_by: userId,
+      delete_requested_at: new Date().toISOString(),
+    })
+    .eq("id", logId);
+
+  if (error) throw new Error(error.message);
+}
+
+export async function cancelDeleteReconciliationLog(logId: string): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase
+    .from("reconciliation_logs")
+    .update({
+      delete_requested_by: null,
+      delete_requested_at: null,
+    })
+    .eq("id", logId);
+
+  if (error) throw new Error(error.message);
+}
+
+export async function confirmDeleteReconciliationLog(
+  logId: string,
+  currentUserId: string
+): Promise<void> {
+  const supabase = createClient();
+  const { data: row, error: fetchError } = await supabase
+    .from("reconciliation_logs")
+    .select("delete_requested_by")
+    .eq("id", logId)
+    .maybeSingle();
+
+  if (fetchError) throw new Error(fetchError.message);
+  if (!row?.delete_requested_by || row.delete_requested_by === currentUserId) {
+    throw new Error("Penghapusan arsip memerlukan persetujuan kedua pihak.");
+  }
+
+  const { error } = await supabase
+    .from("reconciliation_logs")
+    .delete()
+    .eq("id", logId);
+
+  if (error) throw new Error(error.message);
+}
+

@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Profile, Couple } from "@/types/database";
 import { hashString } from "@/lib/utils";
 import { uploadPublicMedia, isCloudinaryUrl, deleteFromCloudinary } from "@/lib/cloudinary";
+import { clearAppCache } from "@/lib/appCache";
 
 export async function getCurrentUserProfile(): Promise<{
   profile: Profile | null;
@@ -88,17 +89,23 @@ export async function getCurrentUserProfile(): Promise<{
     partner = (rawPartner as Profile | null) ?? null;
   }
 
-  // Fetch couple record
-  const { data: rawCouple } = await supabase
-    .from("couples")
-    .select("*")
-    .or(`user1_id.eq.${user.id},user2_id.eq.${user.id}`)
-    .maybeSingle();
+  // Fetch couple record only when actively paired
+  let couple: Couple | null = null;
+  if (profile.partner_id) {
+    const { data: rawCouple } = await supabase
+      .from("couples")
+      .select("*")
+      .or(
+        `and(user1_id.eq.${user.id},user2_id.eq.${profile.partner_id}),and(user1_id.eq.${profile.partner_id},user2_id.eq.${user.id})`
+      )
+      .maybeSingle();
+    couple = (rawCouple as Couple | null) ?? null;
+  }
 
   return {
     profile,
     partner,
-    couple: (rawCouple as Couple | null) ?? null,
+    couple,
   };
 }
 
@@ -203,12 +210,38 @@ export async function pairWithInviteCode(inviteCode: string): Promise<string> {
   return data as string;
 }
 
-export async function unlinkPartner(): Promise<void> {
+export async function requestUnlinkPartner(coupleId: string, userId: string): Promise<void> {
   const supabase = createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error("Pengguna belum login");
+  const { error } = await supabase
+    .from("couples")
+    .update({
+      unlink_requested_by: userId,
+      unlink_requested_at: new Date().toISOString(),
+    })
+    .eq("id", coupleId);
 
-  await supabase.from("profiles").update({ partner_id: null }).eq("id", user.id);
+  if (error) throw new Error(error.message);
+}
+
+export async function cancelUnlinkPartner(coupleId: string): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase
+    .from("couples")
+    .update({
+      unlink_requested_by: null,
+      unlink_requested_at: null,
+    })
+    .eq("id", coupleId);
+
+  if (error) throw new Error(error.message);
+}
+
+export async function confirmUnlinkPartner(): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase.rpc("confirm_unlink_partner");
+
+  if (error) throw new Error(error.message);
+  clearAppCache();
 }
 
 export async function updateSecurityCredentials(
