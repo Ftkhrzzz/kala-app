@@ -20,7 +20,6 @@ import {
   updateSecurityCredentials,
 } from "@/services/auth";
 import {
-  Lock,
   HeartHandshake,
   LogOut,
   Copy,
@@ -321,7 +320,7 @@ const AvatarCropModal: React.FC<AvatarCropModalProps> = ({
 };
 
 export default function SettingsPage() {
-  const { profile, partner, couple, partnerDisplayName, signOut, lockApp, refreshUserData } = useAuth();
+  const { profile, partner, couple, partnerDisplayName, signOut, refreshUserData } = useAuth();
 
   // Profile Edit State
   const [usernameInput, setUsernameInput] = useState(profile?.username || "");
@@ -1232,13 +1231,11 @@ export default function SettingsPage() {
             {activeMenu === "account" && (
               <div className="px-4 pb-4 pt-2 border-t border-border/50 space-y-3 animate-in fade-in duration-200">
                 <div className="space-y-2 pt-1">
-                  {profile?.passcode_hash && (
-                    <Button variant="secondary" onClick={lockApp} className="w-full gap-2 text-xs py-2.5">
-                      <Lock className="h-4 w-4" />
-                      Kunci Aplikasi Sekarang
-                    </Button>
-                  )}
-                  <Button variant="danger" onClick={handleSignOut} className="w-full gap-2 text-xs py-2.5">
+                  <Button
+                    variant="danger"
+                    onClick={handleSignOut}
+                    className="w-full gap-2 text-xs py-2.5 rounded-xl font-semibold bg-red-600 hover:bg-red-700 text-white shadow-sm"
+                  >
                     <LogOut className="h-4 w-4" />
                     Keluar dari Akun
                   </Button>

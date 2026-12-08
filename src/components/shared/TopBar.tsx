@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
 import { useCustomization } from "@/context/CustomizationContext";
 import { AppBrandIcon } from "@/components/shared/AppBrandIcon";
-import { User, Plus } from "lucide-react";
+import { User, Plus, Lock } from "lucide-react";
 import { getActiveStories } from "@/services/feed";
 import { CoupleStory } from "@/types/database";
 import { StoryViewerModal } from "@/components/feature/feed/StoryViewerModal";
@@ -13,7 +13,7 @@ import { CreateStoryModal } from "@/components/feature/feed/CreateStoryModal";
 import { getCached, setCached, storiesCacheKey } from "@/lib/appCache";
 
 export const TopBar: React.FC = () => {
-  const { profile, couple } = useAuth();
+  const { profile, couple, lockApp } = useAuth();
   const { customization } = useCustomization();
 
   // Cerita User (Story) State
@@ -64,8 +64,20 @@ export const TopBar: React.FC = () => {
             </span>
           </Link>
 
-          {/* Right Section: Profil Story (Ceritamu) */}
-          <div className="flex items-center gap-2.5">
+          {/* Right Section: Kunci Aplikasi & Profil Story */}
+          <div className="flex items-center gap-2">
+            {profile?.passcode_hash && (
+              <button
+                type="button"
+                onClick={lockApp}
+                className="h-9 w-9 rounded-full border border-border/80 bg-surface-muted/60 hover:bg-surface-muted text-appText-light hover:text-primary flex items-center justify-center transition-all active:scale-95 cursor-pointer"
+                title="Kunci Aplikasi"
+                aria-label="Kunci Aplikasi"
+              >
+                <Lock className="h-4 w-4" />
+              </button>
+            )}
+
             {/* Profile Avatar — Cerita User & Buat Cerita */}
             <div className="relative">
               <button
