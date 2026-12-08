@@ -40,6 +40,9 @@ import {
   hasCached,
   vaultCacheKey,
   highlightsCacheKey,
+  hiddenItemsCacheKey,
+  HIDDEN_SIGNED_URLS_CACHE_KEY,
+  CachedSignedUrlEntry,
   VaultCacheData,
 } from "@/lib/appCache";
 import {
@@ -146,7 +149,12 @@ export default function VaultPage() {
   const [viewingItem, setViewingItem] = useState<VaultItem | null>(null);
   const [viewingUrl, setViewingUrl] = useState<string>("");
   const [isDownloadingSingle, setIsDownloadingSingle] = useState(false);
+  const [isViewerUiHidden, setIsViewerUiHidden] = useState(false);
+  const [isViewerZoomed, setIsViewerZoomed] = useState(false);
   const viewerTouchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const viewerSwipedRef = useRef(false);
+  const viewerLastTapRef = useRef<number>(0);
+  const viewerTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Multi-select mode (Pilih banyak untuk Download / Pindah Album / Hapus)
   const [isSelectMode, setIsSelectMode] = useState(false);
@@ -162,8 +170,28 @@ export default function VaultPage() {
   const toast = useToast();
 
   const loadHiddenItemsWithUrls = useCallback(async (coupleId: string) => {
+    // Hidrasi instan dari cache memori (re-use presigned URL agar browser cache langsung hit)
+    const cachedHidden = getCached<VaultItem[]>(hiddenItemsCacheKey(coupleId));
+    if (cachedHidden && cachedHidden.length > 0) {
+      setHiddenItems(cachedHidden);
+      const cachedUrlMap =
+        getCached<Record<string, CachedSignedUrlEntry>>(HIDDEN_SIGNED_URLS_CACHE_KEY) || {};
+      const now = Date.now();
+      const instantUrls: Record<string, string> = {};
+      for (const item of cachedHidden) {
+        const entry = cachedUrlMap[item.file_path];
+        if (entry && entry.expiresAt > now) {
+          instantUrls[item.file_path] = entry.url;
+        }
+      }
+      if (Object.keys(instantUrls).length > 0) {
+        setHiddenSignedUrls((prev) => ({ ...prev, ...instantUrls }));
+      }
+    }
+
     const allHidden = await getVaultItems(coupleId, null, true);
     setHiddenItems(allHidden);
+    setCached(hiddenItemsCacheKey(coupleId), allHidden);
     const urls = await getHiddenVaultSignedUrls(allHidden.map((i) => i.file_path));
     setHiddenSignedUrls(urls);
   }, []);
@@ -484,15 +512,55 @@ export default function VaultPage() {
   // Open item in viewer
   const openViewer = useCallback(
     async (item: VaultItem) => {
-      setViewingUrl("");
+      setIsViewerZoomed(false);
       setViewingItem(item);
+      if (item.is_hidden && hiddenSignedUrls[item.file_path]) {
+        setViewingUrl(hiddenSignedUrls[item.file_path]);
+        return;
+      }
+      setViewingUrl("");
       const url = item.is_hidden
-        ? hiddenSignedUrls[item.file_path] || (await getVaultMediaUrl(item.file_path, true))
+        ? await getVaultMediaUrl(item.file_path, true)
         : await getVaultMediaUrl(item.file_path, false);
       setViewingUrl(url);
     },
     [hiddenSignedUrls]
   );
+
+  const closeViewer = useCallback(() => {
+    if (viewerTapTimerRef.current) {
+      clearTimeout(viewerTapTimerRef.current);
+      viewerTapTimerRef.current = null;
+    }
+    setViewingItem(null);
+    setIsViewerUiHidden(false);
+    setIsViewerZoomed(false);
+  }, []);
+
+  const handleViewerPhotoTap = useCallback(() => {
+    if (viewerSwipedRef.current) {
+      viewerSwipedRef.current = false;
+      return;
+    }
+    const now = Date.now();
+    if (now - viewerLastTapRef.current < 280) {
+      if (viewerTapTimerRef.current) {
+        clearTimeout(viewerTapTimerRef.current);
+        viewerTapTimerRef.current = null;
+      }
+      viewerLastTapRef.current = 0;
+      setIsViewerZoomed((prev) => !prev);
+    } else {
+      viewerLastTapRef.current = now;
+      if (viewerTapTimerRef.current) {
+        clearTimeout(viewerTapTimerRef.current);
+      }
+      viewerTapTimerRef.current = setTimeout(() => {
+        setIsViewerUiHidden((prev) => !prev);
+        viewerTapTimerRef.current = null;
+      }, 280);
+    }
+  }, []);
 
   // Toggle Highlight
   const handleToggleHighlight = async (item: VaultItem) => {
@@ -965,12 +1033,12 @@ export default function VaultPage() {
       } else if (e.key === "ArrowRight") {
         navigateViewer("next");
       } else if (e.key === "Escape") {
-        setViewingItem(null);
+        closeViewer();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [viewingItem, navigateViewer]);
+  }, [viewingItem, navigateViewer, closeViewer]);
 
   const partnerHiddenDeleteRequests = hiddenItems.filter(
     (i) => Boolean(i.delete_requested_by) && i.delete_requested_by !== profile?.id
@@ -2045,11 +2113,15 @@ export default function VaultPage() {
         {viewingItem &&
           typeof document !== "undefined" &&
           createPortal(
-            <div className="fixed inset-0 z-[70] bg-black text-white flex flex-col justify-between select-none animate-in fade-in duration-150">
+            <div className="fixed inset-0 z-[70] bg-black text-white select-none animate-in fade-in duration-150">
             {/* Top Bar */}
-            <div className="flex items-center justify-between p-4 pt-safe">
+            <div
+              className={`absolute top-0 inset-x-0 z-20 flex items-center justify-between p-4 pt-safe bg-gradient-to-b from-black/80 via-black/40 to-transparent transition-opacity duration-200 ${
+                isViewerUiHidden ? "opacity-0 pointer-events-none" : "opacity-100"
+              }`}
+            >
               <button
-                onClick={() => setViewingItem(null)}
+                onClick={closeViewer}
                 className="h-9 w-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors cursor-pointer"
               >
                 <X className="h-5 w-5" />
@@ -2091,13 +2163,19 @@ export default function VaultPage() {
               )}
             </div>
 
-            {/* Media Content (Swipe Kiri/Kanan + Panah Desktop) */}
+            {/* Media Content (Fullscreen 100% + Tap Sembunyikan UI + Double-Tap Zoom + Swipe Kiri/Kanan) */}
             <div
-              className="relative flex-1 flex items-center justify-center p-2 overflow-hidden touch-pan-y"
+              className="absolute inset-0 flex items-center justify-center overflow-hidden touch-pan-y"
+              onClick={() => {
+                if (viewingItem.file_type !== "video") {
+                  handleViewerPhotoTap();
+                }
+              }}
               onTouchStart={(e) => {
                 const t = e.touches[0];
                 if (t) {
                   viewerTouchStartRef.current = { x: t.clientX, y: t.clientY };
+                  viewerSwipedRef.current = false;
                 }
               }}
               onTouchEnd={(e) => {
@@ -2107,28 +2185,35 @@ export default function VaultPage() {
                 if (!start || !t) return;
                 const dx = t.clientX - start.x;
                 const dy = t.clientY - start.y;
-                if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+                if (!isViewerZoomed && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+                  viewerSwipedRef.current = true;
                   if (dx < 0) navigateViewer("next");
                   else navigateViewer("prev");
                 }
               }}
             >
-              {hasPrevViewerItem && (
+              {!isViewerUiHidden && hasPrevViewerItem && (
                 <button
                   type="button"
-                  onClick={() => navigateViewer("prev")}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 z-10 h-9 w-9 rounded-full bg-black/45 hover:bg-black/70 border border-white/15 flex items-center justify-center text-white transition-colors cursor-pointer"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    navigateViewer("prev");
+                  }}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 z-20 h-9 w-9 rounded-full bg-black/45 hover:bg-black/70 border border-white/15 flex items-center justify-center text-white transition-colors cursor-pointer"
                   aria-label="Sebelumnya"
                 >
                   <ChevronLeft className="h-5 w-5" />
                 </button>
               )}
 
-              {hasNextViewerItem && (
+              {!isViewerUiHidden && hasNextViewerItem && (
                 <button
                   type="button"
-                  onClick={() => navigateViewer("next")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 z-10 h-9 w-9 rounded-full bg-black/45 hover:bg-black/70 border border-white/15 flex items-center justify-center text-white transition-colors cursor-pointer"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    navigateViewer("next");
+                  }}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 z-20 h-9 w-9 rounded-full bg-black/45 hover:bg-black/70 border border-white/15 flex items-center justify-center text-white transition-colors cursor-pointer"
                   aria-label="Berikutnya"
                 >
                   <ChevronRight className="h-5 w-5" />
@@ -2150,7 +2235,8 @@ export default function VaultPage() {
                   }
                   controls
                   autoPlay
-                  className="max-h-[75vh] w-full"
+                  playsInline
+                  className="max-h-[82dvh] w-full"
                 />
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -2165,13 +2251,21 @@ export default function VaultPage() {
                         )
                   }
                   alt={viewingItem.caption || "Foto"}
-                  className="max-h-[75vh] max-w-full object-contain"
+                  className={`object-contain transition-all duration-200 ease-out select-none ${
+                    isViewerUiHidden
+                      ? "max-h-[100dvh] max-w-[100vw] w-full h-full"
+                      : "max-h-[84dvh] max-w-full"
+                  } ${isViewerZoomed ? "scale-[2] cursor-zoom-out" : "scale-100 cursor-zoom-in"}`}
                 />
               )}
             </div>
 
             {/* Bottom Bar */}
-            <div className="p-4 pb-safe space-y-3 bg-gradient-to-t from-black/90 via-black/50 to-transparent">
+            <div
+              className={`absolute bottom-0 inset-x-0 z-20 p-4 pb-safe space-y-3 bg-gradient-to-t from-black/90 via-black/55 to-transparent transition-opacity duration-200 ${
+                isViewerUiHidden ? "opacity-0 pointer-events-none" : "opacity-100"
+              }`}
+            >
               {viewingItem.caption && (
                 <p className="text-center text-xs text-white/90 px-4 max-w-md mx-auto italic">
                   &ldquo;{viewingItem.caption}&rdquo;

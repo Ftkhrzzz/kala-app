@@ -73,6 +73,12 @@ export const threadCacheKey = (coupleId: string) => `thread:${coupleId}`;
 export const highlightsCacheKey = (coupleId: string) => `highlights:${coupleId}`;
 export const storiesCacheKey = (coupleId: string) => `stories:${coupleId}`;
 export const vaultCacheKey = (coupleId: string) => `vault:${coupleId}`;
+export const hiddenItemsCacheKey = (coupleId: string) => `hiddenItems:${coupleId}`;
+export const HIDDEN_SIGNED_URLS_CACHE_KEY = "hiddenSignedUrls";
+export interface CachedSignedUrlEntry {
+  url: string;
+  expiresAt: number;
+}
 export const cooldownCacheKey = (coupleId: string) => `cooldown:${coupleId}`;
 export const wheelCacheKey = (coupleId: string) => `wheel:${coupleId}`;
 export const bucketCacheKey = (coupleId: string) => `bucket:${coupleId}`;

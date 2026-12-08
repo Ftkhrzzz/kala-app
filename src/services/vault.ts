@@ -4,6 +4,14 @@ import { APP_CONFIG } from "@/lib/constants";
 import { uploadPublicMedia, isCloudinaryUrl, deleteFromCloudinary } from "@/lib/cloudinary";
 import { compressImageIfNeeded } from "@/lib/imageCompress";
 import { hashString } from "@/lib/utils";
+import {
+  getCached,
+  setCached,
+  HIDDEN_SIGNED_URLS_CACHE_KEY,
+  CachedSignedUrlEntry,
+} from "@/lib/appCache";
+
+const SIGNED_URL_REUSE_TTL_MS = 45 * 60 * 1000; // Reuse presigned URL for 45 min (out of 60 min validity) so browser cache hits instantly
 
 function isR2Path(filePath: string): boolean {
   return filePath.startsWith("r2:");
@@ -475,18 +483,30 @@ export async function getHiddenVaultSignedUrls(
   const result: Record<string, string> = {};
   if (filePaths.length === 0) return result;
 
+  const now = Date.now();
+  const cachedMap =
+    getCached<Record<string, CachedSignedUrlEntry>>(HIDDEN_SIGNED_URLS_CACHE_KEY) || {};
   const r2Paths: string[] = [];
   const supabaseKeys: string[] = [];
 
   for (const path of filePaths) {
     if (path.startsWith("http") || path.startsWith("blob:") || path.startsWith("data:")) {
       result[path] = path;
-    } else if (isR2Path(path)) {
-      r2Paths.push(path);
     } else if (path) {
-      supabaseKeys.push(path);
+      const cached = cachedMap[path];
+      if (cached && cached.expiresAt > now) {
+        result[path] = cached.url;
+      } else if (isR2Path(path)) {
+        r2Paths.push(path);
+      } else {
+        supabaseKeys.push(path);
+      }
     }
   }
+
+  const nextCachedMap: Record<string, CachedSignedUrlEntry> = { ...cachedMap };
+  let cacheChanged = false;
+  const nextExpiry = Date.now() + SIGNED_URL_REUSE_TTL_MS;
 
   await Promise.all([
     r2Paths.length > 0
@@ -498,7 +518,13 @@ export async function getHiddenVaultSignedUrls(
           .then((res) => (res.ok ? res.json() : null))
           .then((data) => {
             if (data?.urls && typeof data.urls === "object") {
-              Object.assign(result, data.urls);
+              for (const [p, u] of Object.entries(data.urls as Record<string, string>)) {
+                if (u) {
+                  result[p] = u;
+                  nextCachedMap[p] = { url: u, expiresAt: nextExpiry };
+                  cacheChanged = true;
+                }
+              }
             }
           })
           .catch(() => {})
@@ -517,11 +543,20 @@ export async function getHiddenVaultSignedUrls(
           for (const entry of data) {
             if (entry.path && entry.signedUrl) {
               result[entry.path] = entry.signedUrl;
+              nextCachedMap[entry.path] = {
+                url: entry.signedUrl,
+                expiresAt: nextExpiry,
+              };
+              cacheChanged = true;
             }
           }
         })()
       : Promise.resolve(),
   ]);
+
+  if (cacheChanged) {
+    setCached(HIDDEN_SIGNED_URLS_CACHE_KEY, nextCachedMap);
+  }
 
   return result;
 }
