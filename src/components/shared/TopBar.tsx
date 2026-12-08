@@ -48,7 +48,7 @@ export const TopBar: React.FC = () => {
   return (
     <>
       <header
-        className="relative shrink-0 z-40 w-full border-b border-slate-200 dark:border-slate-700 transition-colors"
+        className="relative shrink-0 z-40 w-full border-b border-slate-200 dark:border-slate-700 transition-colors pt-safe"
         style={{ backgroundColor: "var(--color-surface-solid, #FFFFFF)" }}
       >
         <div className="max-w-4xl mx-auto px-4 h-14 flex items-center justify-between">

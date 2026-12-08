@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
@@ -2041,8 +2042,10 @@ export default function VaultPage() {
         </Modal>
 
         {/* iOS-STYLE FULLSCREEN MEDIA VIEWER */}
-        {viewingItem && (
-          <div className="fixed inset-0 z-50 bg-black/95 text-white flex flex-col justify-between select-none animate-in fade-in duration-150">
+        {viewingItem &&
+          typeof document !== "undefined" &&
+          createPortal(
+            <div className="fixed inset-0 z-[70] bg-black text-white flex flex-col justify-between select-none animate-in fade-in duration-150">
             {/* Top Bar */}
             <div className="flex items-center justify-between p-4 pt-safe">
               <button
@@ -2241,8 +2244,9 @@ export default function VaultPage() {
                 )}
               </div>
             </div>
-          </div>
-        )}
+          </div>,
+            document.body
+          )}
 
         {/* MODAL: Ubah Nama Album */}
         <Modal

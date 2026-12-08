@@ -63,7 +63,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const isWallpaper = customization.bgMode === "image" && Boolean(customization.customBgImage);
 
   return (
-    <div className={`h-[100dvh] w-full overflow-hidden flex flex-col relative ${isWallpaper ? "bg-transparent" : "bg-background"}`}>
+    <div className={`fixed inset-0 w-full overflow-hidden flex flex-col ${isWallpaper ? "bg-transparent" : "bg-background"}`}>
       {isWallpaper && (
         <div
           className="fixed inset-0 pointer-events-none z-0 bg-cover bg-center bg-no-repeat transition-all duration-300"
