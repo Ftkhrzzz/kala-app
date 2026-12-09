@@ -155,6 +155,7 @@ export default function VaultPage() {
   const viewerSwipedRef = useRef(false);
   const viewerLastTapRef = useRef<number>(0);
   const viewerTapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hiddenAutoLockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Multi-select mode (Pilih banyak untuk Download / Pindah Album / Hapus)
   const [isSelectMode, setIsSelectMode] = useState(false);
@@ -238,16 +239,35 @@ export default function VaultPage() {
     setSelectedItemIds([]);
   }, []);
 
-  // Auto-lock Hidden Vault saat aplikasi/tab browser disembunyikan
+  // Auto-lock Hidden Vault setelah 60 detik di background (kecuali sedang lihat media / upload)
   useEffect(() => {
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "hidden" && isHiddenUnlocked) {
-        lockHiddenVault();
+    const clearAutoLockTimer = () => {
+      if (hiddenAutoLockTimerRef.current) {
+        clearTimeout(hiddenAutoLockTimerRef.current);
+        hiddenAutoLockTimerRef.current = null;
       }
     };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        clearAutoLockTimer();
+        return;
+      }
+      if (document.visibilityState === "hidden" && isHiddenUnlocked) {
+        if (uploadModalOpen || Boolean(viewingItem)) return;
+        clearAutoLockTimer();
+        hiddenAutoLockTimerRef.current = setTimeout(() => {
+          lockHiddenVault();
+        }, 60000);
+      }
+    };
+
     document.addEventListener("visibilitychange", handleVisibilityChange);
-    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
-  }, [isHiddenUnlocked, lockHiddenVault]);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      clearAutoLockTimer();
+    };
+  }, [isHiddenUnlocked, uploadModalOpen, viewingItem, lockHiddenVault]);
 
   // Countdown cooldown jika salah password berulang kali
   useEffect(() => {

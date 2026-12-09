@@ -1,3 +1,22 @@
+const STALE_CACHE_NAMES = [
+  "static-video-assets",
+  "static-audio-assets",
+  "cross-origin",
+  "start-url",
+  "pages",
+  "others",
+  "next-data",
+];
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    Promise.all([
+      ...STALE_CACHE_NAMES.map((name) => caches.delete(name)),
+      self.clients.claim(),
+    ])
+  );
+});
+
 self.addEventListener("push", (event) => {
   let payload = {};
   if (event.data) {

@@ -22,6 +22,26 @@ interface AuthContextType {
   signOut: () => Promise<void>;
 }
 
+const UNLOCK_STORAGE_KEY = "kala_app_unlocked";
+
+function persistUnlocked(): void {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.setItem(UNLOCK_STORAGE_KEY, "1");
+  } catch {
+    // ignore
+  }
+}
+
+function clearUnlocked(): void {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.removeItem(UNLOCK_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -30,7 +50,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [partner, setPartner] = useState<Profile | null>(null);
   const [couple, setCouple] = useState<Couple | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [isUnlocked, setIsUnlocked] = useState<boolean>(false);
+  const [isUnlocked, setIsUnlocked] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return sessionStorage.getItem(UNLOCK_STORAGE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
 
   const supabase = createClient();
 
@@ -43,6 +70,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       // If user hasn't set up a passcode yet, consider unlocked so they can complete setup
       if (p && !p.passcode_hash) {
+        persistUnlocked();
         setIsUnlocked(true);
       }
     } catch (err) {
@@ -69,13 +97,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     // Listen to auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
+      async (event, session) => {
         const sessionUser = session?.user || null;
-        setUser(sessionUser);
         if (sessionUser) {
+          setUser(sessionUser);
           await refreshUserData();
-        } else {
+        } else if (event === "SIGNED_OUT") {
+          clearUnlocked();
           clearAppCache();
+          setUser(null);
           setProfile(null);
           setPartner(null);
           setCouple(null);
@@ -92,11 +122,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const unlockWithPasscode = async (passcode: string): Promise<boolean> => {
     if (!profile?.passcode_hash) {
+      persistUnlocked();
       setIsUnlocked(true);
       return true;
     }
     const isValid = await verifyPasscode(passcode, profile.passcode_hash);
     if (isValid) {
+      persistUnlocked();
       setIsUnlocked(true);
     }
     return isValid;
@@ -106,6 +138,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (!profile?.text_key_hash) return false;
     const isValid = await verifyTextKey(key, profile.text_key_hash);
     if (isValid) {
+      persistUnlocked();
       setIsUnlocked(true);
     }
     return isValid;
@@ -113,12 +146,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const lockApp = () => {
     if (profile?.passcode_hash) {
+      clearUnlocked();
       setIsUnlocked(false);
     }
   };
 
   const signOut = async () => {
     await supabase.auth.signOut();
+    clearUnlocked();
     clearAppCache();
     setUser(null);
     setProfile(null);
